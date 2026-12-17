@@ -190,6 +190,7 @@ public sealed partial class FerryGame : MonoBehaviour
         mirror.transform.SetParent(transform,false);
         MakeBadges();
         stageMesh=MakeMesh("Ferry landing",new Ferry(),false);
+        SetupFerry();
         bankMesh=MakeMesh("River village",new Ferry(true),false);
         transform.Find("River village").gameObject.layer=2;
         guide.Pose(motor,fight);
@@ -252,7 +253,7 @@ public sealed partial class FerryGame : MonoBehaviour
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
-            bool atInn=Talking && !VisitingYeoni && !WithSoul && !InspectingItem;
+            bool atInn=Talking && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
@@ -926,6 +927,7 @@ public sealed partial class FerryGame : MonoBehaviour
         {Debug.LogError("GYH hunt payment failed");Application.Quit(24);yield break;}
         Debug.Log("GYH hunt: Yeoni, attacks, kill, reload, 990 XP and 12 potions passed");
         yield return CheckGuestScene(end);
+        yield return CheckLightsScene(end);
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.
@@ -1154,7 +1156,7 @@ public sealed partial class FerryGame : MonoBehaviour
         int[] indices=new int[count];
         for(int i=0;i<count;i++)indices[i]=i;
         mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
-        var bounds=new Bounds(new Vector3(0,2,-41),new Vector3(72,14,124));
+        var bounds=new Bounds(new Vector3(0,2,-20),new Vector3(72,14,170));
         mesh.subMeshCount=1;
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
         mesh.bounds=bounds;
@@ -1184,8 +1186,8 @@ public sealed partial class FerryGame : MonoBehaviour
         mesh.SetVertexBufferData(body.Surface,0,0,n,2,StreamFlags);
         mesh.SetVertexBufferData(body.Smooth,0,0,n,3,StreamFlags);
         head.Sync(body,fight.Time);
-        if(fight.Tiger || (village && !inspectKeeper))keeper.gameObject.SetActive(false);
-        else keeper.Sync(fight,body.Lantern);
+        if(fight.Tiger)keeper.gameObject.SetActive(false);
+        else if(!village || inspectKeeper)keeper.Sync(fight,body.Lantern);
     }
 
     float Radius { get { return Mathf.Min(Screen.width*.076f,Screen.height*.121f); } }
@@ -1232,7 +1234,7 @@ public sealed partial class FerryGame : MonoBehaviour
             portrait=!portrait;
             portraitYaw=.18f;
         }
-        if(!fight.Tiger && Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
+        if(!fight.Tiger && !fight.Rescue && !motor.Willow && Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
         bool toggleLight=Input.GetKeyDown(KeyCode.L);
         bool attackButtons=!village || fight.InRange;
         bool roll=Input.GetKeyDown(KeyCode.Space);
@@ -1308,6 +1310,7 @@ public sealed partial class FerryGame : MonoBehaviour
         fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             fight.TrackTiger(dt);
+        if(fight.Rescue && fight.State==ActionState.Cleared){EndAmbush();return;}
         if(fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
         if(fight.Tiger && !fight.Finished && (motor.Position-Encounter.Den).Length>12.5f)
         {
@@ -1331,6 +1334,7 @@ public sealed partial class FerryGame : MonoBehaviour
     }
     void Follow()
     {
+        SyncFerry();
         SyncSight();
         ink.SetFloat("_Sight",fight.LanternLit?1:0);
         ink.SetVector("_Lantern",World(guide.Lantern));
@@ -1348,6 +1352,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(tiger)tiger.Sync(fight);
         drowned.Sync(fight,portrait || inspectKeeper);
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper);
+        if(RiverCamera())return;
         if(Talking){TalkCamera();return;}
         if(inspectKeeper){KeeperCamera();return;}
         if(portrait)cam.nearClipPlane=.07f;
@@ -1462,6 +1467,7 @@ public sealed partial class FerryGame : MonoBehaviour
             ActionButtons(r,blue,gold,!fight.InRange);
             return;
         }
+        if(fight.Rescue){AmbushHud(mid,top,w,r,blue,gold);return;}
         TextAt(mid,top,w*.38f,.32f*r,fight.Tiger?(fight.Enraged && !fight.Finished?"장산범   ·   격노":"장산범"):"나루지기",gold);
         Bar(mid-w*.165f,top+.27f*r,w*.33f,r,fight.Spirit/(float)(fight.Tiger?Encounter.TigerHealth:Encounter.MaxSpirit),new Color(.16f,.83f,.81f));
         if(fight.Finished)
@@ -1545,6 +1551,7 @@ public sealed partial class FerryGame : MonoBehaviour
         Destroy(keyTap);
         Destroy(warmLamp); Destroy(blueLamp); Destroy(potionIcon);
         Destroy(bellBrass); Destroy(bellChime); Destroy(bellMesh); Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
+        Destroy(skiffMesh); Destroy(willowMesh);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }
 }

@@ -29,7 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
-        public bool OpenField;
+        public bool OpenField, Willow;
         public float Facing, Yaw, Pitch=.262f, Zoom=5.76f;
         public float Time, Stride, Travel, Speed;
         public float TrailTurn, TrailSpeed;
@@ -44,6 +44,7 @@ namespace GYH
         // Tilt above the inn and ferry roof as the camera approaches from the river.
         float ViewPitch { get {
             V behind=Forward*(-Zoom);
+            if(Willow)return Math.Max(Pitch,WillowBank.CameraPitch(Position,behind));
             if(OpenField && Position.z<-10)return Math.Max(Pitch,Riverbank.CameraPitch(Position,behind));
             float side=Clamp((Math.Abs(Position.x+behind.x)-7.3f)/3.4f,0,1);
             float boat=Clamp((Position.z+behind.z-10f)/3.5f,0,1);
@@ -116,6 +117,7 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(Willow){Position=WillowBank.Slide(Position,next);return;}
             // Slide along the visible crate sides. Small fixed substeps prevent tunnelling.
             foreach(V c in Crates)
             {

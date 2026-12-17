@@ -6,7 +6,7 @@ namespace GYH
     public enum Landmark { None, Inn, Rope, Lantern, Pass, Yeoni, Tracks }
 
     [Serializable]
-    public sealed class FerryQuests
+    public sealed partial class FerryQuests
     {
         // Long-lived story data. Combat and camera state are intentionally transient.
         // Older saves omit Delivery. Its zero value unlocks only after the first payout.
@@ -161,6 +161,12 @@ namespace GYH
         public void Record(Encounter fight)
         {
             TotalXp=fight.Hero.Total;
+            if(fight.Rescue)
+            {
+                if(LightsUnlocked && Lights==CrossingStep.Defend && fight.State==ActionState.Cleared && fight.Alive==0)
+                    Lights=CrossingStep.Meet;
+                return;
+            }
             if(fight.Tiger)
             {
                 if(Hunting && fight.State==ActionState.Cleared && fight.Spirit==0)Hunt=QuestStage.Ready;

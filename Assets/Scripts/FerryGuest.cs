@@ -131,7 +131,7 @@ public sealed partial class FerryGame
                 a="이제 단이 이름도 명부에 적었어요.";
                 b="다음 제사 때는 밥을 일곱 그릇 올릴 거예요.";
                 c="이름을 찾아 주셔서 고마워요.";
-                action="대화 끝내기";
+                action=page==Page.GuestReward?"다음 의뢰 듣기":"대화 끝내기";
                 break;
         }
         bool done=quests.Guest==QuestStage.Complete;

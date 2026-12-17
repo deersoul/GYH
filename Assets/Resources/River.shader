@@ -28,7 +28,8 @@ Shader "GYH/River"
                 return _BodyRight*p.x+_BodyUp*p.y+_BodyNorth*p.z;
             }
             float3 _Hero, _Lantern, _Ghost, _Face;
-            float _Clock, _Tuck, _Sight;
+            float _Clock, _Tuck, _Sight, _Beacon;
+            float4 _Skiff; // xz centre, signed speed, reserved
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; float3 smoothN:TEXCOORD1; };
             struct Data { float4 pos:SV_POSITION; float4 tint:COLOR; float3 world:TEXCOORD0; float3 uv:TEXCOORD1; float4 screen:TEXCOORD2; float3 smoothN:TEXCOORD3; };
             Data vert(App i)
@@ -46,9 +47,10 @@ Shader "GYH/River"
                     p.x+=flex*wind;
                     p.z+=flex*.56*cos(_Clock*1.42+p.x*1.25+p.y);
                 }
+                p=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 float3 reflected=p;
                 if(_MirrorPass>.5) reflected.y=-p.y;
-                o.pos=UnityObjectToClipPos(float4(reflected,1));
+                o.pos=UnityWorldToClipPos(reflected);
                 o.screen=ComputeScreenPos(o.pos);
                 o.tint=i.color;
                 o.world=p;
@@ -206,7 +208,9 @@ Shader "GYH/River"
                     float small=noise(flow*3.3+float2(t,2*t))-.5;
                     float r=wave*.8+small*.4;
                     float2 reflected=normalize(-view.xz+.00001);
-                    float2 farPoint=q+reflected*(30-length(q)*.65);
+                    // Intersect a distant shoreline, even when looking back from midriver.
+                    float along=dot(q,reflected);
+                    float2 farPoint=q+reflected*(sqrt(max(1,7056-dot(q,q)+along*along))-along);
                     float u=atan2(farPoint.x,farPoint.y)*.63662+.32;
                     float v=clamp(.385-view.y*.49+r*.095,.02,.409);
                     float3 river=tex2D(_Bank,float2(1-abs(2*frac((u+r*.012)*.5)-1),v)).rgb;
@@ -215,6 +219,24 @@ Shader "GYH/River"
                     rgb+=gold*(glint(p,bulb,view,r)*1.1+glint(p,float3(2,1.3,11.65),view,r)*1.9)
                             *(.26+crest*1.8+abs(small));
                     rgb*=.48+.52*saturate(max(abs(p.x)-7,abs(p.z)-10)*.79);
+                    if(p.z>9)
+                    {
+                        float2 d=q-_Skiff.xy;
+                        float trail=-d.y*sign(_Skiff.z);
+                        float edge=abs(abs(d.x)-1.04-max(0,trail)*.21+r*.39);
+                        float spray=saturate(1-1.75*edge)*smoothstep(-3,1,trail)*(1-smoothstep(3,11,trail));
+                        rgb+=float3(.39,.83,.97)*spray*abs(_Skiff.z)*(.31+crest+abs(small));
+                        rgb+=gold*glint(p,float3(_Skiff.x+1,1.4,_Skiff.y),view,r)*(.37+crest*1.55);
+                        rgb+=jade*_Beacon*glint(p,float3(3.76,3.3,43.85),view,r)*2.5;
+                        if(p.y>0)
+                        {
+                            float2 st=i.screen.xy/i.screen.w+float2(.012*r,.046*r);
+                            float3 mirror=tex2D(_Reflection,st).rgb;
+                            rgb=lerp(rgb,mirror,.43)+float3(.02,.051,.052);
+                            float radial=length(q-_Hero.xz);
+                            rgb+=jade*.13*smoothstep(.78,1,sin(radial*21-t*5+wave))*(1-smoothstep(.25,1.42,radial));
+                        }
+                    }
                     return float4(night(rgb,p,dist),1);
                 }
                 if(kind==1)

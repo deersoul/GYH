@@ -20,7 +20,7 @@ PlayerSettings:
     Android: com.gyh.ferry
   bundleVersion: 0.1.0
   AndroidMinSdkVersion: 26
-  AndroidBundleVersionCode: 9
+  AndroidBundleVersionCode: 10
   m_BuildTargetIcons:
   - m_BuildTarget:
     m_Icons:

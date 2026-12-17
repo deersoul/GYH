@@ -416,7 +416,7 @@ sealed class CombatFeedback : MonoBehaviour
         mesh.SetColors(colors,0,count*4);
         mesh.SetUVs(0,uv,0,count*4);
         mesh.SetIndices(indices,0,count*6,MeshTopology.Triangles,0,false);
-        mesh.bounds=new Bounds(new Vector3(0,1,-41),new Vector3(72,14,124));
+        mesh.bounds=new Bounds(new Vector3(0,1,-20),new Vector3(72,14,170));
     }
     void OnDestroy(){ Destroy(silhouette);Destroy(lightInk);Destroy(mesh);Destroy(echoInk); }
 }

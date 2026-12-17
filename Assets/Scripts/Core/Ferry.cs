@@ -8,8 +8,10 @@ namespace GYH
         float Rand(float lo,float hi) { return lo+(float)random.NextDouble()*(hi-lo); }
         const int Timber=0x79543f, Rope=0xbd935c;
 
-        public Ferry(bool bank=false)
+        public Ferry(bool bank=false,bool skiff=false,bool willow=false)
         {
+            if(skiff){Boat();return;}
+            if(willow){FloodedVillage();return;}
             if(bank){Countryside();return;}
             // Shoreline wraps the whole landing. The foreground river is a separate surface.
             for(int j=0;j<120;j++)
@@ -85,7 +87,6 @@ namespace GYH
             Willow(new V(-7.75f,-.6f,9.2f),1);
             Willow(new V(9.1f,-.64f,6.3f),-1);
             Willow(new V(-9.35f,-.65f,-6.4f),1);
-            Boat();
         }
 
         void Rail(V a,V b)
@@ -244,14 +245,14 @@ namespace GYH
                 {
                     V end=arm+Ring(i*1.03f)*Rand(1.15f,2.2f)+Up*Rand(.1f,1.25f);
                     Tube(arm,end,.084f,.018f,Timber,5);
-                    for(int j2=0;j2<55;j2++)
+                    for(int j2=0;j2<(root.z>35?32:55);j2++)
                     {
                         V sprig=end+Ring(j2*2.4f)*Rand(0,1.39f)+Up*Rand(-.31f,.69f);
                         V edge=Ring(j2*4)*.108f;
                         V tip=Ring(j2*2.4f)*.33f-Up*.32f;
                         Patch(sprig,sprig+tip*.49f+edge,sprig+tip,sprig+tip*.49f-edge,0x384c28,Fabric.Leaf);
                     }
-                    for(int b=0;b<4;b++)
+                    for(int b=0;b<(root.z>35?3:4);b++)
                     {
                         V last=end+Ring(b*1.58f)*Rand(.08f,.36f);
                         int steps=(int)Rand(9,27);
@@ -312,8 +313,7 @@ namespace GYH
         void Boat()
         {
             material=Fabric.Wood;
-            int start=Count;
-            V p=new V(3.36f,-.59f,13.1f);
+            V p=new V(0,-.59f,0);
             for(int s=-1;s<=1;s+=2)
             {
                 for(int j=0;j<20;j++)
@@ -328,7 +328,7 @@ namespace GYH
                 }
                 for(int j=-1;j<=1;j+=2)
                 {
-                    V pole=p+new V(j*1.46f+.33f,.4f,s*1.17f);
+                    V pole=p+new V(j*1.02f-.66f,.4f,s*1.17f);
                     Tube(pole,pole+Up*2.34f,.056f,.046f,Timber);
                     Tassel(pole+Up*2.09f,.62f);
                     material=Fabric.Wood;
@@ -336,22 +336,28 @@ namespace GYH
             }
             for(int i=-8;i<8;i++)
             {
-                V a=p+new V(-1.56f,2.92f-.011f*i*i,.181f*i);
-                V b=p+new V(-1.56f,2.92f-.011f*(i+1)*(i+1),.181f*(i+1));
-                Patch(a,a+Right*3.76f,b+Right*3.76f,b,0x826341,Fabric.Straw,0,(i+8)/16f,1,(i+9)/16f);
-                for(int k=0;k<=4;k++) Tube(a+Right*(.94f*k),b+Right*(.94f*k),.036f,.036f,0x513726,5);
+                V a=p+new V(-1.89f,2.92f-.011f*i*i,.181f*i);
+                V b=p+new V(-1.89f,2.92f-.011f*(i+1)*(i+1),.181f*(i+1));
+                Patch(a,a+Right*2.46f,b+Right*2.46f,b,0x826341,Fabric.Straw,0,(i+8)/16f,1,(i+9)/16f);
+                for(int k=0;k<=4;k++) Tube(a+Right*(.615f*k),b+Right*(.615f*k),.036f,.036f,0x513726,5);
             }
-            V mast=p+new V(2.82f,.44f,-.12f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                V end=p+new V(s*4.9f,1.42f,0);
+                Box(end-Up*.5f,.09f,1.04f,.334f,0x603f2f);
+                Box(end+Up*.15f,.141f,.13f,.416f,0x935e3f);
+            }
+            V mast=p+new V(.39f,.46f,1.08f);
             Tube(mast,mast+Up*3.93f,.071f,.045f,Timber);
             for(int j=0;j<9;j++)
             {
-                V a=mast+Up*3.7f+Right*(.14f*j)+North*(.125f*Sin(j));
-                V b=a+Right*.14f+North*(.125f*(Sin(j+1)-Sin(j)));
+                V a=mast+Up*3.7f+Right*(-.14f*j)+North*(.125f*Sin(j));
+                V b=a-Right*.14f+North*(.125f*(Sin(j+1)-Sin(j)));
                 Patch(a-Up*(.65f+.09f*Sin(j*3)),b-Up*(.65f+.09f*Sin((j+1)*3)),b,a,0xefe4d4,Fabric.Silk);
             }
-            V lantern=p+new V(-1.01f,1.94f,-1.19f);
+            V lantern=p+new V(-1.58f,1.94f,-1.15f);
             Lamp(lantern,.54f);
-            for(int i=start;i<Count;i++) Points[i]=p+(Points[i]-p).Turn(-.36f);
+            Lamp(p+new V(.33f,1.96f,1.13f),.52f);
         }
     }
 }

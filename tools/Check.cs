@@ -318,6 +318,54 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckLights()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+                Hunt=QuestStage.Complete,Side=QuestStage.Accepted,TotalXp=1210,Potions=15};
+            var f=new Encounter(false,q.TotalXp,true);
+            f.Player.Position=new V(7,0,-64);
+            Require(!q.AdvanceLights(f) && !q.Land(f),"lights locked before guest");
+            q.Guest=QuestStage.Complete;
+            Require(q.AdvanceLights(f) && !q.AdvanceLights(f) && !q.Reply(f),"ask at inn");
+            WalkTo(f,0,-54);
+            WalkTo(f,0,-21);
+            WalkTo(f,FerryQuests.Arrival.x,FerryQuests.Arrival.z);
+            Require(q.AdvanceLights(f) && !q.Reply(f),"rescue signal clue");
+            WalkTo(f,0,-21);
+            WalkTo(f,0,6);
+            WalkTo(f,1.72f,8.67f);
+            Require(!q.Reply(f) && !q.Land(f),"signal needs lantern");
+            f.LightLantern(true);
+            Require(q.Reply(f) && q.Reply(f) && !q.CanSail && q.Reply(f) && !q.Reply(f),"three replies only");
+            var loss=Encounter.Ambush(q.TotalXp,1);
+            for(int i=0;i<rate*12 && !loss.Finished;i++)loss.Tick(dt,0,0,false,false,false);
+            q.Record(loss);
+            Require(loss.Health==0 && q.Lights==CrossingStep.Defend && !q.AdvanceLights(f),"retry ambush");
+            var win=Encounter.Ambush(q.TotalXp,0);
+            Require(!win.Lives(-1) && win.Alive==4,"ferryman not hostile");
+            for(int i=0;i<rate*25 && !win.Finished;i++)
+                win.Tick(dt,0,0,false,false,true,i%rate==0,i==0);
+            q.Record(win);
+            Require(q.Lights==CrossingStep.Meet && q.TotalXp==1310 && !q.Land(f),"all four drowned");
+            f=new Encounter(false,q.TotalXp,true);
+            f.Player.Position=FerryQuests.Pier;
+            Require(!q.AdvanceLights(f),"Gilsang needs lantern");
+            f.LightLantern(true);
+            Require(q.AdvanceLights(f) && !q.AdvanceLights(f) && q.TotalXp==1610 && q.Potions==18,"one passage reward");
+            Require(q.Land(f) && f.Player.Willow && q.Across,"embark");
+            for(int i=0;i<rate*3;i++)f.Explore(dt,0,1,false,i==0);
+            Require(!q.Land(f) && f.Player.Position.z>53,"walk flooded lane");
+            for(int i=0;i<rate*5;i++)f.Explore(dt,0,1,false,true);
+            Require(f.Player.Position.z<=59.2f,"north boundary");
+            for(int i=0;i<rate*6;i++)f.Explore(dt,0,-1,false,true);
+            Require(f.Player.Position.z>=39.45f && q.Land(f) && !q.Across && !f.Player.Willow &&
+                q.Side==QuestStage.Accepted && q.TotalXp==1610 && q.Potions==18,"return without additional reward");
+        }
+        Console.WriteLine("PASS: signal, defeat, retry, one passage reward, Willow bank and return at 6 rates");
+    }
     static void CheckGuest()
     {
         var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
@@ -542,6 +590,7 @@ static class Check
     }
     static void Main()
     {
+        CheckLights();
         CheckGuest();
         CheckFlower();
         CheckSight();

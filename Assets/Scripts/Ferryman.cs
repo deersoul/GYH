@@ -91,14 +91,16 @@ sealed class Ferryman : MonoBehaviour
         embers.AddComponent<MeshRenderer>().sharedMaterial=glow;
         return actor;
     }
-    public void Sync(Encounter f,V lamp)
+    public void Sync(Encounter f,V lamp,Vector3? passenger=null)
     {
         bool visible=f.Spirit>0;
         if(gameObject.activeSelf!=visible)gameObject.SetActive(visible);
         if(!visible)return;
-        Vector3 d=World(f.Player.Position-f.Ghost);
+        Vector3 position=passenger??World(f.Ghost);
+        Vector3 d=World(f.Player.Position)-position;
+        d.y=0;
         if(d.sqrMagnitude<.0001f)d=Vector3.forward;
-        transform.SetPositionAndRotation(World(f.Ghost),Quaternion.LookRotation(d));
+        transform.SetPositionAndRotation(position,Quaternion.LookRotation(d));
         float raise=f.State==ActionState.Warning?Mathf.SmoothStep(0,1,1-f.Remaining/Encounter.WarningTime):0;
         // Land the oar on the warning boundary, exactly when damage is tested.
         if(f.State==ActionState.Warning)
