@@ -250,7 +250,8 @@ public sealed partial class FerryGame : MonoBehaviour
             float dt=smokeTest?1f/24:Time.deltaTime;
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
-            bool atInn=Talking && !VisitingYeoni;
+            AnimateSpirits(time,dt);
+            bool atInn=Talking && !VisitingYeoni && !WithSoul && page!=Page.Letter;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
@@ -511,6 +512,7 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH fringe: 16 strands and capsule contacts passed");
         yield return end;
         CaptureScene("inn");
+        yield return CheckFlowerScene(end);
         portrait=true;
         Vector3 hostPoint=World(FerryQuests.Inn)+Vector3.up*1.56f;
         cam.transform.position=hostPoint+new Vector3(1.125f,.042f,.21f);
@@ -1165,6 +1167,7 @@ public sealed partial class FerryGame : MonoBehaviour
             Touch t=Input.GetTouch(i);
             if(t.phase==TouchPhase.Began)
             {
+                if(ShowStory && potion.Contains(canvas.Local(t.position)))continue;
                 if(ShowStory && sightButton.Contains(canvas.Local(t.position))){toggleLight=true;continue;}
                 if(attackButtons && (t.position-LotusCenter).magnitude<Radius*.81f) lotus=true;
                 else if(attackButtons && (t.position-BrandCenter).magnitude<Radius*.81f) brand=true;
@@ -1461,7 +1464,8 @@ public sealed partial class FerryGame : MonoBehaviour
         foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
         Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
         Destroy(trailMesh); Destroy(shrineMesh); Destroy(trackMesh);
-        Destroy(spiritMesh); Destroy(soulInk);
+        Destroy(warmLamp); Destroy(blueLamp); Destroy(potionIcon);
+        Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }
 }

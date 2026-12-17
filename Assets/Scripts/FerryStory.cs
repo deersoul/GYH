@@ -23,7 +23,7 @@ public sealed partial class FerryGame
         if(!smokeTest && frameRun==null) StoreBook(BookKey,quests);
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, Soul, Letter, Farewell }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -42,10 +42,6 @@ public sealed partial class FerryGame
     InnkeeperBody hostBody;
     GameObject traveler;
     Mesh hostMesh,ropeMesh,lampMesh;
-    static readonly Rect sightButton=new Rect(36,163,186,64);
-    static readonly V[] souls={
-        new V(-7.95f,0,-16.54f),new V(3,0,-8),new V(2.5f,0,-47),new V(-2.3f,0,-75.7f)
-    };
     readonly GameObject[] apparitions=new GameObject[souls.Length];
     Mesh spiritMesh;
     Material soulInk;
@@ -56,11 +52,11 @@ public sealed partial class FerryGame
         soulInk=new Material(Resources.Load<Shader>("SpiritSight"));
         first.GetComponent<MeshRenderer>().sharedMaterial=soulInk;
         first.layer=2;
-        float[] angles={166,194,0,7};
+        SetupSpirits();
         for(int i=0;i<souls.Length;i++)
         {
             var soul=apparitions[i]=i==0?first:Instantiate(first,transform);
-            soul.transform.SetPositionAndRotation(World(souls[i]),Quaternion.Euler(0,angles[i],0));
+            soul.transform.SetPositionAndRotation(World(souls[i]),Quaternion.Euler(0,soulYaw[i],0));
             soul.SetActive(false);
         }
         tracks.GetComponent<MeshRenderer>().sharedMaterial=soulInk;
@@ -69,20 +65,22 @@ public sealed partial class FerryGame
     void SyncSight()
     {
         if(!soulInk)return;
-        bool lit=village && fight.LanternLit && page==Page.Play && !inspectKeeper && !portrait;
+        bool lit=village && fight.LanternLit && (page==Page.Play || WithSoul || page==Page.Letter) && !inspectKeeper && !portrait;
         if(lit)
         {
-            soulInk.SetFloat("_Clock",fight.Time);
             soulInk.SetVector("_Hero",World(motor.Position));
         }
         for(int i=0;i<souls.Length;i++)
         {
-            bool visible=lit && fight.Reveals(souls[i]);
+            bool visible=lit && fight.Reveals(souls[i]) && (page==Page.Play || (WithSoul && i==speakerId))
+                && (i!=0 || quests.Flower!=QuestStage.Complete || page==Page.Farewell);
             if(apparitions[i].activeSelf!=visible)apparitions[i].SetActive(visible);
         }
         // The trail extends six metres towards the village. Fade individual prints at its edge.
-        bool paws=lit && quests.Hunting;
-        bool steps=lit && quests.HasMedicine;
+        bool showShoes=lit && (quests.Flower==QuestStage.Accepted || page==Page.Letter) && fight.Reveals(FerryQuests.Shoes);
+        if(shoes.activeSelf!=showShoes)shoes.SetActive(showShoes);
+        bool paws=lit && quests.Hunting && page==Page.Play;
+        bool steps=lit && quests.HasMedicine && page==Page.Play;
         if(tracks.activeSelf!=paws)tracks.SetActive(paws);
         if(trail.activeSelf!=steps)trail.SetActive(steps);
     }
@@ -91,22 +89,59 @@ public sealed partial class FerryGame
         fight.LightLantern(!fight.LanternLit);
         noticeTime=0;
     }
+    Texture2D warmLamp,blueLamp;
+    static Texture2D LanternIcon(bool lit)
+    {
+        const int n=192;
+        var pixels=new Color32[n*n];
+        Color bronze=new Color(.39f,.173f,.061f),gold=new Color(1,.826f,.415f);
+        Color glow=lit?new Color(.023f,.93f,.91f):new Color(1,.514f,.068f);
+        for(int j=0;j<n;j++)for(int i=0;i<n;i++)
+        {
+            float x=(i+.5f)*2/n-1,y=(j+.5f)*2/n-1;
+            float a=Mathf.Abs(x), r=Mathf.Sqrt(x*x+y*y);
+            float highlight=.5f+.5f*Mathf.Cos(x*9+.75f);
+            Color metal=Color.Lerp(bronze,gold,highlight);
+            Color c=new Color(glow.r,glow.g,glow.b,.62f*Mathf.Exp(-3.72f*r*r));
+            float arch=Mathf.Sqrt(x*x+(y-.59f)*(y-.59f));
+            if(y>.59f && Mathf.Abs(arch-.301f)<.026f)c=gold;
+            float w=.566f-.47f*y*y;
+            if(a<w && Mathf.Abs(y)<.493f)
+            {
+                float u=x/w;
+                float band=y-.065f*u*u;
+                c=Color.Lerp(glow,Color.white,Mathf.Clamp01(1.036f-.87f*u*u-1.8f*y*y));
+                c*=.947f+.053f*Mathf.Cos(band*63);
+                if(a>w-.034f || Mathf.Abs(Mathf.Abs(u)-.63f)<.039f)c=bronze;
+                if(Mathf.Abs(Mathf.Abs(band)-.339f)<.024f)c=Color.Lerp(metal,bronze,.5f);
+                c.a=1;
+            }
+            float lip=Mathf.Abs(y);
+            if(lip>.432f && lip<.617f && a<.514f-(lip-.432f)*1.35f)
+                c=lip<.46f || Mathf.Abs(lip-.526f)<.018f?gold:metal*.72f+new Color(0,0,0,.28f);
+            if((lip>.593f && lip<.685f && a<.22f) || (a<.036f && y<-.61f && y>-.82f))c=metal;
+            if(a+Mathf.Abs(y+.72f)<.119f)c=gold;
+            if(y<-.78f && y>-.97f && a<.056f+(-y-.78f)*.35f)
+                c=Color.Lerp(new Color(.71f,.019f,.013f),new Color(1,.49f,.12f),highlight);
+            pixels[j*n+i]=c;
+        }
+        var icon=new Texture2D(n,n,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+        icon.SetPixels32(pixels);icon.Apply(true,true);
+        return icon;
+    }
     void DrawLantern(StoryCanvas s)
     {
         bool lit=fight.LanternLit;
         Color c=lit?jade:amber;
-        float x=sightButton.x+33,y=sightButton.center.y;
-        s.Round(sightButton,15,c);
-        s.Round(new Rect(sightButton.x+2,sightButton.y+2,sightButton.width-4,sightButton.height-4),13,inkBlue);
-        s.Round(new Rect(x-13,y-13,26,26),10,c);
-        s.Box(new Rect(x-9,y-17,18,3),c);
-        s.Box(new Rect(x-9,y+14,18,3),c);
-        s.Box(new Rect(x-1,y+17,2,6),c);
-        for(int i=-1;i<=1;i+=2)s.Box(new Rect(x+5*i-1,y-13,2,26),inkBlue);
-        s.Text(x+82,y,19,(Application.isMobilePlatform?"":"L   ")+(lit?"등불 끄기":"등불 켜기"),c,true);
+        Rect r=sightButton;
+        s.Round(r,15,c);
+        s.Round(Inset(r,2),13,inkBlue);
+        s.Image(lit?blueLamp:warmLamp,new Rect(r.x+1,r.y,64,64),Color.white,Color.white);
+        s.Text(r.x+114,r.center.y,18,(Application.isMobilePlatform?"":"L  ")+(lit?"등불 끄기":"등불 켜기"),c,true);
     }
     void SetupStory()
     {
+        potionIcon=Flask(); warmLamp=LanternIcon(false); blueLamp=LanternIcon(true);
         art=new[]{Resources.Load<Texture2D>("Prologue/River"),Resources.Load<Texture2D>("Prologue/Host"),Resources.Load<Texture2D>("Prologue/Soha")};
         foreach(var picture in art)if(!picture)throw new System.Exception("Missing prologue art");
         hostMesh=MakeMesh("Inn hostess",new InnProps(Landmark.Inn),false);
@@ -155,10 +190,19 @@ public sealed partial class FerryGame
         if(village && next!=Page.Intro)Follow();
     }
     bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward;}}
-    V Speaker {get {return VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
-    bool Talking {get {return VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    V Speaker {get {return WithSoul?souls[speakerId]:VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
+    bool Talking {get {return WithSoul || page==Page.Letter || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
+        if(WithSoul){SoulCamera();return;}
+        if(page==Page.Letter)
+        {
+            Vector3 at=World(FerryQuests.Shoes);
+            cam.transform.position=at+new Vector3(.14f,.91f,1.04f);
+            cam.transform.LookAt(at+new Vector3(-.346f,.113f,0));
+            cam.fieldOfView=35;
+            return;
+        }
         Vector3 focus=World(Speaker);
         float side=VisitingYeoni?-1:1;
         cam.transform.position=focus+new Vector3(2.5f*side,1.69f,-1.67f*side);
@@ -238,6 +282,7 @@ public sealed partial class FerryGame
     }
     void Interact()
     {
+        if(TrySpirit())return;
         Landmark near=quests.Nearby(motor.Position);
         if(near==Landmark.Inn){Open(Page.Menu);return;}
         if(near==Landmark.Yeoni){Open(Page.Delivery);return;}
@@ -272,6 +317,7 @@ public sealed partial class FerryGame
     }
     void Confirm()
     {
+        if(WithSoul || page==Page.Letter){ConfirmSpirit();return;}
         if(VisitingYeoni)
         {
             if(page==Page.Delivery && quests.AcceptHunt(motor.Position))
@@ -314,7 +360,7 @@ public sealed partial class FerryGame
 
     static readonly Rect primary=new Rect(620,342,511,72),secondary=new Rect(620,431,511,72),
         leave=new Rect(623,524,238,54),skip=new Rect(1058,614,165,47),
-        interact=new Rect(475,567,330,60),potion=new Rect(1080,132,175,51);
+        interact=new Rect(475,567,330,60);
     bool Pressed(Rect area)
     {
         if(Input.GetMouseButtonDown(0) && area.Contains(canvas.Local(Input.mousePosition)))return true;
@@ -380,15 +426,15 @@ public sealed partial class FerryGame
         if(village && !portrait && !inspectKeeper)
         {
             if(Input.GetKeyDown(KeyCode.I)){introIndex=0;Open(Page.Intro);return true;}
-            if(!motor.Rolling && quests.Nearby(motor.Position)!=Landmark.None && (f || Pressed(interact)))
+            if(!motor.Rolling && (f || Pressed(interact)) &&
+                (quests.Nearby(motor.Position)!=Landmark.None || CloseSoul()>=0 || quests.AtShoes(fight)))
             {Interact();return true;}
         }
         if(!village && Input.GetKeyDown(KeyCode.B) && fight.State==ActionState.Waiting)
         {Scene(true);return true;}
-        if(!village && !portrait && !inspectKeeper && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) || Pressed(potion)))
+        if(!portrait && !inspectKeeper && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) || Pressed(potion)))
         {
-            if(quests.Drink(fight)){SaveBook();Tell("체력 물약을 마셨다.");}
-            else Tell(quests.Potions==0?"남은 체력 물약이 없다.":"체력이 가득 차 있다.");
+            UsePotion();
             blockMouse=true;
         }
         return false;
@@ -452,7 +498,7 @@ public sealed partial class FerryGame
     void QuestButton(StoryCanvas s,int row,string title)
     {
         bool menu=page==Page.Menu;
-        bool main=menu?row==1:page==Page.Knot || VisitingYeoni || mainTopic;
+        bool main=menu?row==1:!WithSoul && page!=Page.Letter && (page==Page.Knot || VisitingYeoni || mainTopic);
         Rect r=row==1?primary:secondary;
         bool down=heldRow==row && insideRow;
         bool hot=focusedRow==row || (!Application.isMobilePlatform && r.Contains(s.Local(Input.mousePosition)));
@@ -724,14 +770,16 @@ public sealed partial class FerryGame
         if(side)
         {
             pt.x=delta.x>0?1186:94;
-            pt.y=302+slot*53;
+            pt.y=331+slot*46;
         }
         else
         {
             pt.x=Mathf.Clamp(pt.x,263,1017);
-            if(pt.y<236 && pt.x>855)pt.y=239;
+            if(village && pt.y<321 && pt.x>792)pt.x=792;
             if(Mathf.Abs(pt.x-539)<100 && pt.y>280)pt.y=264;
         }
+        if(pt.x>sightButton.x-85 && pt.y>sightButton.y-24 && pt.y<sightButton.yMax+24)
+            pt.x=sightButton.x-88;
         string dir=side?(delta.x>0?"  >":"<  "):"";
         string caption=name+"  "+(position-motor.Position).Length.ToString("0.0")+"m";
         s.Box(new Rect(pt.x-81,pt.y-18,162,35),inkBlue);
@@ -741,18 +789,12 @@ public sealed partial class FerryGame
     internal void DrawStory(StoryCanvas s)
     {
         if(page==Page.Intro){IntroArt(s);return;}
+        if(WithSoul || page==Page.Letter){SpiritTalk(s);return;}
         if(page!=Page.Play){TalkArt(s);return;}
-        DrawLantern(s);
         if(village)
         {
-            s.Box(new Rect(940,29,308,180),inkBlue);
-            s.Box(new Rect(940,29,3,180),amber);
-            s.Text(960,54,18,"메인    "+(quests.HuntUnlocked?FerryQuests.HuntTitle:FerryQuests.Name(true,quests.SecondChapter)),amber);
-            s.Text(960,82,16,Goal(true),paper);
-            s.Text(960,119,18,"선택    떠내려간 등롱",jade);
-            s.Text(960,147,16,Goal(false),paper);
-            s.Text(960,184,16,"체력 물약    "+quests.Potions+"개"+(quests.HasMedicine?"    ·    약 꾸러미 1개":""),paper);
             HostMarker(s);
+            SpiritMarkers(s);
             if(!fight.InRange && (motor.Position-Riverbank.PracticeSpot).Length<18)
                 Mark(s,Riverbank.PracticeSpot,1.9f,"수련장",amber);
             bool offerHunt=quests.HuntUnlocked && quests.Hunt==QuestStage.Available;
@@ -768,9 +810,11 @@ public sealed partial class FerryGame
                 Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
             if(quests.Side==QuestStage.Accepted)Mark(s,FerryQuests.Lantern,1.35f,"등롱",jade);
             Landmark near=quests.Nearby(motor.Position);
-            if(near!=Landmark.None)
+            int soul=CloseSoul();
+            bool find=quests.AtShoes(fight);
+            if(near!=Landmark.None || soul>=0 || find)
             {
-                string verb=near==Landmark.Tracks?(fight.LanternLit?"발자국 조사 · 장산범 전투":"등불 켜기"):near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
+                string verb=find?"꽃신과 편지 살펴보기":soul>=0?soulNames[soul]+" 대화":near==Landmark.Tracks?(fight.LanternLit?"발자국 조사 · 장산범 전투":"등불 켜기"):near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
                     quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";
                 Button(s,interact,(Application.isMobilePlatform?"":"F     ")+verb,amber);
             }
@@ -790,7 +834,6 @@ public sealed partial class FerryGame
         }
         else
         {
-            Button(s,potion,(Application.isMobilePlatform?"":"3   ")+"체력 물약   × "+quests.Potions,quests.Potions>0?jade:paper);
             if(fight.Tiger)
             {
                 if(fight.LanternLit)Mark(s,fight.Ghost,2.55f+fight.TigerLeap*1.28f,"장산범 본체",jade);
@@ -803,6 +846,9 @@ public sealed partial class FerryGame
             }
             else if(fight.State==ActionState.Waiting)s.Text(1166,207,16,"B   주막으로",paper,true);
         }
+        if(village)DrawTracker(s);
+        DrawLantern(s);
+        DrawPotion(s);
         if(noticeTime>0)
         {
             s.Box(new Rect(420,465,440,48),inkBlue);

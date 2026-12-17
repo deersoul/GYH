@@ -282,6 +282,11 @@ sealed partial class InnkeeperBody : MonoBehaviour
         weights.Clear();weights.TrimExcess();indices.Clear();indices.TrimExcess();
         Debug.Log("GYH innkeeper "+mesh.vertexCount+" vertices, "+bones.Count+" joints");
     }
+    public void Spirit(float time,float fade)
+    {
+        material.SetFloat("_Spirit",fade);
+        material.SetFloat("_SpiritTime",time);
+    }
     public void Mirror(bool state){material.SetFloat("_MirrorPass",state?1:0);}
     public V3 Head {get{return bones[chest].TransformPoint(new V3(0,.487f,.013f));}}
     public float Bow {get{return bow;}}

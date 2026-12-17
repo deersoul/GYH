@@ -15,7 +15,7 @@ Shader "GYH/GuideSkin"
             sampler2D _Portrait;
             float3 _Lantern, _HeadOrigin, _Front, _Up;
             float3 _Collar, _CollarUp, _CollarFront;
-            float _MirrorPass, _Illustrated, _Hostess, _Speech;
+            float _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit;
             float2 _Gaze;
             // Three batches of 32 tapered fibres with 28 contact planes each.
             float4 _Locks0[896], _Locks1[896], _Locks2[896];
@@ -199,7 +199,7 @@ Shader "GYH/GuideSkin"
                 iris+=.53*(1-smoothstep(.044,.105,length(glint-float2(.41,-.102))));
                 return lerp(iris,white,smoothstep(.965,1.035,r));
             }
-            float4 frag(Data i):SV_Target
+            float4 portrait(Data i)
             {
                 float3 p=i.world;
                 float3 n=normalize(i.normal);
@@ -343,6 +343,26 @@ Shader "GYH/GuideSkin"
                 }
                 else if(kind==10) discard;
                 return float4(hair,1);
+            }
+            float4 frag(Data i):SV_Target
+            {
+                float4 c=portrait(i);
+                if(_Spirit>0)
+                {
+                    float3 v=normalize(_WorldSpaceCameraPos-i.world);
+                    float edge=pow(saturate(1-abs(dot(v,normalize(i.normal)))),2.6);
+                    float lum=dot(c.rgb,float3(.28,.6,.12));
+                    int k=(int)round(i.uv.z);
+                    float3 tint=lerp(float3(.012,.037,.1),float3(.689,.859,.968),saturate((lum-.04)*1.03));
+                    tint+=float3(.056,.252,.33)*edge;
+                    if(k==0)tint+=float3(.106,.157,.177)*saturate(lum*1.48);
+                    if(k==2 || k==9)tint+=float3(.02,.33,.36)*(1-lum);
+                    if(k==8)tint+=float3(.28,.044,.09);
+                    if(k==10 && i.uv.x>1.5)tint=lerp(float3(.22,.32,.38),float3(1.65,1.26,.67),lum);
+                    clip(_Spirit-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715)))));
+                    c.rgb=tint;
+                }
+                return c;
             }
             ENDCG
         }

@@ -39,10 +39,12 @@ Shader "GYH/River"
                 // effects share the shader but already use world coordinates.
                 bool body=i.color.a>.70 && i.color.a<.80;
                 if(body)p=_BodyOrigin+BodyVector(p);
-                if(i.uv.z==11)
+                if(i.uv.z==11 || i.uv.z==31)
                 {
-                    p.x+=.051*sin(_Clock*1.85+p.y*1.56+p.z*2);
-                    p.z+=.026*cos(_Clock*1.42+p.x*2.2+p.y);
+                    float wind=sin(_Clock*1.61+p.x*.75+p.z*1.12)+.38*sin(_Clock*3.4+p.z*2.1);
+                    float flex=i.uv.z==31?.045:(p.z< -10?saturate(p.y*2.6)*.087:.044);
+                    p.x+=flex*wind;
+                    p.z+=flex*.56*cos(_Clock*1.42+p.x*1.25+p.y);
                 }
                 float3 reflected=p;
                 if(_MirrorPass>.5) reflected.y=-p.y;
@@ -133,27 +135,51 @@ Shader "GYH/River"
                     float patches=noise(q*.73)+.37*noise(q*4.46)+.21*noise(q*15);
                     float lane=min(abs(q.x-2*sin((q.y+10)*.26)),abs(q.y+21-1.75*sin(q.x*.22)));
                     lane=min(lane,abs(q.y+37+1.65*sin(q.x*.18)));
-                    if(q.y < -73) lane=min(abs(q.x),max(0,length(q-float2(0,-86))-5));
-                    float path=1-smoothstep(1.23,2.68,lane+patches*.97-.73);
+                    float fork=abs(abs(q.x)-clamp((-q.y-55)*.8,0,9));
+                    float forest=min(abs(q.x),max(0,length(q-float2(0,-86))-5));
+                    lane=lerp(lane,fork,smoothstep(47,53,-q.y));
+                    lane=min(lane,forest+5*(1-smoothstep(62,73,-q.y)));
+                    float broken=patches*.98+noise(q*2.65)*.57-.99;
+                    float path=1-smoothstep(.94,2.91,lane+broken);
                     float3 meadow=lerp(float3(.085,.131,.111),float3(.264,.292,.131),saturate(patches*.92));
                     float3 soil=lerp(float3(.275,.226,.201),float3(.525,.438,.335),saturate(grain*.83+patches*.42));
-                    float3 base=lerp(meadow,soil,path)*(.57+grain*.76+.25*noise(q*24));
+                    float dust=noise(q*24);
+                    float moss=smoothstep(.62,.94,patches+grain*.24);
+                    meadow=lerp(meadow*float3(.58,.84,.91),float3(.24,.32,.148),moss);
+                    float track=smoothstep(.43,.8,grain+.18*broken);
+                    float3 base=lerp(meadow,soil,path)*(.49+grain*.76+.33*dust);
+                    base*=.86+.26*track;
+                    float damp=smoothstep(.67,.91,patches-.13*grain)*path;
+                    base*=1-.3*damp;
                     float3 l=_Lantern-p;
                     float candle=2.38/(.77+dot(l,l));
                     float inn=1.98/(1+.18*dist2(q-float2(-9.1,-21)));
                     float road=.78/(1+.21*dist2(float2(abs(q.x)-3,q.y+12)));
                     float3 sun=(float3(.48,.649,.887)+float3(1,.55,.206)*(candle+inn*.47+road+rgb.r*2.3))*rgb.g;
                     float ao=.53*exp(-dist2(q-_Hero.xz)*4)+.49*exp(-dist2(q-float2(-8.52,-21.1))*4);
-                    if(q.y < -73) ao=saturate(ao+.63*exp(-dist2(q-_Ghost.xz)*1.28));
+                    ao=saturate(ao+smoothstep(70,76,-q.y)*.63*exp(-dist2(q-_Ghost.xz)*1.28));
                     sun+=_Sight*float3(.024,.43,.61)/(1+.52*dist2(q-_Lantern.xz));
                     float3 col=base*sun*(1-ao);
-                    col+=float3(.05,.07,.095)*smoothstep(.66,.79,patches)*path*(1-ao);
+                    col+=float3(.075,.107,.16)*damp*(1-ao)*(1.15-abs(view.y));
+                    col+=gold*damp*.27*glint(p,_Lantern,view,.034*(grain-.5));
+                    col*=.85+.22*noise(q*.29+grain*.14);
                     return float4(night(col,p,dist),1);
+                }
+                if(kind==11 && p.z< -10 && p.y<.85)
+                {
+                    float leafHeight=smoothstep(.0,.43,p.y);
+                    float3 sun=float3(.45,.63,.79)+gold*(1.12/(1+dist2(q-_Lantern.xz))+.78/(1+.09*dist2(q-float2(-9,-21))));
+                    return float4(night(rgb*sun*(.48+.84*leafHeight),p,dist),1);
                 }
                 if(kind==30 || kind==31)
                 {
                     float grain=noise(q*6+p.yy)*.33+noise(q*19)*.16;
-                    if(kind==31)rgb*=.77+.85*grain;
+                    if(kind==31)
+                    {
+                        // Clear the orbit camera when it passes through the crown of a pine.
+                        clip(dist-3.15);
+                        rgb*=(.85+.9*grain)*(.78+.53*saturate(n.y));
+                    }
                     float shade=saturate(dot(n,float3(.3,.83,.47))*.46+.59);
                     float3 key=float3(.42,.58,.86)*shade+float3(.03,.036,.074);
                     key+=gold*(1.14/(.69+dist2(q-_Lantern.xz)+sq(p.y-_Lantern.y))

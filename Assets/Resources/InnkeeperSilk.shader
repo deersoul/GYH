@@ -7,13 +7,14 @@ Shader "GYH/InnkeeperSilk"
         Pass
         {
             Cull Off
+            Blend One OneMinusSrcAlpha
             CGPROGRAM
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _Silks;
-            float _MirrorPass, _Sister;
+            float _MirrorPass, _Sister, _Spirit, _SpiritTime;
             float4 _FabricMotion[192];
             struct App { float4 p:POSITION;float3 n:NORMAL;float3 uv:TEXCOORD0;float4 cloth:TEXCOORD1; };
             struct Data { float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 uv:TEXCOORD2; };
@@ -37,6 +38,12 @@ Shader "GYH/InnkeeperSilk"
                     float3 lo=lerp(_FabricMotion[a].xyz,_FabricMotion[b].xyz,i.cloth.z);
                     float3 hi=lerp(_FabricMotion[a+1].xyz,_FabricMotion[b+1].xyz,i.cloth.z);
                     o.p+=lerp(lo,hi,i.cloth.w);
+                }
+                if(_Spirit>0)
+                {
+                    float skirt=1-smoothstep(.07,1.22,o.p.y);
+                    o.p.x+=skirt*skirt*(.16+.106*sin(4*o.p.y+_SpiritTime*1.7));
+                    o.p.z+=skirt*.093*sin(_SpiritTime+o.p.y*3);
                 }
                 float3 p=o.p;
                 if(_MirrorPass>.5)p.y=-p.y;
@@ -92,6 +99,23 @@ Shader "GYH/InnkeeperSilk"
                     base*=.72+.28*smoothstep(.02,.31,uv.y);
                 }
                 if(kind==8)base=float3(.126,.638,.534)+.44*gloss;
+                if(_Spirit>0)
+                {
+                    float y=i.p.y;
+                    float wave=.095*sin(uv.x*22+_SpiritTime)+.046*sin(uv.x*43-2*_SpiritTime);
+                    float mist=1-smoothstep(.16,.94,y+wave);
+                    float alpha=_Spirit*(1-mist*.99);
+                    clip(alpha-.018);
+                    float3 pearl=float3(.56,.85,.98),indigo=float3(.027,.108,.233);
+                    float3 hue=pearl*(.63+.58*silk.g);
+                    if(kind==1)hue=lerp(indigo,pearl,saturate(silk.r*.87+mist*.86));
+                    if(kind==2)hue=float3(.8,.91,.96);
+                    if(kind==6 || kind==7)hue=float3(.57,.71,.82);
+                    if(kind==3 || kind==5 || kind==9)hue=indigo+silk*float3(.22,.49,.52);
+                    if(kind==4 || kind==8)hue=float3(1.37,.94,.52)+gloss;
+                    float3 glow=float3(.12,.88,1.17)*(.52*rim+mist+.19*gloss);
+                    return float4((hue*(light+.06)+glow*.79)*alpha,alpha);
+                }
                 float occlusion=.71+.29*smoothstep(.03,.66,i.p.y);
                 return float4((base*light+spec)*occlusion,1);
             }

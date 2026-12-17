@@ -12,6 +12,41 @@ namespace GYH
         // Older saves omit Delivery. Its zero value unlocks only after the first payout.
         public QuestStage Main, Side, Delivery;
         public QuestStage Hunt;
+        // Older books have no entry, so this story starts undiscovered.
+        public QuestStage Flower;
+        public const int FlowerXp=100, FlowerPotions=2;
+        public static readonly V[] Souls={
+            new V(-7.95f,0,-16.54f),new V(3,0,-8),new V(2.5f,0,-47),new V(-2.3f,0,-75.7f)
+        };
+        public static readonly V Shoes=new V(-5.66f,0,-3.4f);
+        public bool FlowerOpen {get {return Flower==QuestStage.Accepted || Flower==QuestStage.Ready;}}
+        public int NearbySoul(Encounter field)
+        {
+            if(!field.Training || !field.LanternLit || field.Finished)return -1;
+            for(int i=0;i<Souls.Length;i++)
+            {
+                if(i==0 && Flower==QuestStage.Complete)continue;
+                if((Souls[i]-field.Player.Position).Length<=2.2f)return i;
+            }
+            return -1;
+        }
+        public bool AtShoes(Encounter field)
+        {
+            return Flower==QuestStage.Accepted && field.Training && field.Reveals(Shoes)
+                && (Shoes-field.Player.Position).Length<=2.1f;
+        }
+        public bool AdvanceFlower(Encounter field)
+        {
+            if(AtShoes(field)){Flower=QuestStage.Ready;return true;}
+            if(NearbySoul(field)!=0)return false;
+            if(Flower==QuestStage.Available){Flower=QuestStage.Accepted;return true;}
+            if(Flower!=QuestStage.Ready)return false;
+            Flower=QuestStage.Complete;
+            Potions+=FlowerPotions;
+            field.GrantExperience(FlowerXp);
+            Record(field);
+            return true;
+        }
         public const string HuntTitle="솔재 숲의 장산범";
         public const int HuntXp=250, HuntPotions=4;
         public static readonly V Tracks=new V(0,0,-78);

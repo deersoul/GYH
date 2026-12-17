@@ -318,6 +318,36 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckFlower()
+    {
+        var q=new FerryQuests{Side=QuestStage.Ready,Main=QuestStage.Accepted};
+        var f=new Encounter(false,0,true);
+        f.Player.Position=FerryQuests.Souls[0];
+        Require(q.NearbySoul(f)<0 && !q.AdvanceFlower(f),"dark access");
+        f.LightLantern(true);
+        f.Player.Position=FerryQuests.Shoes;
+        Require(!q.AdvanceFlower(f),"letter before request");
+        f.Player.Position=FerryQuests.Souls[1];
+        Require(q.NearbySoul(f)==1 && !q.AdvanceFlower(f),"wrong ghost");
+        f.Player.Position=FerryQuests.Souls[0];
+        Require(q.AdvanceFlower(f) && !q.AdvanceFlower(f),"accept once");
+        f.Player.Position=FerryQuests.Shoes;
+        f.LightLantern(false);
+        Require(!q.AdvanceFlower(f),"dark collection");
+        f.LightLantern(true);
+        Require(q.AdvanceFlower(f) && !q.AdvanceFlower(f),"inspect once");
+        f.Player.Position=FerryQuests.Souls[0];
+        f.LightLantern(false);
+        Require(!q.AdvanceFlower(f),"dark reward");
+        f.LightLantern(true);
+        Require(q.AdvanceFlower(f) && !q.AdvanceFlower(f) && q.TotalXp==100 && q.Potions==2 &&
+            q.Side==QuestStage.Ready && q.Main==QuestStage.Accepted && q.NearbySoul(f)<0,"reward once");
+        Require(!q.Drink(f) && q.Potions==2,"full potion");
+        f.Health=70;
+        Require(q.Drink(f) && f.Health==100 && q.Drink(f) && f.Health==105 &&
+            q.Potions==0 && !q.Drink(f),"potion count and cap");
+        Console.WriteLine("PASS: flower quest with lantern, independent reward and healing");
+    }
     static void CheckSight()
     {
         var f=Encounter.Forest(580,FerryQuests.Tracks,100);
@@ -447,6 +477,7 @@ static class Check
     }
     static void Main()
     {
+        CheckFlower();
         CheckSight();
         CheckHunt();
         CheckDelivery();

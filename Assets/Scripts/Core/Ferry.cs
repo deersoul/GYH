@@ -281,7 +281,9 @@ namespace GYH
                 V dir=Ring(i*5.7f), across=V.Cross(Up,dir);
                 float h=Rand(1.04f,2.01f);
                 V mid=baseP+Up*(h*.7f)+dir*.16f, tip=baseP+Up*h+dir*.46f;
-                Quad(baseP,mid+across*.017f,tip,mid-across*.017f,0x506135);
+                V w=across*(i%4==1?.009f:.021f);
+                Quad(baseP-w,baseP+w,mid+w,mid-w,i%3==0?0x708047:0x506135);
+                Tri(mid-w,mid+w,tip,i%3==0?0xc2ae73:0x819053);
                 if(i%4!=1) continue;
                 for(int k=0;k<13;k++)
                 {

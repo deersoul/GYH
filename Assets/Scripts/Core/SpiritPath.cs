@@ -1,14 +1,8 @@
 namespace GYH
 {
-    // One shared figure and trail, in local coordinates facing +Z.
+    // Static footprints and moving wisps around the rig, in local coordinates facing +Z.
     public sealed class SpiritPath : Shapes
     {
-        static V Hem(float a,float t)
-        {
-            float r=.14f+t*(.23f+.038f*Cos(a*12));
-            return new V(Sin(a)*r+.11f*t*t,1.32f-t*(1.04f+.1f*Cos(a*7)),Cos(a)*r*.84f-.14f*t*t);
-        }
-
         public SpiritPath()
         {
             material=Fabric.Light;
@@ -20,46 +14,51 @@ namespace GYH
                 for(int j=-2;j<=2;j++)
                     Oval(foot-North*.253f+Right*(.033f*j),.014f,.01f,.021f,0x8aecf5,5,2);
             }
-            material=Fabric.Plain;
-            for(int i=0;i<48;i++)
+            for(int i=0;i<50;i++)
             {
-                float a=Pi*i/24,b=Pi*(i+1)/24;
-                int c=Tint(0x72c7de,.81f+.17f*Cos(12*a));
-                Quad(Hem(a,0),Hem(b,0),Hem(b,.75f),Hem(a,.75f),c);
-                Quad(Hem(a,.75f),Hem(b,.75f),Hem(b,1),Hem(a,1),0xb4ffff);
+                V p=Ring(i*2.4f)*(.49f+.17f*Cos(i*3.5f))+Up*(.13f+1.83f*i/50);
+                Oval(p,.009f,.015f,.009f,i%6==0?0xffcb74:0x66ffff,4,2);
             }
-            Oval(Up*1.46f,.194f,.242f,.134f,0xe0faff);
-            Tube(Up*1.27f,Up*1.343f,.164f,.161f,0x216886,16);
-            V face=Up*1.82f+North*.052f;
-            Oval(face-North*.076f+Up*.024f,.176f,.215f,.162f,0x123757,16,10);
-            Oval(face,.133f,.176f,.129f,0xcaf7fa,16,10);
-            Oval(face+North*.122f-Up*.082f,.023f,.005f,.007f,0x3f6580);
+            for(int j=0;j<5;j++)
+            {
+                V prev=new V(),edge=new V();
+                for(int k=0;k<=32;k++)
+                {
+                    float u=k/32f,a=u*3.7f+j*2.4f;
+                    V p=Ring(a)*(.42f+.36f*u)+Up*(.12f+.69f*u+.12f*Sin(a*2));
+                    V e=p+Up*(Sin(u*Pi)*(.038f+.014f*j));
+                    if(k>0)Patch(prev,edge,e,p,0x52dee9,Fabric.Spirit,u-.03125f,0,u,1);
+                    prev=p;edge=e;
+                }
+            }
+        }
+    }
+
+    public sealed class FlowerShoes : Shapes
+    {
+        public FlowerShoes()
+        {
             for(int side=-1;side<=1;side+=2)
             {
-                V x=Right*side;
-                V shoulder=x*.154f+Up*1.547f, elbow=x*.244f+Up*1.269f+North*.087f;
-                Tube(shoulder,elbow,.1f,.115f,0xb4e6ef);
-                Tube(elbow,Up*1.38f+x*.061f+North*.22f,.125f,.083f,0xd5fafc);
-                Tube(elbow,elbow-Up*.42f-x*.075f,.103f,.036f,0xadeaf3);
-                Oval(Up*(1.39f+side*.024f)+North*.223f+x*.03f,.064f,.034f,.046f,0xe2ffff);
-                Tube(Up*1.64f+x*.075f+North*.059f,Up*1.395f-x*.075f+North*.14f,.024f,.017f,0x407699);
-                for(int k=0;k<6;k++)
-                {
-                    V lockAt=face+x*(.111f+k*.011f)+North*(.079f-k*.034f);
-                    Tube(face+Up*.16f+North*.058f,lockAt,.05f,.044f,0x123757);
-                    Tube(lockAt,lockAt+x*(.02f+.017f*k)-Up*(.42f+.071f*k)+North*(.114f-.056f*k),.047f,.003f,0x184460);
-                }
-                V eye=face+x*.055f+North*.117f-Up*.012f;
-                Oval(eye,.035f,.012f,.011f,0x124363);
-                material=Fabric.Light;
-                Oval(eye+North*.011f,.009f,.009f,.005f,0xb3ffff,6,3);
-                material=Fabric.Plain;
+                V at=Right*(side*.108f)+Up*.052f;
+                V toe=North.Turn(-.11f*side);
+                material=Fabric.Ribbon;
+                Oval(at,.093f,.039f,.205f,0xf7d294,18,6);
+                Oval(at+Up*.028f,.096f,.044f,.199f,0xbe2b36,18,6);
+                Oval(at+Up*.052f-toe*.055f,.073f,.024f,.131f,0x47172e,16,5);
+                Oval(at+Up*.052f+toe*.124f,.084f,.051f,.097f,0xe54254,16,6);
+                Tube(at+Up*.061f+toe*.192f,at+Up*.099f+toe*.244f,.026f,.004f,0xedae54,14);
+                V bud=at+Up*.105f+toe*.116f;
+                for(int k=0;k<5;k++)Oval(bud+Ring(k*Pi*.4f)*.026f,.017f,.006f,.017f,0xffd8a9,6,3);
+                Oval(bud+Up*.005f,.012f,.008f,.012f,0xffa51c);
             }
+            Box(new V(0,.144f,-.061f),.27f,.009f,.133f,0xffebb9,.15f);
+            Box(new V(0,.151f,-.061f),.024f,.008f,.137f,0xae222f,.15f);
             material=Fabric.Light;
-            for(int i=0;i<32;i++)
+            for(int i=0;i<22;i++)
             {
-                V p=Ring(i*2.4f)*(.48f+.16f*Cos(i*3.5f))+Up*(.24f+1.62f*i/32);
-                Oval(p,.012f,.023f,.012f,0x66ffff,4,2);
+                V p=Ring(i*2.4f)*.292f+Up*(.14f+i*.029f);
+                Oval(p,.009f,.017f,.009f,0xffc877,5,2);
             }
         }
     }

@@ -88,6 +88,10 @@ sealed class GuideHead : MonoBehaviour
         head.transform.localScale=Vector3.one*1.22f;
         return head;
     }
+    public void Spirit(float fade)
+    {
+        material.SetFloat("_Spirit",fade);
+    }
     public void PoseHost(float t,V visitor,bool talking,bool happy,InnkeeperBody body,float dt)
     {
         Vector3 p=body.transform.position;
