@@ -6,6 +6,7 @@ sealed class OpeningRiver
 {
     readonly Material river;
     readonly Mesh ferry;
+    readonly OpeningBreeze breeze;
     readonly Texture2D title,bank;
     public OpeningRiver()
     {
@@ -16,9 +17,11 @@ sealed class OpeningRiver
         river=new Material(Resources.Load<Shader>("OpeningRiver"));
         river.SetTexture("_Paint",paint);
         ferry=MakeFerry();
+        breeze=new OpeningBreeze();
     }
     public void Dispose()
     {
+        breeze.Dispose();
         Object.Destroy(ferry);
         Object.Destroy(river);
     }
@@ -115,6 +118,7 @@ sealed class OpeningRiver
         river.SetVector("_Boat",Passage(time));
         river.SetFloat("_Seconds",time);
         river.SetFloat("_Crossing",story?1:0);
+        breeze.Bind(river,story);
         river.SetPass(0);
         GL.Begin(GL.QUADS);
         GL.TexCoord2(0,1);GL.Vertex3(r.xMin,r.yMin,0);
@@ -122,6 +126,7 @@ sealed class OpeningRiver
         GL.TexCoord2(1,0);GL.Vertex3(r.xMax,r.yMax,0);
         GL.TexCoord2(1,1);GL.Vertex3(r.xMax,r.yMin,0);
         GL.End();
+        breeze.Draw(river,story);
         if(!story)return;
         river.SetPass(1);
         Graphics.DrawMeshNow(ferry,Matrix4x4.identity);

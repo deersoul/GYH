@@ -161,7 +161,7 @@ public sealed partial class FerryGame
                 s.Text(640,217,34,"개발자 정보",amber,true,true);
                 s.Box(new Rect(374,263,532,1),new Color(1,.79f,.44f,.43f));
                 s.Text(395,306,19,"개발",amber);
-                s.Text(500,306,23,"deersoul",paper);
+                s.Text(500,306,23,"개발자 사슴",paper);
                 s.Text(395,359,19,"이메일",amber);
                 s.Text(500,359,21,"deersoul6662@naver.com",paper);
                 s.Text(395,412,19,"블로그",amber);

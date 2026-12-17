@@ -1,6 +1,6 @@
 # 귀야행
 
-**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.7/GYH-0.1.0-preview.7-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.7)
+**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.8/GYH-0.1.0-preview.8-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.8)
 
 등불을 든 퇴마사 윤소하가 나루터에서 사라진 이름을 쫓는 조선풍 3D 액션 RPG입니다. 주막의 주모에게 의뢰를 받고, 강가를 탐색하며 물귀와 나루지기를 상대하세요.
 
