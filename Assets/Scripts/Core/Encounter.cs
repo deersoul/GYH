@@ -17,6 +17,21 @@ namespace GYH
         public int Hits, Dodges, Casts;
         public bool Finished { get { return State==ActionState.Cleared || State==ActionState.Fallen; } }
         public float Stance;
+        // Ordinary warm light remains on the paper lantern. The spirit flame is player controlled.
+        public bool LanternLit {get;private set;}
+        public float LitAt {get;private set;}
+        public bool TigerHidden {get {return Tiger && State==ActionState.Mimic && !LanternLit;}}
+        public bool Reveals(V point)
+        {
+            V d=point-Player.Position;
+            return LanternLit && !Finished && V.Dot(d,d)<=14*14;
+        }
+        public void LightLantern(bool lit)
+        {
+            if(Finished || lit==LanternLit)return;
+            LanternLit=lit;
+            if(lit)LitAt=Time;
+        }
         public const float Windup=.134f;
         public struct Charm { public int Target; public V Point, Direction; public bool Live; public float Windup; }
         public readonly Charm[] Charms=new Charm[2];
@@ -96,6 +111,8 @@ namespace GYH
             if(Finished || dt<=0)return;
             awardedThisTick=false;
             if(Training && !InRange)cast=lotus=brand=false;
+            // A hidden beast cannot be locked onto. In-flight hits and burns still resolve.
+            if(TigerHidden)cast=brand=false;
             Skills(dt,lotus && !roll,brand && !roll);
             // Keep short button presses responsive even on a hit-stop frame.
             dt=Math.Max(.0001f,dt-paused);
@@ -120,7 +137,7 @@ namespace GYH
                     }
                 }
                 if(roll && Player.Cooldown<=0) Rolls++;
-                bool aiming=cast || CastDelay>.09f || SkillAge<.38f;
+                bool aiming=!TigerHidden && (cast || CastDelay>.09f || SkillAge<.38f);
                 int target=aiming?Nearest():-1;
                 V? aim=aiming ? (V?)(Ground(target)-Player.Position):null;
                 Player.Tick(step,x,z,walk,roll,aim);
@@ -142,7 +159,7 @@ namespace GYH
                     Enter(ActionState.Pursuit,0);
                 if(Mobs.Length>0) TickMobs(step);
                 if(Finished)return;
-                if(cast && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                if(cast && !TigerHidden && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {
                     for(int i=0;i<Charms.Length;i++)
                     {

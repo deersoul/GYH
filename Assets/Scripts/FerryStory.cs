@@ -42,6 +42,69 @@ public sealed partial class FerryGame
     InnkeeperBody hostBody;
     GameObject traveler;
     Mesh hostMesh,ropeMesh,lampMesh;
+    static readonly Rect sightButton=new Rect(36,163,186,64);
+    static readonly V[] souls={
+        new V(-7.95f,0,-16.54f),new V(3,0,-8),new V(2.5f,0,-47),new V(-2.3f,0,-75.7f)
+    };
+    readonly GameObject[] apparitions=new GameObject[souls.Length];
+    Mesh spiritMesh;
+    Material soulInk;
+    void SetupSight()
+    {
+        spiritMesh=MakeMesh("Wandering soul",new SpiritPath(),false);
+        GameObject first=transform.Find("Wandering soul").gameObject;
+        soulInk=new Material(Resources.Load<Shader>("SpiritSight"));
+        first.GetComponent<MeshRenderer>().sharedMaterial=soulInk;
+        first.layer=2;
+        float[] angles={166,194,0,7};
+        for(int i=0;i<souls.Length;i++)
+        {
+            var soul=apparitions[i]=i==0?first:Instantiate(first,transform);
+            soul.transform.SetPositionAndRotation(World(souls[i]),Quaternion.Euler(0,angles[i],0));
+            soul.SetActive(false);
+        }
+        tracks.GetComponent<MeshRenderer>().sharedMaterial=soulInk;
+        trail.GetComponent<MeshRenderer>().sharedMaterial=soulInk;
+    }
+    void SyncSight()
+    {
+        if(!soulInk)return;
+        bool lit=village && fight.LanternLit && page==Page.Play && !inspectKeeper && !portrait;
+        if(lit)
+        {
+            soulInk.SetFloat("_Clock",fight.Time);
+            soulInk.SetVector("_Hero",World(motor.Position));
+        }
+        for(int i=0;i<souls.Length;i++)
+        {
+            bool visible=lit && fight.Reveals(souls[i]);
+            if(apparitions[i].activeSelf!=visible)apparitions[i].SetActive(visible);
+        }
+        // The trail extends six metres towards the village. Fade individual prints at its edge.
+        bool paws=lit && quests.Hunting;
+        bool steps=lit && quests.HasMedicine;
+        if(tracks.activeSelf!=paws)tracks.SetActive(paws);
+        if(trail.activeSelf!=steps)trail.SetActive(steps);
+    }
+    void ToggleLantern()
+    {
+        fight.LightLantern(!fight.LanternLit);
+        noticeTime=0;
+    }
+    void DrawLantern(StoryCanvas s)
+    {
+        bool lit=fight.LanternLit;
+        Color c=lit?jade:amber;
+        float x=sightButton.x+33,y=sightButton.center.y;
+        s.Round(sightButton,15,c);
+        s.Round(new Rect(sightButton.x+2,sightButton.y+2,sightButton.width-4,sightButton.height-4),13,inkBlue);
+        s.Round(new Rect(x-13,y-13,26,26),10,c);
+        s.Box(new Rect(x-9,y-17,18,3),c);
+        s.Box(new Rect(x-9,y+14,18,3),c);
+        s.Box(new Rect(x-1,y+17,2,6),c);
+        for(int i=-1;i<=1;i+=2)s.Box(new Rect(x+5*i-1,y-13,2,26),inkBlue);
+        s.Text(x+82,y,19,(Application.isMobilePlatform?"":"L   ")+(lit?"등불 끄기":"등불 켜기"),c,true);
+    }
     void SetupStory()
     {
         art=new[]{Resources.Load<Texture2D>("Prologue/River"),Resources.Load<Texture2D>("Prologue/Host"),Resources.Load<Texture2D>("Prologue/Soha")};
@@ -63,6 +126,7 @@ public sealed partial class FerryGame
         shrineMesh=MakeMesh("Shrine light",new PassClues(true),false);
         trail=transform.Find("Pine pass path").gameObject;
         shrineLight=transform.Find("Shrine light").gameObject;
+        SetupSight();
         traveler=transform.Find("Spirit guide").gameObject;
         knot=transform.Find("Seven knots").gameObject;
         lantern=transform.Find("Lost light").gameObject;
@@ -76,8 +140,7 @@ public sealed partial class FerryGame
         hostess.SetActive(true);
         knot.SetActive(true);
         lantern.SetActive(quests.Side==QuestStage.Accepted);
-        tracks.SetActive(village && quests.Hunting);
-        trail.SetActive(quests.HasMedicine);
+        SyncSight();
         shrineLight.SetActive(quests.Delivery==QuestStage.Ready || quests.Delivery==QuestStage.Complete);
     }
     void Open(Page next)
@@ -110,7 +173,9 @@ public sealed partial class FerryGame
         village=toInn;
         inspectKeeper=portrait=false;
         noticeTime=0;
+        bool lit=fight.LanternLit;
         fight=new Encounter(!village,quests.TotalXp,training:village);
+        fight.LightLantern(lit);
         if(village)
         {
             motor.Position=FerryQuests.Arrival;
@@ -147,7 +212,9 @@ public sealed partial class FerryGame
         int hp=retry?fight.Hero.MaxHealth:fight.Health;
         village=portrait=inspectKeeper=false;
         noticeTime=0;
+        bool lit=fight.LanternLit;
         fight=Encounter.Forest(quests.TotalXp,start,hp);
+        fight.LightLantern(lit);
         SyncProps();
         Open(Page.Play);
         RefreshHero();
@@ -174,7 +241,12 @@ public sealed partial class FerryGame
         Landmark near=quests.Nearby(motor.Position);
         if(near==Landmark.Inn){Open(Page.Menu);return;}
         if(near==Landmark.Yeoni){Open(Page.Delivery);return;}
-        if(near==Landmark.Tracks){BeginHunt();return;}
+        if(near==Landmark.Tracks)
+        {
+            if(fight.Reveals(FerryQuests.Tracks))BeginHunt();
+            else ToggleLantern();
+            return;
+        }
         if(near==Landmark.Pass && quests.Examine(motor.Position))
         {
             SaveBook();
@@ -205,7 +277,7 @@ public sealed partial class FerryGame
             if(page==Page.Delivery && quests.AcceptHunt(motor.Position))
             {
                 SaveBook(); SyncProps(); Open(Page.Play);
-                Tell("숲 입구에서 장산범 발자국을 살펴보세요.");
+                Tell("숲 입구에서 등불을 켜고 발자국을 찾으세요.");
                 return;
             }
             if(page==Page.Delivery && quests.ClaimHunt(fight))
@@ -451,7 +523,7 @@ public sealed partial class FerryGame
     {
         if(main && quests.HuntUnlocked)
         {
-            if(quests.Hunting)return "숲 입구에서 발자국 살펴보기";
+            if(quests.Hunting)return fight.LanternLit?"숲에서 금빛 발자국 조사하기":"숲에서 등불 켜고 발자국 찾기";
             if(quests.Hunt==QuestStage.Ready)return "연이에게 돌아가 보상 받기";
             return quests.Hunt==QuestStage.Complete?"완료":"솔재마을 연이와 대화";
         }
@@ -504,7 +576,7 @@ public sealed partial class FerryGame
                 }
                 else if(quests.Hunting)
                 {
-                    a="숲 입구에 큰 발자국이 있어요.";
+                    a="등불을 켜면 숲에 난 발자국이 보일 거예요.";
                     b="제 목소리가 들려도 따라가지 마세요.";
                     c="붉은 원이 보이면 얼른 옆으로 굴러 피하세요.";
                     action="알겠어요";
@@ -670,6 +742,7 @@ public sealed partial class FerryGame
     {
         if(page==Page.Intro){IntroArt(s);return;}
         if(page!=Page.Play){TalkArt(s);return;}
+        DrawLantern(s);
         if(village)
         {
             s.Box(new Rect(940,29,308,180),inkBlue);
@@ -686,14 +759,18 @@ public sealed partial class FerryGame
             bool report=quests.HasMedicine || quests.Hunt==QuestStage.Ready;
             if(offerHunt || report || (motor.Position-FerryQuests.Yeoni).Length<12)
                 Mark(s,FerryQuests.Yeoni,2.15f,offerHunt?"연이  !":report?"연이  ?":"연이",report?jade:amber);
-            if(quests.Hunting)Mark(s,FerryQuests.Tracks,.68f,"발자국",amber);
+            if(quests.Hunting)
+            {
+                if(fight.Reveals(FerryQuests.Tracks))Mark(s,FerryQuests.Tracks,.68f,"발자국",amber);
+                else Mark(s,new V(0,0,-73),1.2f,"숲 입구",amber);
+            }
             if(!quests.SecondChapter || motor.Position.z>-12)
                 Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
             if(quests.Side==QuestStage.Accepted)Mark(s,FerryQuests.Lantern,1.35f,"등롱",jade);
             Landmark near=quests.Nearby(motor.Position);
             if(near!=Landmark.None)
             {
-                string verb=near==Landmark.Tracks?"발자국 조사 · 장산범 전투":near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
+                string verb=near==Landmark.Tracks?(fight.LanternLit?"발자국 조사 · 장산범 전투":"등불 켜기"):near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
                     quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";
                 Button(s,interact,(Application.isMobilePlatform?"":"F     ")+verb,amber);
             }
@@ -716,7 +793,9 @@ public sealed partial class FerryGame
             Button(s,potion,(Application.isMobilePlatform?"":"3   ")+"체력 물약   × "+quests.Potions,quests.Potions>0?jade:paper);
             if(fight.Tiger)
             {
-                string tip=fight.State==ActionState.Mimic?"“소하님, 이쪽이에요!”  ·  연이의 목소리":
+                if(fight.LanternLit)Mark(s,fight.Ghost,2.55f+fight.TigerLeap*1.28f,"장산범 본체",jade);
+                string tip=fight.TigerHidden?"“소하님, 이쪽이에요!”  ·  등불을 켜세요!":
+                    fight.State==ActionState.Mimic?"연이 목소리는 가짜예요. 본체를 공격하세요!":
                     fight.State==ActionState.Warning?"옆으로 구르세요!":
                     fight.State==ActionState.Recovery?"지금 공격하세요!":"장산범이 뛰어들 자리에 붉은 원이 나타나요.";
                 s.Round(new Rect(389,579,502,45),14,inkBlue);

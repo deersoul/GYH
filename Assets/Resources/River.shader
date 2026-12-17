@@ -28,7 +28,7 @@ Shader "GYH/River"
                 return _BodyRight*p.x+_BodyUp*p.y+_BodyNorth*p.z;
             }
             float3 _Hero, _Lantern, _Ghost, _Face;
-            float _Clock, _Tuck;
+            float _Clock, _Tuck, _Sight;
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; float3 smoothN:TEXCOORD1; };
             struct Data { float4 pos:SV_POSITION; float4 tint:COLOR; float3 world:TEXCOORD0; float3 uv:TEXCOORD1; float4 screen:TEXCOORD2; float3 smoothN:TEXCOORD3; };
             Data vert(App i)
@@ -145,6 +145,7 @@ Shader "GYH/River"
                     float3 sun=(float3(.48,.649,.887)+float3(1,.55,.206)*(candle+inn*.47+road+rgb.r*2.3))*rgb.g;
                     float ao=.53*exp(-dist2(q-_Hero.xz)*4)+.49*exp(-dist2(q-float2(-8.52,-21.1))*4);
                     if(q.y < -73) ao=saturate(ao+.63*exp(-dist2(q-_Ghost.xz)*1.28));
+                    sun+=_Sight*float3(.024,.43,.61)/(1+.52*dist2(q-_Lantern.xz));
                     float3 col=base*sun*(1-ao);
                     col+=float3(.05,.07,.095)*smoothstep(.66,.79,patches)*path*(1-ao);
                     return float4(night(col,p,dist),1);
@@ -225,7 +226,13 @@ Shader "GYH/River"
                     return float4(night(rgb,p,dist),1);
                 }
                 if(kind==3) return float4(night(tex2D(_Atlas,.007+uv*.486).rgb*float3(1.22,.94,.76)*flare,p,dist),1);
-                if(kind==7) return float4(rgb*float3(1.75,1.45,1.04),1);
+                if(kind==7)
+                {
+                    float3 paper=rgb*float3(1.75,1.45,1.04);
+                    if(i.tint.a>.70 && i.tint.a<.80)
+                        paper=lerp(paper*.74,float3(.37,1.76,1.93),_Sight);
+                    return float4(paper,1);
+                }
                 if(kind==10) return float4(rgb*1.19,1);
                 if(kind==17) return float4(rgb*float3(1.3,1.92,2.15),1);
 

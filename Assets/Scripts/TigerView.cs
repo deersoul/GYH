@@ -26,7 +26,7 @@ sealed class TigerView : MonoBehaviour
     }
     public void Sync(Encounter f)
     {
-        bool visible=f.Tiger && f.Spirit>0;
+        bool visible=f.Tiger && f.Spirit>0 && !f.TigerHidden;
         if(gameObject.activeSelf!=visible)gameObject.SetActive(visible);
         if(!visible)return;
         coat.Pose(f);
@@ -56,6 +56,7 @@ sealed class TigerView : MonoBehaviour
             mesh.SetIndices(indices,MeshTopology.Triangles,0,false);
             mesh.bounds=new Bounds(Vector3.up*1.4f,new Vector3(5,5,8));
         }
+        fur.SetFloat("_Reveal",f.LanternLit?1:0);
         fur.SetFloat("_Hit",Mathf.Clamp01(f.Flash*4));
         fur.SetFloat("_Anger",f.Enraged?1:0);
     }

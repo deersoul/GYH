@@ -318,6 +318,31 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckSight()
+    {
+        var f=Encounter.Forest(580,FerryQuests.Tracks,100);
+        Require(!f.LanternLit && !f.Reveals(f.Player.Position),"sight starts off");
+        f.LightLantern(true);
+        Require(f.Reveals(f.Player.Position+new V(14,0,0)) &&
+            !f.Reveals(f.Player.Position+new V(14.01f,0,0)),"sight range");
+        f.LightLantern(false);
+        for(int i=0;i<300 && !f.TigerHidden;i++)f.Tick(1f/60,0,0,false,false,false);
+        Require(f.TigerHidden && (f.Lure-f.Ghost).Length>1,"mimic concealed");
+        f.Player.Yaw=0;
+        f.TrackTiger(.1f);
+        f.Tick(.1f,0,0,false,false,true,false,true);
+        Require(f.Player.Yaw==0 && f.Casts==0 && f.BrandCooldown==0,"no blind targeting");
+        float time=f.Remaining;
+        f.LightLantern(true);
+        Require(!f.TigerHidden && f.Remaining==time && f.Reveals(f.Ghost),"reveal same tiger");
+        f.Tick(.05f,0,0,false,false,true);
+        f.Tick(.05f,0,0,false,false,false,false,true);
+        Require(f.Casts==1 && f.BrandCasts==1,"target revealed tiger");
+        f.LightLantern(false);
+        for(int i=0;i<180 && f.TigerHidden;i++)f.Tick(1f/60,0,0,false,false,false);
+        Require(f.State==ActionState.Warning && f.BurnTicks>0 && f.Hits>0,"pending hits and warning");
+        Console.WriteLine("Lantern reveal and combat targeting passed");
+    }
     static void CheckHunt()
     {
         foreach(int hz in new[]{24,30,45,60,90,120})
@@ -422,6 +447,7 @@ static class Check
     }
     static void Main()
     {
+        CheckSight();
         CheckHunt();
         CheckDelivery();
         CheckTraining();

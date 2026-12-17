@@ -776,7 +776,27 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return end;
         CaptureScene("hunt-offer");
         Confirm();
+        motor.Position=new V(0,0,-70.4f);
+        motor.Yaw=motor.Facing=Mathf.PI;
+        motor.Pitch=.33f;
+        motor.Zoom=5;
+        noticeTime=0;
+        RefreshHero();
+        yield return end;
+        CaptureScene("sight-off");
+        if(tracks.activeSelf || apparitions[3].activeSelf)
+        {Debug.LogError("GYH hidden clue visible");Application.Quit(25);yield break;}
+        ToggleLantern();
+        RefreshHero();
+        yield return end;
+        CaptureScene("sight-on");
+        if(!tracks.activeSelf || !apparitions[3].activeSelf)
+        {Debug.LogError("GYH lantern reveal failed");Application.Quit(26);yield break;}
+        ToggleLantern();
         motor.Position=FerryQuests.Tracks;
+        Interact();
+        if(!village || !fight.LanternLit)
+        {Debug.LogError("GYH investigation bypass");Application.Quit(27);yield break;}
         Interact();
         bool sawCall=false,sawLeap=false;
         if(!fight.Tiger){Debug.LogError("GYH hunt start failed");Application.Quit(22);yield break;}
@@ -791,7 +811,21 @@ public sealed partial class FerryGame : MonoBehaviour
             {
                 RefreshHero();
                 yield return end;
-                if(lure){CaptureScene("hunt-call");sawCall=true;}
+                if(lure)
+                {
+                    if(!tiger.gameObject.activeSelf || !fight.LanternLit)
+                    {Debug.LogError("GYH tiger reveal failed");Application.Quit(28);yield break;}
+                    CaptureScene("tiger-reveal");
+                    ToggleLantern();
+                    RefreshHero();
+                    yield return end;
+                    CaptureScene("tiger-hidden");
+                    if(tiger.gameObject.activeSelf)
+                    {Debug.LogError("GYH tiger still visible");Application.Quit(29);yield break;}
+                    ToggleLantern();
+                    sawCall=true;
+                    Debug.Log("GYH lantern: clues, investigation and hidden tiger passed");
+                }
                 if(leap){CaptureScene("hunt-leap");sawLeap=true;}
                 if(i==88 || i==210)CaptureScene("hunt-"+i);
             }
@@ -1120,6 +1154,7 @@ public sealed partial class FerryGame : MonoBehaviour
             portraitYaw=.18f;
         }
         if(!fight.Tiger && Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
+        bool toggleLight=Input.GetKeyDown(KeyCode.L);
         bool attackButtons=!village || fight.InRange;
         bool roll=Input.GetKeyDown(KeyCode.Space);
         bool lotus=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
@@ -1130,6 +1165,7 @@ public sealed partial class FerryGame : MonoBehaviour
             Touch t=Input.GetTouch(i);
             if(t.phase==TouchPhase.Began)
             {
+                if(ShowStory && sightButton.Contains(canvas.Local(t.position))){toggleLight=true;continue;}
                 if(attackButtons && (t.position-LotusCenter).magnitude<Radius*.81f) lotus=true;
                 else if(attackButtons && (t.position-BrandCenter).magnitude<Radius*.81f) brand=true;
                 else if(attackButtons && (t.position-CastCenter).magnitude<Radius) castId=t.fingerId;
@@ -1158,14 +1194,16 @@ public sealed partial class FerryGame : MonoBehaviour
         Vector2 mouse=Input.mousePosition;
         if(!blockMouse && Input.GetMouseButtonDown(0))
         {
+            toggleLight|=ShowStory && sightButton.Contains(canvas.Local(mouse));
             bool areaClick=(mouse-LotusCenter).magnitude<Radius*.81f;
             bool markClick=(mouse-BrandCenter).magnitude<Radius*.81f;
             bool rollClick=!areaClick && (mouse-RollCenter).magnitude<Radius;
-            mouseAction=areaClick || markClick || rollClick;
+            mouseAction=toggleLight || areaClick || markClick || rollClick;
             roll|=rollClick;
             lotus|=areaClick;
             brand|=markClick;
         }
+        if(toggleLight && ShowStory)ToggleLantern();
         bool cast=Input.GetKey(KeyCode.J) || Input.GetKeyDown(KeyCode.J) || castId>=0
                   || (!blockMouse && !mouseAction && (Input.GetMouseButtonDown(0) || Input.GetMouseButton(0)));
         if(Input.GetMouseButtonDown(1)) { lastMouse=mouse; mouseLook=true; }
@@ -1213,11 +1251,13 @@ public sealed partial class FerryGame : MonoBehaviour
     }
     void Follow()
     {
+        SyncSight();
+        ink.SetFloat("_Sight",fight.LanternLit?1:0);
         ink.SetVector("_Lantern",World(guide.Lantern));
         ink.SetVector("_Face",World(guide.Face));
         ink.SetVector("_Hero",World(motor.Position));
         ink.SetFloat("_Tuck",Mathf.Clamp01(Mathf.Sin(Mathf.PI*motor.Phase)*2.65f));
-        ink.SetVector("_Ghost",fight.Spirit==0 || (village && !inspectKeeper) ? new Vector3(100,0,100):World(fight.Ghost));
+        ink.SetVector("_Ghost",fight.TigerHidden || fight.Spirit==0 || (village && !inspectKeeper) ? new Vector3(100,0,100):World(fight.Ghost));
         ink.SetFloat("_Clock",fight.Time);
         ink.SetFloat("_Blink",guide.Blink);
         ink.SetVector("_Expression",new Vector4(guide.Focus,guide.Smile,guide.Wince,guide.Gaze));
@@ -1421,6 +1461,7 @@ public sealed partial class FerryGame : MonoBehaviour
         foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
         Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
         Destroy(trailMesh); Destroy(shrineMesh); Destroy(trackMesh);
+        Destroy(spiritMesh); Destroy(soulInk);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }
 }

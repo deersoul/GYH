@@ -60,7 +60,7 @@ namespace GYH
             }
 
             GhostStart=Count;
-            V p=fight.Spirit>0 ? fight.Ghost:hidden;
+            V p=fight.Spirit>0 && !fight.TigerHidden ? fight.Ghost:hidden;
             if(!LocalBody)DrawPreviewKeeper(fight,p,windup,t);
             GhostEnd=Count;
             if(fight.Flash>0)
@@ -172,7 +172,7 @@ namespace GYH
             for(int k=0;k<fight.Charms.Length;k++)
             {
                 var charm=fight.Charms[k];
-                V at=charm.Live?(charm.Windup>0?Fingertip:charm.Point):hidden, along=charm.Direction;
+                V at=charm.Live && !fight.TigerHidden?(charm.Windup>0?Fingertip:charm.Point):hidden, along=charm.Direction;
                 V across=V.Cross(along,Up).Unit;
                 V edge=(across+Up*.56f).Unit;
                 along=(along+Up*.39f).Unit;

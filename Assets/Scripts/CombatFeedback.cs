@@ -214,7 +214,7 @@ sealed class CombatFeedback : MonoBehaviour
         Vector3 hero=P(f.Player.Position);
         foreach(var c in f.Charms)
         {
-            if(!c.Live)continue;
+            if(!c.Live || f.TigerHidden)continue;
             Vector3 pos=c.Windup>0?P(g.Fingertip):P(c.Point);
             Glow(pos,.34f,gold,.53f);
             if(c.Windup>0)continue;
@@ -227,7 +227,7 @@ sealed class CombatFeedback : MonoBehaviour
                 Glow(trail,.075f,white,1-j*.048f);
             }
         }
-        if(f.HitAge<.46f)
+        if(!f.TigerHidden && f.HitAge<.46f)
         {
             Vector3 chest=Contact(f,f.HitTarget);
             float a=f.HitAge;
@@ -262,11 +262,11 @@ sealed class CombatFeedback : MonoBehaviour
             if(f.Training)
                 for(int i=0;i<f.Targets.Length;i++)
                     if(f.Targets[i].LotusHit)Scatter(Contact(f,i),a,.51f,gold,26,.89f);
-            if(f.LotusBoss)Scatter(Contact(f,-1),a,.55f,gold,42,1.19f);
+            if(f.LotusBoss && !f.TigerHidden)Scatter(Contact(f,-1),a,.55f,gold,42,1.19f);
             for(int i=0;i<f.Mobs.Length;i++)
                 if(f.Mobs[i].LotusHit)Scatter(Contact(f,i),a,.51f,gold,26,.89f);
         }
-        if(f.BurnsLeft>0 || f.BurnAge<.45f)
+        if(!f.TigerHidden && (f.BurnsLeft>0 || f.BurnAge<.45f))
         {
             Vector3 boss=P(f.Ground(f.BrandTarget)),chest=Contact(f,f.BrandTarget);
             float a=f.BrandAge;
@@ -296,10 +296,29 @@ sealed class CombatFeedback : MonoBehaviour
                 Quad(p,right*(.132f+k*.39f),up*(.09f+k*.37f),new Color(.31f,.224f,.138f),.58f-k,4);
             }
         }
+        if(f.LanternLit && !f.Finished)
+        {
+            float age=t-f.LitAt;
+            Vector3 lamp=P(g.Lantern);
+            Glow(lamp,.56f,pool,.6f+.12f*Mathf.Sin(6*t));
+            for(int j=0;j<10;j++)
+            {
+                float u=Frac(j*.31f+.64f*t);
+                Vector3 spark=lamp+up*(u*.72f)+Ring(t*2+j*2.4f)*(.08f+u*.23f);
+                Glow(spark,.056f,pool,.82f*(1-u));
+            }
+            if(age<.84f)FloorRing(hero+up*.067f,.15f+age*10,0,pool,.68f*(1-age/.84f));
+            if(f.Tiger && f.Spirit>0)
+            {
+                Vector3 target=P(f.Ghost)+up*.084f;
+                FloorRing(target,1.38f,-.46f*t,new Color(.22f,1,.66f),.9f,1);
+                Glow(target+up*(2.06f+f.TigerLeap*1.28f),.19f,pool,.8f);
+            }
+        }
         if(f.State==ActionState.Mimic)
         {
             Vector3 lure=P(f.Lure);
-            float strength=Mathf.Sin(Mathf.PI*Mathf.Clamp01(f.Remaining/.88f));
+            float strength=Mathf.Sin(Mathf.PI*Mathf.Clamp01(f.Remaining/Encounter.MimicDuration));
             FloorRing(lure+up*.06f,1.2f,t,pool,.68f*strength);
             for(int i=0;i<29;i++)
             {

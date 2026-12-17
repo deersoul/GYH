@@ -6,6 +6,7 @@ namespace GYH
     {
         public static readonly V Den=new V(0,0,-86);
         public const int TigerHealth=320;
+        public const float MimicDuration=1.8f;
         public bool Tiger {get;private set;}
         public float TigerLeap {get;private set;}
         public float TigerGait {get;private set;}
@@ -42,7 +43,7 @@ namespace GYH
         // Leave a dead zone so the camera is still when both characters are visible.
         public void TrackTiger(float dt)
         {
-            if(!Tiger || Finished || Player.Rolling)return;
+            if(!Tiger || TigerHidden || Finished || Player.Rolling)return;
             V d=Ghost-Player.Position;
             float delta=(float)Math.Atan2(d.x,d.z)-Player.Yaw;
             delta=(float)Math.Atan2(Math.Sin(delta),Math.Cos(delta));
@@ -68,7 +69,7 @@ namespace GYH
                     {
                         Lure=Player.Position+side*2.35f;
                         Calls++;
-                        Enter(ActionState.Mimic,.88f);
+                        Enter(ActionState.Mimic,MimicDuration);
                         return;
                     }
                     StartLeap();
