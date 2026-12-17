@@ -23,7 +23,7 @@ public sealed partial class FerryGame
         if(!smokeTest && frameRun==null) StoreBook(BookKey,quests);
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -36,7 +36,8 @@ public sealed partial class FerryGame
     GuideHead hostHead,sisterHead;
     InnkeeperBody sisterBody;
     GameObject sister,trail,shrineLight;
-    Mesh trailMesh,shrineMesh;
+    Mesh trailMesh,shrineMesh,trackMesh;
+    GameObject tracks;
     bool deliveryTopic;
     InnkeeperBody hostBody;
     GameObject traveler;
@@ -56,6 +57,8 @@ public sealed partial class FerryGame
         sisterBody=InnkeeperBody.Create(sister.transform,World(FerryQuests.Yeoni),true);
         sisterHead=GuideHead.CreateHost(sister.transform);
         sister.SetActive(false);
+        trackMesh=MakeMesh("Tiger tracks",new ClawTrail(),false);
+        tracks=transform.Find("Tiger tracks").gameObject;
         trailMesh=MakeMesh("Pine pass path",new PassClues(false),false);
         shrineMesh=MakeMesh("Shrine light",new PassClues(true),false);
         trail=transform.Find("Pine pass path").gameObject;
@@ -73,6 +76,7 @@ public sealed partial class FerryGame
         hostess.SetActive(true);
         knot.SetActive(true);
         lantern.SetActive(quests.Side==QuestStage.Accepted);
+        tracks.SetActive(village && quests.Hunting);
         trail.SetActive(quests.HasMedicine);
         shrineLight.SetActive(quests.Delivery==QuestStage.Ready || quests.Delivery==QuestStage.Complete);
     }
@@ -87,7 +91,7 @@ public sealed partial class FerryGame
         blockMouse=true;
         if(village && next!=Page.Intro)Follow();
     }
-    bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered;}}
+    bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward;}}
     V Speaker {get {return VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
     bool Talking {get {return VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
@@ -136,6 +140,25 @@ public sealed partial class FerryGame
         Open(Page.Play);
         RefreshHero();
     }
+    void BeginHunt(bool retry=false)
+    {
+        if(!quests.Hunting)return;
+        V start=retry?FerryQuests.Tracks:motor.Position;
+        int hp=retry?fight.Hero.MaxHealth:fight.Health;
+        village=portrait=inspectKeeper=false;
+        noticeTime=0;
+        fight=Encounter.Forest(quests.TotalXp,start,hp);
+        SyncProps();
+        Open(Page.Play);
+        RefreshHero();
+    }
+    void ReturnToYeoni()
+    {
+        Scene(true);
+        motor.Position=FerryQuests.Yeoni+new V(-1.55f,0,1.24f);
+        motor.Yaw=motor.Facing=2.43f;
+        RefreshHero();
+    }
     void RefreshHero()
     {
         guide.Pose(motor,fight);
@@ -151,6 +174,7 @@ public sealed partial class FerryGame
         Landmark near=quests.Nearby(motor.Position);
         if(near==Landmark.Inn){Open(Page.Menu);return;}
         if(near==Landmark.Yeoni){Open(Page.Delivery);return;}
+        if(near==Landmark.Tracks){BeginHunt();return;}
         if(near==Landmark.Pass && quests.Examine(motor.Position))
         {
             SaveBook();
@@ -178,6 +202,17 @@ public sealed partial class FerryGame
     {
         if(VisitingYeoni)
         {
+            if(page==Page.Delivery && quests.AcceptHunt(motor.Position))
+            {
+                SaveBook(); SyncProps(); Open(Page.Play);
+                Tell("숲 입구에서 장산범 발자국을 살펴보세요.");
+                return;
+            }
+            if(page==Page.Delivery && quests.ClaimHunt(fight))
+            {
+                SaveBook(); SyncProps(); RefreshHero(); Open(Page.HuntReward);
+                return;
+            }
             if(page==Page.Delivery && quests.HasMedicine &&
                quests.Nearby(motor.Position)==Landmark.Yeoni && quests.Examine(motor.Position))
             {
@@ -256,6 +291,14 @@ public sealed partial class FerryGame
         }
         if(fight.Finished)
         {
+            if(fight.Tiger)
+            {
+                if(fight.Health<=0 && (Input.GetKeyDown(KeyCode.R) || f || Pressed(interact)))BeginHunt(true);
+                else if(fight.Health>0 && (f || Pressed(interact)))Scene(true,true);
+                else if(enter || esc || Input.GetMouseButtonDown(0) ||
+                    (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))ReturnToYeoni();
+                return true;
+            }
             if(fight.Health>0 && (f || Pressed(interact))){ Scene(true,true);return true; }
             if(enter || Input.GetMouseButtonDown(0) ||
                 (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))
@@ -406,6 +449,12 @@ public sealed partial class FerryGame
     }
     string Goal(bool main)
     {
+        if(main && quests.HuntUnlocked)
+        {
+            if(quests.Hunting)return "숲 입구에서 발자국 살펴보기";
+            if(quests.Hunt==QuestStage.Ready)return "연이에게 돌아가 보상 받기";
+            return quests.Hunt==QuestStage.Complete?"완료":"솔재마을 연이와 대화";
+        }
         if(main && quests.HasMedicine)return "솔재마을 연이에게 약 전하기";
         switch(quests.Stage(main))
         {
@@ -443,7 +492,42 @@ public sealed partial class FerryGame
         if(VisitingYeoni)
         {
             title="솔재마을";
-            if(page==Page.Delivered)
+            if(quests.HuntUnlocked)
+            {
+                title=FerryQuests.HuntTitle;
+                if(quests.Hunt==QuestStage.Available)
+                {
+                    a="어제 숲에서 제 목소리를 들었다는 사람이 있어요.";
+                    b="전 집에 있었거든요. 장산범이 또 나타났나 봐요.";
+                    c="마을 뒤 숲에 가서 장산범을 잡아 주실래요?";
+                    action="장산범 잡으러 가기";
+                }
+                else if(quests.Hunting)
+                {
+                    a="숲 입구에 큰 발자국이 있어요.";
+                    b="제 목소리가 들려도 따라가지 마세요.";
+                    c="붉은 원이 보이면 얼른 옆으로 굴러 피하세요.";
+                    action="알겠어요";
+                }
+                else if(quests.Hunt==QuestStage.Ready)
+                {
+                    a="정말 장산범을 잡으셨어요?";
+                    b="이제 다들 안심하고 나무하러 갈 수 있겠어요.";
+                    c="고마워요. 이건 마을 사람들이 준비했어요.";
+                    action="보상 받기";
+                }
+                else
+                {
+                    a=page==Page.HuntReward?"의뢰를 마쳤어요.":"소하님, 또 오셨네요!";
+                    b="이제 숲에서 제 목소리가 들린다는 사람도 없어요.";
+                    c="다음에 또 들러 주세요.";
+                    action="대화 끝내기";
+                }
+                string pay=quests.Hunt==QuestStage.Complete && page!=Page.HuntReward?"보상 수령 완료":
+                    "경험치 "+FerryQuests.HuntXp+"    ·    체력 물약 "+FerryQuests.HuntPotions+"개";
+                s.Text(628,469,20,pay,jade);
+            }
+            else if(page==Page.Delivered)
             {
                 a="약 잘 받았어요. 고맙습니다!";
                 b="언니가 걱정을 많이 했을 거예요.";
@@ -563,7 +647,7 @@ public sealed partial class FerryGame
     {
         Vector2 pt=s.Project(World(position)+Vector3.up*height);
         Vector3 delta=cam.transform.InverseTransformDirection(World(position-motor.Position));
-        int slot=position.z< -50?4:position.z< -24?3:position.x< -4?0:position.x>4?2:1;
+        int slot=position.z< -74?5:position.z< -50?4:position.z< -24?3:position.x< -4?0:position.x>4?2:1;
         bool side=delta.z<0 || pt.x<87 || pt.x>1193;
         if(side)
         {
@@ -590,7 +674,7 @@ public sealed partial class FerryGame
         {
             s.Box(new Rect(940,29,308,180),inkBlue);
             s.Box(new Rect(940,29,3,180),amber);
-            s.Text(960,54,18,"메인    "+FerryQuests.Name(true,quests.SecondChapter),amber);
+            s.Text(960,54,18,"메인    "+(quests.HuntUnlocked?FerryQuests.HuntTitle:FerryQuests.Name(true,quests.SecondChapter)),amber);
             s.Text(960,82,16,Goal(true),paper);
             s.Text(960,119,18,"선택    떠내려간 등롱",jade);
             s.Text(960,147,16,Goal(false),paper);
@@ -598,15 +682,18 @@ public sealed partial class FerryGame
             HostMarker(s);
             if(!fight.InRange && (motor.Position-Riverbank.PracticeSpot).Length<18)
                 Mark(s,Riverbank.PracticeSpot,1.9f,"수련장",amber);
-            if(quests.HasMedicine || (motor.Position-FerryQuests.Yeoni).Length<12)
-                Mark(s,FerryQuests.Yeoni,2.15f,quests.HasMedicine?"연이  ?":"연이",amber);
+            bool offerHunt=quests.HuntUnlocked && quests.Hunt==QuestStage.Available;
+            bool report=quests.HasMedicine || quests.Hunt==QuestStage.Ready;
+            if(offerHunt || report || (motor.Position-FerryQuests.Yeoni).Length<12)
+                Mark(s,FerryQuests.Yeoni,2.15f,offerHunt?"연이  !":report?"연이  ?":"연이",report?jade:amber);
+            if(quests.Hunting)Mark(s,FerryQuests.Tracks,.68f,"발자국",amber);
             if(!quests.SecondChapter || motor.Position.z>-12)
                 Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
             if(quests.Side==QuestStage.Accepted)Mark(s,FerryQuests.Lantern,1.35f,"등롱",jade);
             Landmark near=quests.Nearby(motor.Position);
             if(near!=Landmark.None)
             {
-                string verb=near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
+                string verb=near==Landmark.Tracks?"발자국 조사 · 장산범 전투":near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
                     quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";
                 Button(s,interact,(Application.isMobilePlatform?"":"F     ")+verb,amber);
             }
@@ -626,8 +713,16 @@ public sealed partial class FerryGame
         }
         else
         {
-            Button(s,potion,"3   체력 물약   × "+quests.Potions,quests.Potions>0?jade:paper);
-            if(fight.State==ActionState.Waiting)s.Text(1166,207,16,"B   주막으로",paper,true);
+            Button(s,potion,(Application.isMobilePlatform?"":"3   ")+"체력 물약   × "+quests.Potions,quests.Potions>0?jade:paper);
+            if(fight.Tiger)
+            {
+                string tip=fight.State==ActionState.Mimic?"“소하님, 이쪽이에요!”  ·  연이의 목소리":
+                    fight.State==ActionState.Warning?"옆으로 구르세요!":
+                    fight.State==ActionState.Recovery?"지금 공격하세요!":"장산범이 뛰어들 자리에 붉은 원이 나타나요.";
+                s.Round(new Rect(389,579,502,45),14,inkBlue);
+                s.Text(640,602,19,tip,fight.State==ActionState.Mimic?jade:amber,true);
+            }
+            else if(fight.State==ActionState.Waiting)s.Text(1166,207,16,"B   주막으로",paper,true);
         }
         if(noticeTime>0)
         {

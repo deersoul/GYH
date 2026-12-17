@@ -5,7 +5,7 @@ namespace GYH
     // Level, HP and the remainder are derived from lifetime XP.
     public sealed class HeroProgress
     {
-        public const int DrownedXp=25, KeeperXp=100, HealthPerLevel=5;
+        public const int DrownedXp=25, KeeperXp=100, TigerXp=160, HealthPerLevel=5;
         public int Total {get; private set;}
         public int Level {get; private set;}
         public int Current {get; private set;}
@@ -43,7 +43,7 @@ namespace GYH
 
         void RewardKill(int id)
         {
-            GrantExperience(id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
+            GrantExperience(Tiger?HeroProgress.TigerXp:id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
         }
         internal void GrantExperience(int amount)
         {

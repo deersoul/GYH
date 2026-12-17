@@ -121,7 +121,7 @@ namespace GYH
             foreach(V tree in Riverbank.Pines)PineTree(tree,Rand(4.7f,7.5f));
             PinePass();
             // Low rocky perimeter with taller pines behind it.
-            for(int i=0;i<162;i++)
+            for(int i=0;i<194;i++)
             {
                 V p=i<56?new V(i*1.15f-31,0,Riverbank.South-1.5f):new V(i%2==0?-31.9f:31.9f,0,-14-(i-56)*.63f);
                 material=Fabric.Granite;
@@ -135,7 +135,11 @@ namespace GYH
                 if(c.z>Riverbank.Bank(c.x)-.32f)continue;
                 float path=Math.Min(Math.Abs(c.x-2*Sin((c.z+10)*.26f)),Math.Abs(c.z+21-1.75f*Sin(c.x*.22f)));
                 path=Math.Min(path,Math.Abs(c.z+37+1.65f*Sin(c.x*.18f)));
-                if(c.z<-49)
+                if(c.z<-72)
+                {
+                    if((c-Encounter.Den).Length<8.6f || Math.Abs(c.x)<2.3f)continue;
+                }
+                else if(c.z<-49)
                 {
                     float fork=Movement.Clamp((-c.z-55)*.8f,0,9);
                     path=Math.Abs(Math.Abs(c.x)-fork);

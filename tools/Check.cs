@@ -318,6 +318,53 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckHunt()
+    {
+        foreach(int hz in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/hz;
+            var book=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Ready,TotalXp=580};
+            var village=new Encounter(false,580,true);
+            village.Player.Position=FerryQuests.Yeoni+new V(-1.4f,0,1.3f);
+            Require(!book.AcceptHunt(village.Player.Position),"early hunt");
+            book.Delivery=QuestStage.Complete;
+            Require(!book.AcceptHunt(FerryQuests.Inn) && book.AcceptHunt(village.Player.Position)
+                && !book.AcceptHunt(village.Player.Position),"accept at Yeoni once");
+            WalkTo(village,0,-69);
+            WalkTo(village,0,-78);
+            Require(book.Nearby(village.Player.Position)==Landmark.Tracks,"reachable hunt");
+            var ordinary=new Encounter(true,580){State=ActionState.Cleared};
+            book.Record(ordinary);
+            var loss=Encounter.Forest(580,FerryQuests.Tracks,100);
+            loss.Tick(40,0,0,false,false,false);
+            book.Record(loss);
+            Require(loss.State==ActionState.Fallen && book.Hunting && loss.Earned==0,"defeat or ferry advanced quest");
+            var tiger=Encounter.Forest(580,FerryQuests.Tracks,100);
+            var skin=new WhiteTiger();
+            skin.Pose(tiger);
+            int count=skin.Count;
+            bool jumped=false,enraged=false;
+            for(int i=0;i<40*hz && !tiger.Finished;i++)
+            {
+                bool roll=tiger.State==ActionState.Warning && tiger.Remaining<=.21f;
+                tiger.Tick(dt,roll?(tiger.Player.Position.x>0?1:-1):0,0,false,roll,true,tiger.LotusReady,true);
+                if(tiger.TigerLeap>.8f)jumped=true;
+                Require((tiger.Player.Position-Encounter.Den).Length<12.5f,"left forest during dodge");
+                if(tiger.Enraged && tiger.State==ActionState.Mimic)enraged=true;
+                if(i%8==0){skin.Pose(tiger);Require(skin.Count==count && count<65536,"tiger mesh topology");}
+            }
+            Require(tiger.State==ActionState.Cleared && tiger.Dodges>0 && jumped && enraged &&
+                tiger.Earned==HeroProgress.TigerXp && tiger.Spirit==0,"tiger victory");
+            book.Record(tiger);
+            var report=new Encounter(false,book.TotalXp,true);
+            report.Player.Position=FerryQuests.Inn;
+            Require(!book.ClaimHunt(report) && !book.Hunting && book.Nearby(FerryQuests.Tracks)==Landmark.None,"wrong NPC");
+            report.Player.Position=FerryQuests.Yeoni;
+            Require(book.ClaimHunt(report) && book.Hunt==QuestStage.Complete && !book.ClaimHunt(report)
+                && !book.AcceptHunt(report.Player.Position) && book.TotalXp==990 && book.Potions==4,"hunt payment");
+        }
+        Console.WriteLine("PASS: Yeoni, forest route, lure, pounce, dodge, death, victory and rewards at 6 rates");
+    }
     static void CheckDelivery()
     {
         var q=new FerryQuests();
@@ -375,6 +422,7 @@ static class Check
     }
     static void Main()
     {
+        CheckHunt();
         CheckDelivery();
         CheckTraining();
         CheckField();

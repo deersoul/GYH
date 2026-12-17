@@ -7,6 +7,7 @@ public sealed partial class FerryGame : MonoBehaviour
     const string ExperienceKey="GYH.Soha.TotalXp.v1";
     Encounter fight;
     DrownedView drowned;
+    TigerView tiger;
     Movement motor { get { return fight.Player; } }
     readonly Guide guide = new Guide {LocalBody=true};
     Camera cam;
@@ -256,7 +257,7 @@ public sealed partial class FerryGame : MonoBehaviour
             if(sister.activeSelf!=(distance<26))sister.SetActive(distance<26);
             if(sister.activeSelf)
             {
-                bool received=page==Page.Delivered;
+                bool received=page==Page.Delivered || page==Page.HuntReward;
                 sisterBody.Pose(time+1.2f,pageTime,VisitingYeoni,page==Page.Delivery,received,dt,distance<12);
                 sisterHead.PoseHost(time+1.2f,motor.Position,VisitingYeoni,received,sisterBody,dt);
             }
@@ -770,6 +771,48 @@ public sealed partial class FerryGame : MonoBehaviour
            quests.TurnIn(true,fight))
         {Debug.LogError("GYH delivery reward failed");Application.Quit(21);yield break;}
         Debug.Log("GYH delivery: handoff, save, reload and one reward passed");
+        ReturnToYeoni();
+        Interact();
+        yield return end;
+        CaptureScene("hunt-offer");
+        Confirm();
+        motor.Position=FerryQuests.Tracks;
+        Interact();
+        bool sawCall=false,sawLeap=false;
+        if(!fight.Tiger){Debug.LogError("GYH hunt start failed");Application.Quit(22);yield break;}
+        for(int i=0;i<1800 && !fight.Finished;i++)
+        {
+            bool evade=fight.State==ActionState.Warning && fight.Remaining<=.21f;
+            fight.Tick(1f/60,evade?(motor.Position.x>0?1:-1):0,0,false,evade,true,fight.LotusReady,true);
+            fight.TrackTiger(1f/60);
+            bool lure=!sawCall && fight.State==ActionState.Mimic && fight.Remaining<.45f;
+            bool leap=!sawLeap && fight.TigerLeap>.9f;
+            if(lure || leap || i==88 || i==210 || i%24==0)
+            {
+                RefreshHero();
+                yield return end;
+                if(lure){CaptureScene("hunt-call");sawCall=true;}
+                if(leap){CaptureScene("hunt-leap");sawLeap=true;}
+                if(i==88 || i==210)CaptureScene("hunt-"+i);
+            }
+        }
+        SaveBook();
+        if(quests.Hunt!=QuestStage.Ready || !sawLeap || !sawCall || fight.Dodges==0)
+        {Debug.LogError("GYH hunt combat failed");Application.Quit(23);yield break;}
+        try
+        {
+            StoreBook(scratch,quests);
+            quests=LoadBook(scratch);
+        }
+        finally {PlayerPrefs.DeleteKey(scratch);PlayerPrefs.Save();}
+        ReturnToYeoni();
+        Interact();Confirm();
+        yield return end;
+        CaptureScene("hunt-reward");
+        if(page!=Page.HuntReward || quests.Hunt!=QuestStage.Complete || quests.TotalXp!=990 ||
+           quests.Potions!=12 || quests.ClaimHunt(fight))
+        {Debug.LogError("GYH hunt payment failed");Application.Quit(24);yield break;}
+        Debug.Log("GYH hunt: Yeoni, attacks, kill, reload, 990 XP and 12 potions passed");
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.
@@ -998,7 +1041,7 @@ public sealed partial class FerryGame : MonoBehaviour
         int[] indices=new int[count];
         for(int i=0;i<count;i++)indices[i]=i;
         mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
-        var bounds=new Bounds(new Vector3(0,2,-32),new Vector3(72,14,104));
+        var bounds=new Bounds(new Vector3(0,2,-41),new Vector3(72,14,124));
         mesh.subMeshCount=1;
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
         mesh.bounds=bounds;
@@ -1028,7 +1071,7 @@ public sealed partial class FerryGame : MonoBehaviour
         mesh.SetVertexBufferData(body.Surface,0,0,n,2,StreamFlags);
         mesh.SetVertexBufferData(body.Smooth,0,0,n,3,StreamFlags);
         head.Sync(body,fight.Time);
-        if(village && !inspectKeeper)keeper.gameObject.SetActive(false);
+        if(fight.Tiger || (village && !inspectKeeper))keeper.gameObject.SetActive(false);
         else keeper.Sync(fight,body.Lantern);
     }
 
@@ -1076,7 +1119,7 @@ public sealed partial class FerryGame : MonoBehaviour
             portrait=!portrait;
             portraitYaw=.18f;
         }
-        if(Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
+        if(!fight.Tiger && Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
         bool attackButtons=!village || fight.InRange;
         bool roll=Input.GetKeyDown(KeyCode.Space);
         bool lotus=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
@@ -1145,8 +1188,16 @@ public sealed partial class FerryGame : MonoBehaviour
         int beforeXp=fight.Hero.Total;
         bool walking=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
         fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
+        if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
+            fight.TrackTiger(dt);
         if(fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
-        if(!village && !fight.Finished && motor.Position.z< -10.25f)
+        if(fight.Tiger && !fight.Finished && (motor.Position-Encounter.Den).Length>12.5f)
+        {
+            Scene(true,true);
+            Tell("숲을 벗어났어요. 발자국에서 다시 시작하세요.");
+            return;
+        }
+        if(!village && !fight.Tiger && !fight.Finished && motor.Position.z< -10.25f)
         {
             Scene(true,true);
             Tell("나루를 벗어나 전투가 끝났다.");
@@ -1173,6 +1224,8 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.transform.position=World(motor.Eye);
         cam.transform.LookAt(World(motor.Target));
         cam.fieldOfView=portrait?25:47;
+        if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
+        if(tiger)tiger.Sync(fight);
         drowned.Sync(fight,portrait || inspectKeeper);
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper);
         if(Talking){TalkCamera();return;}
@@ -1289,21 +1342,32 @@ public sealed partial class FerryGame : MonoBehaviour
             ActionButtons(r,blue,gold,!fight.InRange);
             return;
         }
-        TextAt(mid,top,w*.38f,.32f*r,"나루지기",gold);
-        Bar(mid-w*.165f,top+.27f*r,w*.33f,r,fight.Spirit/(float)Encounter.MaxSpirit,new Color(.16f,.83f,.81f));
+        TextAt(mid,top,w*.38f,.32f*r,fight.Tiger?(fight.Enraged && !fight.Finished?"장산범   ·   격노":"장산범"):"나루지기",gold);
+        Bar(mid-w*.165f,top+.27f*r,w*.33f,r,fight.Spirit/(float)(fight.Tiger?Encounter.TigerHealth:Encounter.MaxSpirit),new Color(.16f,.83f,.81f));
         if(fight.Finished)
         {
             Fill(new Rect(0,0,w,Screen.height),new Color(.01f,.025f,.07f,.55f));
-            TextAt(mid,Screen.height*.34f,w,.54f*r,fight.Health>0?"나루지기 제압":"등불이 꺼졌다",gold);
+            TextAt(mid,Screen.height*.34f,w,.54f*r,fight.Health>0?(fight.Tiger?"장산범 처치":"나루지기 제압"):"등불이 꺼졌다",gold);
             TextAt(mid,Screen.height*.42f,w,.216f*r,"부적 명중  "+fight.Hits+"     ·     회피 성공  "+fight.Dodges,Color.white);
             HeroProgress hero=fight.Hero;
             string rank=hero.Level>fight.StartingLevel?"레벨 업   Lv. "+fight.StartingLevel+" → "+hero.Level:"Lv. "+hero.Level;
             TextAt(mid,Screen.height*.51f,w,.34f*r,rank+"      경험치  +"+fight.Earned,gold);
             int defeated=fight.Mobs.Length-fight.Alive;
             string rewards="물귀 "+defeated+"마리   +"+(defeated*HeroProgress.DrownedXp);
-            if(fight.Spirit==0) rewards+="      ·      나루지기   +"+HeroProgress.KeeperXp;
+            if(fight.Tiger)rewards=fight.Spirit==0?"연이에게 돌아가 보상을 받으세요.":"붉은 원이 나타나면 옆으로 구르세요.";
+            else if(fight.Spirit==0) rewards+="      ·      나루지기   +"+HeroProgress.KeeperXp;
             TextAt(mid,Screen.height*.575f,w,.211f*r,rewards,Color.white);
             TextAt(mid,Screen.height*.63f,w,.216f*r,"경험치  "+hero.Current+" / "+hero.Required+"      최대 체력  "+hero.MaxHealth,gold);
+            if(fight.Tiger)
+            {
+                TextAt(mid,Screen.height*.73f,w,.226f*r,Application.isMobilePlatform?"화면을 눌러 연이에게 돌아가기":"클릭 / Enter   연이에게 돌아가기",gold);
+                canvas.Layout(Screen.width,Screen.height);
+                float y=canvas.y0+canvas.scale*interact.y;
+                Fill(new Rect(mid-165*canvas.scale,y,330*canvas.scale,60*canvas.scale),blue);
+                TextAt(mid,y+30*canvas.scale,330*canvas.scale,.23f*r,
+                    (Application.isMobilePlatform?"":"F   ")+(fight.Health>0?"이 자리에서 계속 탐색":"다시 도전"),gold);
+                return;
+            }
             TextAt(mid,Screen.height*.73f,w,.21f*r,"클릭 / Enter   주막으로 돌아가기     ·     R   다시 도전",gold);
             if(fight.Health>0 && canvas)
             {
@@ -1315,7 +1379,7 @@ public sealed partial class FerryGame : MonoBehaviour
             return;
         }
         string message=fight.State==ActionState.Waiting ? "금련진으로 가까운 물귀를 함께 맞혀 보세요" :
-            fight.State==ActionState.Warning ? "물결이 밀려옵니다   ·   "+fight.Remaining.ToString("0.0")+"초" :
+            fight.State==ActionState.Warning ? (fight.Tiger?"뛰어들기   ·   ":"물결이 밀려옵니다   ·   ")+fight.Remaining.ToString("0.0")+"초" :
             fight.Hurt>0?"피격   −"+fight.LastHurt:fight.Dodge>0?"회피 성공":fight.State==ActionState.Recovery?"반격 기회":"";
         if(fight.OutOfReach>0 && fight.State!=ActionState.Warning)message="금련진   ·   4m 안으로 다가가세요";
         if(fight.LotusAge<1.25f && fight.State!=ActionState.Warning && fight.Hurt<=0)
@@ -1326,7 +1390,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ActionButtons(r,blue,gold,false);
         if(!Application.isMobilePlatform)
         {
-            TextAt(mid-r,Screen.height-.37f*r,w*.73f,.19f*r,"WASD 이동    좌클릭 / J 부적    Space 구르기    우클릭 시점    "+(fight.State==ActionState.Waiting?"C "+HeroName+"    H 나루지기":"R 다시 시작")+(quiet?"    M 음악 켜기":"    M 음악 끄기")+(feedback!=null && feedback.Muted?"    N 효과음 켜기":"    N 효과음 끄기"),Color.white);
+            TextAt(mid-r,Screen.height-.37f*r,w*.73f,.19f*r,fight.Tiger?"WASD 이동    J 부적    Space 구르기    1 금련진    2 홍염부    3 물약":"WASD 이동    좌클릭 / J 부적    Space 구르기    우클릭 시점    "+(fight.State==ActionState.Waiting?"C "+HeroName+"    H 나루지기":"R 다시 시작")+(quiet?"    M 음악 켜기":"    M 음악 끄기")+(feedback!=null && feedback.Muted?"    N 효과음 켜기":"    N 효과음 끄기"),Color.white);
         }
         GUI.color=Color.white;
     }
@@ -1356,7 +1420,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(reflection) { reflection.Release(); Destroy(reflection); }
         foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
         Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
-        Destroy(trailMesh); Destroy(shrineMesh);
+        Destroy(trailMesh); Destroy(shrineMesh); Destroy(trackMesh);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }
 }

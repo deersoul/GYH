@@ -133,6 +133,7 @@ Shader "GYH/River"
                     float patches=noise(q*.73)+.37*noise(q*4.46)+.21*noise(q*15);
                     float lane=min(abs(q.x-2*sin((q.y+10)*.26)),abs(q.y+21-1.75*sin(q.x*.22)));
                     lane=min(lane,abs(q.y+37+1.65*sin(q.x*.18)));
+                    if(q.y < -73) lane=min(abs(q.x),max(0,length(q-float2(0,-86))-5));
                     float path=1-smoothstep(1.23,2.68,lane+patches*.97-.73);
                     float3 meadow=lerp(float3(.085,.131,.111),float3(.264,.292,.131),saturate(patches*.92));
                     float3 soil=lerp(float3(.275,.226,.201),float3(.525,.438,.335),saturate(grain*.83+patches*.42));
@@ -143,6 +144,7 @@ Shader "GYH/River"
                     float road=.78/(1+.21*dist2(float2(abs(q.x)-3,q.y+12)));
                     float3 sun=(float3(.48,.649,.887)+float3(1,.55,.206)*(candle+inn*.47+road+rgb.r*2.3))*rgb.g;
                     float ao=.53*exp(-dist2(q-_Hero.xz)*4)+.49*exp(-dist2(q-float2(-8.52,-21.1))*4);
+                    if(q.y < -73) ao=saturate(ao+.63*exp(-dist2(q-_Ghost.xz)*1.28));
                     float3 col=base*sun*(1-ao);
                     col+=float3(.05,.07,.095)*smoothstep(.66,.79,patches)*path*(1-ao);
                     return float4(night(col,p,dist),1);

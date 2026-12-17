@@ -3,7 +3,7 @@ using System;
 namespace GYH
 {
     public enum QuestStage { Available, Accepted, Investigated, Ready, Complete }
-    public enum Landmark { None, Inn, Rope, Lantern, Pass, Yeoni }
+    public enum Landmark { None, Inn, Rope, Lantern, Pass, Yeoni, Tracks }
 
     [Serializable]
     public sealed class FerryQuests
@@ -11,6 +11,28 @@ namespace GYH
         // Long-lived story data. Combat and camera state are intentionally transient.
         // Older saves omit Delivery. Its zero value unlocks only after the first payout.
         public QuestStage Main, Side, Delivery;
+        public QuestStage Hunt;
+        public const string HuntTitle="솔재 숲의 장산범";
+        public const int HuntXp=250, HuntPotions=4;
+        public static readonly V Tracks=new V(0,0,-78);
+        public bool HuntUnlocked {get {return SecondChapter && Delivery==QuestStage.Complete;}}
+        public bool Hunting {get {return HuntUnlocked && Hunt==QuestStage.Accepted;}}
+        public bool AcceptHunt(V position)
+        {
+            if(!HuntUnlocked || Hunt!=QuestStage.Available || Nearby(position)!=Landmark.Yeoni)return false;
+            Hunt=QuestStage.Accepted;
+            return true;
+        }
+        public bool ClaimHunt(Encounter visit)
+        {
+            if(!HuntUnlocked || Hunt!=QuestStage.Ready || !visit.Training ||
+               Nearby(visit.Player.Position)!=Landmark.Yeoni)return false;
+            Hunt=QuestStage.Complete;
+            Potions+=HuntPotions;
+            visit.GrantExperience(HuntXp);
+            Record(visit);
+            return true;
+        }
         public bool SecondChapter {get {return Main==QuestStage.Complete;}}
         public static readonly V Pass=new V(0,0,-54);
         public static readonly V RedShrine=new V(-9,0,-68);
@@ -39,6 +61,7 @@ namespace GYH
         }
         public Landmark Nearby(V p)
         {
+            if(Hunting && (p-Tracks).Length<=2.65f)return Landmark.Tracks;
             if((p-Inn).Length<=2.55f)return Landmark.Inn;
             if((p-Rope).Length<=2.25f)return Landmark.Rope;
             if(Side==QuestStage.Accepted && (p-Lantern).Length<=2.25f)return Landmark.Lantern;
@@ -61,6 +84,11 @@ namespace GYH
         public void Record(Encounter fight)
         {
             TotalXp=fight.Hero.Total;
+            if(fight.Tiger)
+            {
+                if(Hunting && fight.State==ActionState.Cleared && fight.Spirit==0)Hunt=QuestStage.Ready;
+                return;
+            }
             if(fight.State==ActionState.Cleared && Main==QuestStage.Investigated)
                 Main=QuestStage.Ready;
         }

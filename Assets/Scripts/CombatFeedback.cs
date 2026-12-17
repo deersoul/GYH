@@ -19,9 +19,9 @@ sealed class CombatFeedback : MonoBehaviour
     int count;
     Camera cam;
     AudioSource audioBus;
-    readonly AudioClip[] sounds=new AudioClip[11];
-    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp}
-    int cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level;
+    readonly AudioClip[] sounds=new AudioClip[14];
+    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce}
+    int cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
     float pause,shock,rollStart,impactTime;
     Vector3 dustOrigin;
     Encounter previous;
@@ -82,7 +82,7 @@ sealed class CombatFeedback : MonoBehaviour
         if(f!=previous)
         {
             previous=f;
-            cast=hit=roll=beat=wave=lotus=brand=burn=foot=0;
+            calls=cast=hit=roll=beat=wave=lotus=brand=burn=foot=0;
             hp=f.Hero.MaxHealth;
             level=f.StartingLevel;
             pause=shock=0;
@@ -95,8 +95,9 @@ sealed class CombatFeedback : MonoBehaviour
         if(f.LotusCasts!=lotus){ Play(Cue.Lotus); Impact(.049f,.046f); }
         if(f.BrandCasts!=brand) Play(Cue.Brand);
         if(f.BurnTicks!=burn) Play(Cue.Ember,.68f);
-        if(f.Waves!=wave){ Play(Cue.Wave); Impact(0,.023f); }
-        if(f.OarBeats!=beat)Play(Cue.Oar,.85f);
+        if(f.Calls!=calls){Play(Cue.TigerCall,.75f);calls=f.Calls;}
+        if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave); Impact(0,.023f); }
+        if(f.OarBeats!=beat)Play(f.Tiger?Cue.TigerSnarl:Cue.Oar,.85f);
         if(f.Health<hp){Play(Cue.Hurt); Impact(.043f,.058f);}
         if(f.Rolls!=roll)
         {
@@ -295,6 +296,18 @@ sealed class CombatFeedback : MonoBehaviour
                 Quad(p,right*(.132f+k*.39f),up*(.09f+k*.37f),new Color(.31f,.224f,.138f),.58f-k,4);
             }
         }
+        if(f.State==ActionState.Mimic)
+        {
+            Vector3 lure=P(f.Lure);
+            float strength=Mathf.Sin(Mathf.PI*Mathf.Clamp01(f.Remaining/.88f));
+            FloorRing(lure+up*.06f,1.2f,t,pool,.68f*strength);
+            for(int i=0;i<29;i++)
+            {
+                float h=Frac(i*.45f+t*.64f);
+                Vector3 tip=lure+Ring(i*2.4f+3*t)*(.37f*(1-h))+up*(.23f+1.92f*h);
+                Glow(tip,.16f,pool,strength*(1-h));
+            }
+        }
         if(f.State==ActionState.Warning || f.State==ActionState.Impact)
         {
             bool impact=f.State==ActionState.Impact;
@@ -308,7 +321,7 @@ sealed class CombatFeedback : MonoBehaviour
                 float crest=Mathf.Sin(u*Mathf.PI);
                 Vector3 p=at+Ring(i*2.4f)*Encounter.Radius*(impact?(.04f+u*(.87f+.27f*k)):1);
                 p+=up*(impact?crest*(.15f+.93f*k):.07f*blink);
-                if(impact) Streak(p,up*(.086f+.22f*k),.049f,pool,crest);
+                if(impact) Streak(p,up*(.086f+.22f*k),.049f,f.Tiger?gold:pool,crest);
                 else Glow(p,.096f+.1f*k,fire,.21f+blink*.28f);
             }
         }
@@ -384,7 +397,7 @@ sealed class CombatFeedback : MonoBehaviour
         mesh.SetColors(colors,0,count*4);
         mesh.SetUVs(0,uv,0,count*4);
         mesh.SetIndices(indices,0,count*6,MeshTopology.Triangles,0,false);
-        mesh.bounds=new Bounds(new Vector3(0,1,-32),new Vector3(72,14,104));
+        mesh.bounds=new Bounds(new Vector3(0,1,-41),new Vector3(72,14,124));
     }
     void OnDestroy(){ Destroy(silhouette);Destroy(lightInk);Destroy(mesh);Destroy(echoInk); }
 }

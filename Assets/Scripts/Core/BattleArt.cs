@@ -37,7 +37,7 @@ namespace GYH
             }
             // Break the crest into overlapping foam, curls and airborne droplets.
             material=Fabric.Wave;
-            V origin=strike?area:hidden;
+            V origin=strike && !fight.Tiger?area:hidden;
             const int steps=192;
             for(int i=0;i<steps;i++)
             {

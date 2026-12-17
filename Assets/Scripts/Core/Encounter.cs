@@ -2,7 +2,7 @@ using System;
 
 namespace GYH
 {
-    public enum ActionState { Waiting, Pursuit, Warning, Impact, Recovery, Cleared, Fallen, Skirmish }
+    public enum ActionState { Waiting, Pursuit, Warning, Impact, Recovery, Cleared, Fallen, Skirmish, Mimic }
 
     // Simulation in deck coordinates. Timing and hit tests are identical on desktop and touch.
     public sealed partial class Encounter
@@ -181,6 +181,7 @@ namespace GYH
                     }
                 }
 
+                if(Tiger){TickTiger(step);continue;}
                 switch(State)
                 {
                     case ActionState.Pursuit:
