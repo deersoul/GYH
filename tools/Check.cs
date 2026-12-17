@@ -318,6 +318,58 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckGuest()
+    {
+        var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+            Hunt=QuestStage.Ready,Side=QuestStage.Ready,Flower=QuestStage.Accepted,Potions=2};
+        var f=new Encounter(false,990,true);
+        f.Player.Position=FerryQuests.Yeoni;
+        Require(!q.GuestUnlocked && !q.AdvanceGuest(f),"guest before tiger payout");
+        q.Hunt=QuestStage.Complete;
+        Require(q.GuestUnlocked && !q.AdvanceGuest(new Encounter()),"guest gate");
+        f.Player.Position=FerryQuests.Inn;
+        Require(!q.AdvanceGuest(f),"wrong giver");
+        f.Player.Position=FerryQuests.Yeoni;
+        Require(q.AdvanceGuest(f) && q.SeekingBell && !q.AdvanceGuest(f),"Yeoni offer once");
+        f.LightLantern(true);
+        f.Player.Position=FerryQuests.Souls[1];
+        Require(!q.AdvanceGuest(f),"skip clue");
+        f.Player.Position=FerryQuests.Bell+new V(0,0,3);
+        Require(!q.AdvanceGuest(f),"bell out of reach");
+        f.Player.Position=FerryQuests.Bell;
+        f.LightLantern(false);
+        Require(!q.AtBell(f) && !q.AdvanceGuest(f),"dark bell");
+        f.LightLantern(true);
+        Require(q.AdvanceGuest(f) && q.SeekingVoice && !q.AdvanceGuest(f),"collect once");
+        f.Player.Position=FerryQuests.Souls[0];
+        Require(!q.AdvanceGuest(f),"wrong soul");
+        f.Player.Position=FerryQuests.Souls[1];
+        f.LightLantern(false);
+        Require(!q.AdvanceGuest(f),"dark voice");
+        f.LightLantern(true);
+        Require(q.AdvanceGuest(f) && q.Guest==QuestStage.Ready && q.NearbySoul(f)<0 &&
+            !q.AdvanceGuest(f),"hear name and wait for handoff");
+        f.Player.Position=FerryQuests.Yeoni;
+        f.LightLantern(false);
+        Require(q.AdvanceGuest(f) && !q.AdvanceGuest(f) && q.Guest==QuestStage.Complete &&
+            q.TotalXp==1210 && q.Potions==5 && q.Flower==QuestStage.Accepted &&
+            q.Side==QuestStage.Ready,"single bell return, independent side quests");
+        var walk=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete};
+        f.Player.Position=new V(7,0,-64);
+        Require(walk.AdvanceGuest(f),"start on foot");
+        WalkTo(f,0,-54);
+        WalkTo(f,0,-43);
+        f.LightLantern(true);
+        Require(walk.AdvanceGuest(f),"reach bell on foot");
+        WalkTo(f,0,-12);
+        WalkTo(f,1.65f,-9);
+        Require(walk.AdvanceGuest(f),"reach guest on foot");
+        WalkTo(f,0,-12);
+        WalkTo(f,0,-54);
+        WalkTo(f,7,-64);
+        Require(walk.AdvanceGuest(f),"return on foot");
+        Console.WriteLine("PASS: seventh guest, walkable route, lantern, brass bell, voice and one return reward");
+    }
     static void CheckFlower()
     {
         var q=new FerryQuests{Side=QuestStage.Ready,Main=QuestStage.Accepted};
@@ -490,6 +542,7 @@ static class Check
     }
     static void Main()
     {
+        CheckGuest();
         CheckFlower();
         CheckSight();
         CheckHunt();

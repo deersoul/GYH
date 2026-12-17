@@ -252,14 +252,14 @@ public sealed partial class FerryGame : MonoBehaviour
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
-            bool atInn=Talking && !VisitingYeoni && !WithSoul && page!=Page.Letter;
+            bool atInn=Talking && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
             if(sister.activeSelf!=(distance<26))sister.SetActive(distance<26);
             if(sister.activeSelf)
             {
-                bool received=page==Page.Delivered || page==Page.HuntReward;
+                bool received=page==Page.Delivered || page==Page.HuntReward || page==Page.GuestReward;
                 sisterBody.Pose(time+1.2f,pageTime,VisitingYeoni,page==Page.Delivery,received,dt,distance<12);
                 sisterHead.PoseHost(time+1.2f,motor.Position,VisitingYeoni,received,sisterBody,dt);
             }
@@ -925,6 +925,7 @@ public sealed partial class FerryGame : MonoBehaviour
            quests.Potions!=12 || quests.ClaimHunt(fight))
         {Debug.LogError("GYH hunt payment failed");Application.Quit(24);yield break;}
         Debug.Log("GYH hunt: Yeoni, attacks, kill, reload, 990 XP and 12 potions passed");
+        yield return CheckGuestScene(end);
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.
@@ -1543,7 +1544,7 @@ public sealed partial class FerryGame : MonoBehaviour
         river?.Dispose();
         Destroy(keyTap);
         Destroy(warmLamp); Destroy(blueLamp); Destroy(potionIcon);
-        Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
+        Destroy(bellBrass); Destroy(bellChime); Destroy(bellMesh); Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }
 }

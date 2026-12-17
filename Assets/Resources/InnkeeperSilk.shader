@@ -82,11 +82,19 @@ Shader "GYH/InnkeeperSilk"
                 if(kind==3)base=silk*float3(1.23,1.31,1.28);
                 if(kind==4)base=float3(.88,.59,.226)+.36*gloss;
                 if(kind==5)base=silk*float3(1.25,1.08,.96)+float3(.11,.042,.02);
-                if(kind==6 || kind==7)
+                if(kind==6 || kind==7 || kind==10)
                 {
-                    base=kind==6?float3(.91,.657,.518):float3(.988,.754,.687);
-                    light=.56*light+.4;
-                    spec*=.26;
+                    float facing=saturate(dot(n,normalize(float3(.26,.75,.54)))*.46+.54);
+                    float warmth=smoothstep(.62,.94,uv.y);
+                    base=kind!=7?lerp(float3(.93,.701,.55),float3(.92,.61,.49),warmth):
+                        lerp(float3(.918,.664,.58),float3(1,.839,.714),smoothstep(.66,1,uv.y));
+                    light=.35*light+.245+.43*facing;
+                    if(kind==10)
+                    {
+                        float crease=min(abs(uv.y-.46),abs(uv.y-.715));
+                        base*=1-.045*(1-smoothstep(.001,.022,crease));
+                    }
+                    spec=float3(1,.87,.79)*(.024*rim+(kind==7?.105:.031)*gloss);
                 }
                 if(kind==9)
                 {
@@ -110,7 +118,7 @@ Shader "GYH/InnkeeperSilk"
                     float3 hue=pearl*(.63+.58*silk.g);
                     if(kind==1)hue=lerp(indigo,pearl,saturate(silk.r*.87+mist*.86));
                     if(kind==2)hue=float3(.8,.91,.96);
-                    if(kind==6 || kind==7)hue=float3(.57,.71,.82);
+                    if(kind==6 || kind==7 || kind==10)hue=float3(.57,.71,.82);
                     if(kind==3 || kind==5 || kind==9)hue=indigo+silk*float3(.22,.49,.52);
                     if(kind==4 || kind==8)hue=float3(1.37,.94,.52)+gloss;
                     float3 glow=float3(.12,.88,1.17)*(.52*rim+mist+.19*gloss);

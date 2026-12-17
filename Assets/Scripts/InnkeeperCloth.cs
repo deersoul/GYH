@@ -200,8 +200,8 @@ sealed partial class InnkeeperBody
         V3 elbow1=pose[lower[1]].MultiplyPoint3x4(pivots[lower[1]]);
         V3 wrist0=pose[hand[0]].MultiplyPoint3x4(pivots[hand[0]]);
         V3 wrist1=pose[hand[1]].MultiplyPoint3x4(pivots[hand[1]]);
-        V3 palm0=pose[hand[0]].MultiplyPoint3x4(pivots[hand[0]]+new V3(.115f,.012f,.022f));
-        V3 palm1=pose[hand[1]].MultiplyPoint3x4(pivots[hand[1]]+new V3(-.115f,-.012f,.022f));
+        V3 palm0=pose[hand[0]].MultiplyPoint3x4(palmTips[0]);
+        V3 palm1=pose[hand[1]].MultiplyPoint3x4(palmTips[1]);
         for(int pass=0;pass<3;pass++)
         {
             for(int z=0;z<constraints.Count;z++)

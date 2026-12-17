@@ -12,6 +12,48 @@ namespace GYH
         // Older saves omit Delivery. Its zero value unlocks only after the first payout.
         public QuestStage Main, Side, Delivery;
         public QuestStage Hunt;
+        // A missing field in pre-guest books maps to Available. Hunt is the gate.
+        public QuestStage Guest;
+        public const string GuestTitle="일곱 번째 손님";
+        public const int GuestXp=220,GuestPotions=3,GuestSoul=1;
+        public static readonly V Bell=new V(-.97f,0,-42.6f);
+        public bool GuestUnlocked {get {return HuntUnlocked && Hunt==QuestStage.Complete;}}
+        public bool SeekingBell {get {return GuestUnlocked && Guest==QuestStage.Accepted;}}
+        public bool SeekingVoice {get {return GuestUnlocked && Guest==QuestStage.Investigated;}}
+        public bool GuestGone {get {return GuestUnlocked && (Guest==QuestStage.Ready || Guest==QuestStage.Complete);}}
+        public bool AtBell(Encounter field)
+        {
+            return SeekingBell && field.Training && field.Reveals(Bell) && (field.Player.Position-Bell).Length<=2.15f;
+        }
+        public bool AdvanceGuest(Encounter field)
+        {
+            if(!GuestUnlocked || !field.Training || field.Finished)return false;
+            bool yeoni=Nearby(field.Player.Position)==Landmark.Yeoni;
+            switch(Guest)
+            {
+                case QuestStage.Available:
+                    if(!yeoni)return false;
+                    Guest=QuestStage.Accepted;
+                    break;
+                case QuestStage.Accepted:
+                    if(!AtBell(field))return false;
+                    Guest=QuestStage.Investigated;
+                    break;
+                case QuestStage.Investigated:
+                    if(NearbySoul(field)!=GuestSoul)return false;
+                    Guest=QuestStage.Ready;
+                    break;
+                case QuestStage.Ready:
+                    if(!yeoni)return false;
+                    Guest=QuestStage.Complete;
+                    Potions+=GuestPotions;
+                    field.GrantExperience(GuestXp);
+                    Record(field);
+                    break;
+                default:return false;
+            }
+            return true;
+        }
         // Older books have no entry, so this story starts undiscovered.
         public QuestStage Flower;
         public const int FlowerXp=100, FlowerPotions=2;
@@ -25,7 +67,7 @@ namespace GYH
             if(!field.Training || !field.LanternLit || field.Finished)return -1;
             for(int i=0;i<Souls.Length;i++)
             {
-                if(i==0 && Flower==QuestStage.Complete)continue;
+                if((i==0 && Flower==QuestStage.Complete) || (i==GuestSoul && GuestGone))continue;
                 if((Souls[i]-field.Player.Position).Length<=2.2f)return i;
             }
             return -1;

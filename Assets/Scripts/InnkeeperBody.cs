@@ -9,7 +9,7 @@ sealed partial class InnkeeperBody : MonoBehaviour
 {
     const float Tau=PI*2;
     static readonly V3 X=V3.right,Y=V3.up,Z=V3.forward;
-    enum Cloth { Jade, Wine, Ivory, Brocade, Gold, Cord, Skin, Nail, Stone }
+    enum Cloth { Jade, Wine, Ivory, Brocade, Gold, Cord, Skin, Nail, Stone, Fringe, Digit }
     readonly List<Transform> bones=new List<Transform>();
     readonly List<V3> pivots=new List<V3>();
     readonly List<V3> points=new List<V3>(), uv=new List<V3>();
@@ -169,7 +169,7 @@ sealed partial class InnkeeperBody : MonoBehaviour
     {
         V3 shoulder=new V3(s*.154f,1.327f,-.012f);
         V3 elbow=new V3(s*.261f,.988f,.055f);
-        V3 wrist=new V3(s*.106f,1.019f+s*.021f,.289f+s*.018f);
+        V3 wrist=new V3(s*.073f,1.032f+s*.027f,.296f+s*.0175f);
         upper[id]=Joint("Shoulder "+s,shoulder,chest);
         lower[id]=Joint("Elbow "+s,elbow,upper[id]);
         hand[id]=Joint("Wrist "+s,wrist,lower[id]);
@@ -202,38 +202,86 @@ sealed partial class InnkeeperBody : MonoBehaviour
         Grid(Cloth.Gold,36,1,(u,v)=>sleeve(u,.878f-.006f*v)+
             (side*Cos(u*Tau)+V3.Cross(d2,side)*Sin(u*Tau))*.004f,true,1,arm,.878f,.872f);
         Grid(Cloth.Brocade,36,3,(u,v)=>V3.Lerp(sleeve(u,1),wrist-d2*.032f,v));
-        Bind(hand[id]);
-        V3 aim=new V3(-s,-.15f*s,.23f).normalized;
-        V3 wide=V3.Cross(aim,Z).normalized*s;
+        MakeHand(id,s,wrist,d2);
+    }
+
+    // Rest one hand over the other. Keep the wrist anchored to its own sleeve.
+    readonly V3[] palmTips=new V3[2];
+    readonly int[] knuckles=new int[10];
+    readonly V3[] curlAxes=new V3[10];
+
+    void MakeHand(int id,int s,V3 wrist,V3 forearm)
+    {
+        bool top=id==1;
+        V3 aim=new V3(-s,top?-.13f:.028f,top?.201f:.17f).normalized;
+        V3 wide=Quaternion.AngleAxis(s*(top?39:47),aim)*(V3.Cross(aim,Z).normalized*s);
         V3 back=V3.Cross(wide,aim)*s;
-        Grid(Cloth.Skin,20,13,(u,v)=>{
-            float f=Clamp01(v*1.35f),cap=Cos(Ease(.72f,1,v)*1.56f),a=u*Tau;
-            return wrist+aim*(-.037f+.13f*v)+wide*((.025f+.013f*f)*Cos(a)*cap)
-                +back*((.023f+.001f*Sin(v*PI)-.011f*f)*Sin(a)*cap);
+        palmTips[id]=wrist+aim*.119f-back*.009f;
+        // A smooth heel, arched metacarpals, and a slightly sloping little-finger edge.
+        Grid(Cloth.Skin,28,24,(u,v)=>{
+            float a=u*Tau,c=Cos(a),n=Sin(a),l=-.078f+.175f*v;
+            Bind(lower[id],hand[id],Ease(-.034f,.018f,l));
+            float arch=Ease(.002f,.06f,l),cap=Ease(.065f,.103f,l);
+            float round=Sqrt(Max(.0001f,1-cap*cap));
+            float heel=1-Ease(-.067f,.015f,l);
+            float w=(.024f+.0135f*arch+.006f*heel)*(1+.135f*n*n);
+            float thick=(.0185f+.005f*heel-.006f*arch)*(1+.11f*c*c);
+            float pad=.004f*Pow(Max(0,c),2)*Sin(PI*v);
+            float ridge=-.0011f*Cos(c*13.2f)*arch*Max(0,n);
+            float blend=Ease(-.045f,.026f,l);
+            V3 center=wrist+V3.Lerp(forearm,aim,blend)*l;
+            Quaternion turn=Quaternion.Slerp(Quaternion.FromToRotation(aim,forearm),Quaternion.identity,blend);
+            return center+aim*(arch*(.004f*c-.007f*c*c))
+                +turn*(round*(wide*(w*c)+back*(n*thick-pad+ridge-.003f*c*c)));
         });
         for(int j=0;j<4;j++)
         {
             float x=1.5f-j;
-            V3 basePt=wrist+aim*(.074f-.002f*x*x)+wide*(x*.017f);
-            Finger(basePt,(aim+wide*(x*.052f)).normalized,wide,back,
-                j==3?.061f:j==1?.079f:.073f,.0096f-.00044f*j,.49f+.115f*j);
+            float along=j==0?.074f:j==1?.078f:j==2?.074f:.066f;
+            float len=j==0?.073f:j==1?.08f:j==2?.074f:.059f;
+            float r=j==3?.0074f:.0091f-.00032f*j;
+            V3 start=wrist+aim*along+wide*(x*.0173f)-back*(.0016f*x*x);
+            V3 dir=(aim+wide*((top?.008f:-.01f)*x)-back*(.038f+.018f*j)).normalized;
+            Finger(id,j,start,dir,back,len,r,(top?.53f:.71f)+.104f*j);
         }
-        V3 thumb=(wide*.67f+aim*.81f-back*.23f).normalized;
-        Finger(wrist+aim*.023f+wide*.019f,thumb,V3.Cross(thumb,back).normalized,back,.071f,.0123f,.72f);
+        // Oppose the thumb across the palm, with a broad base and a short outer joint.
+        V3 thumbBase=wrist+aim*.017f+wide*.012f-back*.003f;
+        V3 thumb=(aim*.79f+wide*.63f-back*.16f).normalized;
+        Finger(id,4,thumbBase,thumb,(wide*.86f+back*.58f).normalized,.078f,.0122f,.68f);
     }
-    void Finger(V3 start,V3 aim,V3 wide,V3 back,float length,float width,float bend)
+
+    void Finger(int id,int finger,V3 start,V3 aim,V3 outward,float length,float width,float bend)
     {
+        int k=id*5+finger;
+        bool thumb=finger==4;
+        V3 side=V3.Cross(aim,outward).normalized;
+        V3 back=V3.Cross(side,aim);
+        curlAxes[k]=side;
+        knuckles[k]=Joint("Digit "+k,start,hand[id]);
+        // Distribute flexion over the three phalanges, rounding the two joints.
+        float joint=thumb?.53f:.45f;
+        float first=thumb?.25f:.15f;
+        V3 d0=aim*Cos(first*bend)-back*Sin(first*bend);
+        V3 d1=aim*Cos(.68f*bend)-back*Sin(.68f*bend);
+        V3 d2=aim*Cos(bend)-back*Sin(bend);
         Func<float,float,V3> digit=(u,t)=>{
-            float a=t*bend,cap=Cos(1.55f*Ease(.91f,1,t));
-            V3 center=start+(aim*Sin(a)+back*(Cos(a)-1))*(length/bend);
-            V3 n=back*Cos(a)+aim*Sin(a);
-            float r=width*cap*(1-.215f*t+.035f*Cos(t*5*PI));
-            return center+(wide*Sin(u*Tau)+n*(.93f*Cos(u*Tau)))*r;
+            Bind(hand[id],knuckles[k],Ease(0,.21f,t));
+            float v=Ease(joint-.108f,joint+.108f,t),w=Ease(.64f,.82f,t);
+            V3 axis=V3.Lerp(V3.Lerp(d0,d1,v),d2,w).normalized;
+            V3 n=V3.Cross(side,axis);
+            V3 center=start+length*(d0*t+(d1-d0)*(v*(t-joint))+(d2-d1)*(w*(t-.73f)));
+            float cap=Clamp01((t-.886f)/.114f);
+            float swelling=.082f*Exp(-Pow((t-joint)*14,2))+.063f*Exp(-Pow((t-.73f)*17,2));
+            float root=thumb?.45f+.55f*Ease(0,.27f,t):1;
+            float r=width*root*(1-.28f*t+swelling+.075f*Ease(.76f,.89f,t)
+                +(thumb?.41f:.04f)*(1-Ease(0,.49f,t)))*Sqrt(Max(.0001f,1-cap*cap));
+            return center+r*(side*Sin(u*Tau)+n*(.92f*Cos(u*Tau)));
         };
-        Grid(Cloth.Skin,12,13,digit);
-        Grid(Cloth.Nail,6,4,(u,v)=>{
-            float t=.825f+.085f*(2*v-1)*(1-.22f*Pow(2*u-1,2));
-            return digit((u-.5f)*.205f,t)+back*.00058f;
+        Grid(Cloth.Digit,12,19,digit);
+        Grid(Cloth.Nail,8,6,(u,v)=>{
+            float z=2*u-1;
+            float t=.858f+(v-.5f)*.152f*Sqrt(1-.69f*z*z);
+            return digit(z*.104f,t)+V3.Cross(side,d2)*.00045f;
         },false);
     }
 
@@ -318,7 +366,14 @@ sealed partial class InnkeeperBody : MonoBehaviour
             float lift=i==1?gesture:0;
             bones[upper[i]].localRotation=Quaternion.Euler(-2-.9f*breath-12*lift,0,s*(1.1f+5*lift+.85f*Sin(t*1.19f)));
             bones[lower[i]].localRotation=Quaternion.Euler(2-.66f*breath-22*lift,29*lift,s*1.2f*sway);
-            bones[hand[i]].localRotation=Quaternion.Euler(-5+107*lift,-7*lift+2*sway,-4*s-9*lift);
+            bones[hand[i]].localRotation=Quaternion.Euler(124*Ease(.06f,.96f,lift),-9*lift+1.2f*sway,-4*lift);
+            for(int j=0;j<5;j++)
+            {
+                int k=5*i+j;
+                float relax=lift*(j==4?6:14-j*1.6f)-bow*2.5f;
+                float motion=(.64f+1.12f*lift)*Sin(t*1.85f+k*.55f);
+                bones[knuckles[k]].localRotation=Quaternion.AngleAxis(relax+motion,curlAxes[k]);
+            }
         }
         Simulate(t,dt,near);
     }

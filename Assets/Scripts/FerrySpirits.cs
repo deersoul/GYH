@@ -17,6 +17,7 @@ public sealed partial class FerryGame
     bool WithSoul {get {return page==Page.Soul || page==Page.Farewell;}}
     void SetupSpirits()
     {
+        SetupBell();
         shoeMesh=MakeMesh("Flower shoes",new FlowerShoes(),false);
         shoes=transform.Find("Flower shoes").gameObject;
         shoes.transform.position=World(FerryQuests.Shoes);
@@ -56,7 +57,7 @@ public sealed partial class FerryGame
             var face=spiritHeads[j];
             Vector3 pos=World(souls[i])+Vector3.up*(.118f+.049f*Mathf.Sin(time*1.72f)+rise*.65f);
             body.transform.SetPositionAndRotation(pos,Quaternion.Euler(0,soulYaw[i],0));
-            body.Pose(time,pageTime,talk,talk && quests.Flower==QuestStage.Ready,bye,dt,dist<8);
+            body.Pose(time,pageTime,talk,talk && (i==0?quests.Flower==QuestStage.Ready:GuestDialogue),bye,dt,dist<8);
             if(arrived)face.transform.rotation=body.transform.rotation;
             face.PoseHost(time,motor.Position,talk,bye,body,dt);
             body.Spirit(time,fade);
@@ -81,6 +82,12 @@ public sealed partial class FerryGame
     }
     bool TrySpirit()
     {
+        if(quests.AtBell(fight))
+        {
+            RingBell();
+            Open(Page.Bell);
+            return true;
+        }
         if(quests.AtShoes(fight) && quests.AdvanceFlower(fight))
         {
             speakerId=0;
@@ -96,6 +103,11 @@ public sealed partial class FerryGame
     }
     void ConfirmSpirit()
     {
+        if(GuestDialogue)
+        {
+            ConfirmGuestClue();
+            return;
+        }
         if(page!=Page.Soul || speakerId!=0 || !quests.AdvanceFlower(fight))
         {
             Open(Page.Play);
@@ -114,7 +126,12 @@ public sealed partial class FerryGame
         string title="옥이의 꽃신",a,b,c,choice="대화 끝내기";
         string name=page==Page.Letter?"꽃신에 묶인 편지":soulNames[speakerId];
         string reward="경험치 "+FerryQuests.FlowerXp+"    ·    체력 물약 "+FerryQuests.FlowerPotions+"개";
-        if(page==Page.Letter)
+        if(GuestDialogue)
+        {
+            title=FerryQuests.GuestTitle;
+            GuestClue(out name,out a,out b,out c,out choice,out reward);
+        }
+        else if(page==Page.Letter)
         {
             a="엄마, 저 옥이예요. 그날 사공 아저씨가 절 구해 주셨어요.";
             b="저도 이젠 엄마가 됐어요. 우리 딸이 저랑 꼭 닮았대요.";
@@ -159,19 +176,20 @@ public sealed partial class FerryGame
             c="혹시 그 꽃신 좀 가져다주실래요?";
             choice="꽃신을 찾아볼게요";
         }
-        if(page!=Page.Letter && page!=Page.Farewell)
+        if(!InspectingItem && page!=Page.Farewell)
         {
             var pt=s.Project(World(Speaker)+Vector3.up*1.63f);
             s.Triangle(pt+new Vector2(83,13),new Vector2(615,221),new Vector2(615,272),jade);
         }
         s.Round(new Rect(580,62,621,552),22,jade);
         s.Round(new Rect(582,64,617,548),20,new Color(.021f,.081f,.109f,1));
-        s.Text(625,111,20,(speakerId==0?"숨은 의뢰    /    ":"")+name,jade);
+        s.Text(625,111,20,(GuestDialogue?"메인 의뢰    /    ":speakerId==0?"숨은 의뢰    /    ":"")+name,jade);
         s.Text(623,165,34,title,paper,false,true);
         s.Text(626,223,20,a,paper);s.Text(626,261,20,b,paper);s.Text(626,299,20,c,amber);
         QuestButton(s,1,choice);
         s.Text(626,463,19,reward,jade);
-        if(page==Page.Soul)Button(s,leave,(Application.isMobilePlatform?"":"Esc    ")+"대화 끝내기",paper);
+        if(page==Page.Soul || page==Page.Bell)
+            Button(s,leave,(Application.isMobilePlatform?"":"Esc    ")+(page==Page.Bell?"나중에 줍기":"대화 끝내기"),paper);
     }
     System.Collections.IEnumerator CheckFlowerScene(WaitForEndOfFrame end)
     {
@@ -230,6 +248,7 @@ public sealed partial class FerryGame
     }
     void SpiritMarkers(StoryCanvas s)
     {
+        GuestMarkers(s);
         if(quests.FlowerOpen)
         {
             bool find=quests.Flower==QuestStage.Accepted;
