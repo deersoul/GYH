@@ -95,6 +95,7 @@ namespace GYH
         {
             if(Finished || dt<=0)return;
             awardedThisTick=false;
+            if(Training && !InRange)cast=lotus=brand=false;
             Skills(dt,lotus && !roll,brand && !roll);
             // Keep short button presses responsive even on a hit-stop frame.
             dt=Math.Max(.0001f,dt-paused);
@@ -131,7 +132,7 @@ namespace GYH
                 Stance+=((cast || CastDelay>.085f || SkillAge<.38f ? 1:0)-Stance)*step*(cast?15:6);
                 Remaining=Math.Max(0,Remaining-step);
                 V toGhost=Ghost-Player.Position;
-                if(State==ActionState.Waiting)
+                if(!Training && State==ActionState.Waiting)
                 {
                     if(!cast && SkillAge>1 && toGhost.Length>6 && (Alive==0 || (Ground(Nearest())-Player.Position).Length>2.32f))continue;
                     Enter(ActionState.Skirmish,0);

@@ -569,6 +569,20 @@ public sealed partial class FerryGame : MonoBehaviour
         RefreshHero();
         yield return end;
         CaptureScene("village");
+        motor.Position=Riverbank.PracticeSpot;
+        motor.Yaw=motor.Facing=Mathf.PI;
+        motor.Pitch=.36f;
+        motor.Zoom=5.8f;
+        int trainingXp=fight.Hero.Total;
+        fight.Tick(.18f,0,0,false,false,false,true);
+        RefreshHero();
+        yield return end;
+        CaptureScene("training");
+        fight.Tick(1.4f,0,0,false,false,false);
+        if(fight.LotusHits!=3 || fight.Hero.Total!=trainingXp || fight.Finished)
+        {Debug.LogError("GYH training failed");Application.Quit(19);yield break;}
+        Debug.Log("GYH training: three dummies hit, no XP");
+        motor.Facing=0;
         motor.Position=new V(-1,0,-21);
         motor.Yaw=.08f;
         motor.Pitch=.31f;
@@ -1016,6 +1030,7 @@ public sealed partial class FerryGame : MonoBehaviour
             portraitYaw=.18f;
         }
         if(Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
+        bool attackButtons=!village || fight.InRange;
         bool roll=Input.GetKeyDown(KeyCode.Space);
         bool lotus=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool brand=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
@@ -1025,9 +1040,9 @@ public sealed partial class FerryGame : MonoBehaviour
             Touch t=Input.GetTouch(i);
             if(t.phase==TouchPhase.Began)
             {
-                if((t.position-LotusCenter).magnitude<Radius*.81f) lotus=true;
-                else if((t.position-BrandCenter).magnitude<Radius*.81f) brand=true;
-                else if((t.position-CastCenter).magnitude<Radius) castId=t.fingerId;
+                if(attackButtons && (t.position-LotusCenter).magnitude<Radius*.81f) lotus=true;
+                else if(attackButtons && (t.position-BrandCenter).magnitude<Radius*.81f) brand=true;
+                else if(attackButtons && (t.position-CastCenter).magnitude<Radius) castId=t.fingerId;
                 else if((t.position-RollCenter).magnitude<Radius) roll=true;
                 else if(t.position.x<Screen.width*.43f && stickId<0)
                 {
@@ -1082,8 +1097,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(cast || roll || lotus || brand || move.sqrMagnitude>.0025f) portrait=inspectKeeper=false;
         int beforeXp=fight.Hero.Total;
         bool walking=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
-        if(village)fight.Explore(dt,move.x,move.y,walking,roll);
-        else fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
+        fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
         if(fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
         if(!village && !fight.Finished && motor.Position.z< -10.25f)
         {
@@ -1216,12 +1230,16 @@ public sealed partial class FerryGame : MonoBehaviour
         GrowthHud(left,top,r,w,gold);
         if(village)
         {
-            if(Application.isMobilePlatform || stickId>=0)
+            for(int i=0;i<fight.Targets.Length;i++)
             {
-                Vector2 origin=stickId<0?BaseCenter:stickOrigin;
-                Circle(origin,r,blue);
-                Circle(origin+axis*(r*.66f),r*.33f,gold);
+                var target=fight.Targets[i];
+                float age=fight.Time-target.HitTime;
+                if(age>.67f)continue;
+                var point=cam.WorldToScreenPoint(World(Riverbank.Dummies[i])+Vector3.up*(2.1f+age*.72f));
+                if(point.z>0)TextAt(point.x,Screen.height-point.y,1.7f*r,.32f*r,
+                    "−"+target.LastDamage,new Color(1,.81f,.41f,Mathf.Clamp01((.67f-age)*5)));
             }
+            ActionButtons(r,blue,gold,!fight.InRange);
             return;
         }
         TextAt(mid,top,w*.38f,.32f*r,"나루지기",gold);
@@ -1258,6 +1276,15 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Alive>0) TextAt(mid-.21f*w,top+.26f*r,.09f*w,.19f*r,"물귀  "+fight.Alive+" / "+fight.Mobs.Length,gold);
         if(fight.BurnsLeft>0) TextAt(mid+.23f*w,top+.26f*r,.13f*w,.218f*r,"홍염부  "+fight.BurnsLeft+"회",new Color(1,.47f,.29f));
         if(message!="") TextAt(mid,top+r*.79f,w,.245f*r,message,gold);
+        ActionButtons(r,blue,gold,false);
+        if(!Application.isMobilePlatform)
+        {
+            TextAt(mid-r,Screen.height-.37f*r,w*.73f,.19f*r,"WASD 이동    좌클릭 / J 부적    Space 구르기    우클릭 시점    "+(fight.State==ActionState.Waiting?"C "+HeroName+"    H 나루지기":"R 다시 시작")+(quiet?"    M 음악 켜기":"    M 음악 끄기")+(feedback!=null && feedback.Muted?"    N 효과음 켜기":"    N 효과음 끄기"),Color.white);
+        }
+        GUI.color=Color.white;
+    }
+    void ActionButtons(float r,Color blue,Color gold,bool movementOnly)
+    {
         Vector2 stick=stickId<0 ? BaseCenter:stickOrigin;
         if(Application.isMobilePlatform || stickId>=0)
         {
@@ -1268,15 +1295,12 @@ public sealed partial class FerryGame : MonoBehaviour
         Vector2 button=RollCenter;
         Badge(1,button.x,Screen.height-button.y,.76f*r,motor.Cooldown>0?.35f:1);
         if(motor.Cooldown>0) TextAt(button.x,Screen.height-button.y,r*2,.3f*r,motor.Cooldown.ToString("0.0"),gold);
+        TextAt(button.x,Screen.height-button.y+.84f*r,r*2,.19f*r,"구르기",gold);
+        if(movementOnly){GUI.color=Color.white;return;}
         SkillButton(LotusCenter,3,Application.isMobilePlatform?"금련진":"1  금련진",fight.LotusCooldown,fight.LotusReady);
         SkillButton(BrandCenter,4,Application.isMobilePlatform?"홍염부":"2  홍염부",fight.BrandCooldown,true);
         Badge(2,CastCenter.x,Screen.height-CastCenter.y,.93f*r,1-.47f*fight.CastDelay/Encounter.CastPeriod);
-        TextAt(button.x,Screen.height-button.y+.84f*r,r*2,.19f*r,"구르기",gold);
         TextAt(CastCenter.x,Screen.height-CastCenter.y+1.01f*r,r*2,.19f*r,"부적",gold);
-        if(!Application.isMobilePlatform)
-        {
-            TextAt(mid-r,Screen.height-.37f*r,w*.73f,.19f*r,"WASD 이동    좌클릭 / J 부적    Space 구르기    우클릭 시점    "+(fight.State==ActionState.Waiting?"C "+HeroName+"    H 나루지기":"R 다시 시작")+(quiet?"    M 음악 켜기":"    M 음악 끄기")+(feedback!=null && feedback.Muted?"    N 효과음 켜기":"    N 효과음 끄기"),Color.white);
-        }
         GUI.color=Color.white;
     }
     void OnDestroy()

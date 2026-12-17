@@ -25,8 +25,25 @@ namespace GYH
         public int LastHurt=35;
         public int BrandTarget=-1, HitTarget=-1, LotusHits;
         public bool LotusBoss;
-        public Encounter(bool withMobs=false,int totalXp=0)
+        // Practice targets have no HP, kill state or reward path.
+        public sealed class PracticeTarget
         {
+            public int LastDamage;
+            public float HitTime=-10;
+            public bool LotusHit;
+        }
+        public readonly PracticeTarget[] Targets;
+        public bool Training {get {return Targets!=null;}}
+        public bool InRange {get {return Training && (Ground(Nearest())-Player.Position).Length<=6;}}
+        public Encounter(bool withMobs=false,int totalXp=0,bool training=false)
+        {
+            if(training)
+            {
+                if(withMobs)throw new ArgumentException("Training cannot spawn enemies.");
+                Targets=new PracticeTarget[Riverbank.Dummies.Length];
+                for(int i=0;i<Targets.Length;i++)Targets[i]=new PracticeTarget();
+                Player.OpenField=true;
+            }
             Hero=new HeroProgress(totalXp);
             StartingLevel=Hero.Level;
             Health=Hero.MaxHealth;
@@ -39,18 +56,19 @@ namespace GYH
             }:new Drowned[0];
             Alive=Mobs.Length;
         }
-        public bool Lives(int id){return id<0?Spirit>0:Mobs[id].Hp>0;}
-        public V Ground(int id){return id<0?Ghost:Mobs[id].Position;}
-        public V AimPoint(int id){return Ground(id)+new V(0,id<0?1.28f:.87f,0);}
+        public bool Lives(int id){return Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
+        public V Ground(int id){return id<0?Ghost:Training?Riverbank.Dummies[id]:Mobs[id].Position;}
+        public V AimPoint(int id){return Ground(id)+new V(0,Training?1.15f:id<0?1.28f:.87f,0);}
         int Nearest()
         {
             V d=Ghost-Player.Position;
-            float best=Spirit>0?V.Dot(d,d):float.MaxValue;
+            float best=Lives(-1)?V.Dot(d,d):float.MaxValue;
             int current=-1;
-            for(int i=0;i<Mobs.Length;i++)
+            int count=Training?Targets.Length:Mobs.Length;
+            for(int i=0;i<count;i++)
             {
                 if(!Lives(i))continue;
-                d=Mobs[i].Position-Player.Position;
+                d=Ground(i)-Player.Position;
                 float distance=V.Dot(d,d);
                 if(distance<best){best=distance;current=i;}
             }
@@ -62,13 +80,15 @@ namespace GYH
             // Resolve one instantaneous disc. Later movement across its visual
             // afterglow does not grant another hit or change the original list.
             LotusCenter=Player.Position;
-            LotusBoss=Spirit>0 && InLotus(Ghost);
+            LotusBoss=Lives(-1) && InLotus(Ghost);
             LotusHits=0;
-            for(int i=0;i<Mobs.Length;i++)
+            int count=Training?Targets.Length:Mobs.Length;
+            for(int i=0;i<count;i++)
             {
-                var m=Mobs[i];
-                m.LotusHit=m.Hp>0 && InLotus(m.Position);
-                if(!m.LotusHit)continue;
+                bool hit=Lives(i) && InLotus(Ground(i));
+                if(Training)Targets[i].LotusHit=hit;
+                else Mobs[i].LotusHit=hit;
+                if(!hit)continue;
                 Damage(i,LotusDamage,.20f);
                 LotusHits++;
             }
@@ -77,6 +97,12 @@ namespace GYH
         void Damage(int id,int amount,float flash)
         {
             if(!Lives(id))return;
+            if(Training)
+            {
+                Targets[id].LastDamage=amount;
+                Targets[id].HitTime=Time;
+                return;
+            }
             if(id<0)
             {
                 Flash=Math.Max(flash,Flash);

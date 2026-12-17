@@ -88,7 +88,7 @@ public sealed partial class FerryGame
         village=toInn;
         inspectKeeper=portrait=false;
         noticeTime=0;
-        fight=new Encounter(!village,quests.TotalXp);
+        fight=new Encounter(!village,quests.TotalXp,training:village);
         if(village)
         {
             motor.Position=FerryQuests.Arrival;
@@ -489,7 +489,7 @@ public sealed partial class FerryGame
     {
         Vector2 pt=s.Project(World(position)+Vector3.up*height);
         Vector3 delta=cam.transform.InverseTransformDirection(World(position-motor.Position));
-        int slot=position.x< -4?0:position.x>4?2:1;
+        int slot=position.z< -24?3:position.x< -4?0:position.x>4?2:1;
         bool side=delta.z<0 || pt.x<87 || pt.x>1193;
         if(side)
         {
@@ -522,6 +522,8 @@ public sealed partial class FerryGame
             s.Text(960,147,16,Goal(false),paper);
             s.Text(960,184,16,"체력 물약    "+quests.Potions+"개",paper);
             HostMarker(s);
+            if(!fight.InRange && (motor.Position-Riverbank.PracticeSpot).Length<18)
+                Mark(s,Riverbank.PracticeSpot,1.9f,"수련장",amber);
             Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
             if(quests.Side==QuestStage.Accepted)Mark(s,FerryQuests.Lantern,1.35f,"등롱",jade);
             Landmark near=quests.Nearby(motor.Position);
@@ -531,8 +533,19 @@ public sealed partial class FerryGame
                     quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";
                 Button(s,interact,"F     "+verb,amber);
             }
-            s.Box(new Rect(205,656,870,43),inkBlue);
-            s.Text(640,677,17,Application.isMobilePlatform?"왼쪽 드래그   이동       오른쪽 드래그   시점       가까이 가서 대화 버튼을 누르세요":"WASD   이동      Q / E   시점      F   상호작용      R   바로 전투      I   서장 다시 보기      M   음악",paper,true);
+            if(fight.InRange)
+            {
+                string status=fight.OutOfReach>0?"금련진은 4m 안에서 사용하세요":
+                    fight.LotusAge<1.5f?"금련진   "+fight.LotusHits+"개 적중":
+                    fight.BurnsLeft>0?"홍염부   남은 피해 "+fight.BurnsLeft+"회":"허수아비 수련   ·   경험치 없음";
+                s.Box(new Rect(458,31,364,43),inkBlue);
+                s.Text(640,52,18,status,amber,true);
+            }
+            else
+            {
+                s.Box(new Rect(205,656,870,43),inkBlue);
+                s.Text(640,677,17,Application.isMobilePlatform?"왼쪽 드래그   이동       오른쪽 드래그   시점       가까이 가서 대화 버튼을 누르세요":"WASD   이동      Q / E   시점      F   상호작용      R   바로 전투      I   서장 다시 보기      M   음악",paper,true);
+            }
         }
         else
         {

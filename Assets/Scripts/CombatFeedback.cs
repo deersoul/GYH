@@ -155,6 +155,7 @@ sealed class CombatFeedback : MonoBehaviour
     {
         Vector3 target=P(f.Ground(id));
         Vector3 toward=(P(f.Player.Position)-target).normalized;
+        if(f.Training)return target+up*1.16f+toward*.33f;
         return target+up*(id<0?1.49f+.05f*Mathf.Sin(2.9f*f.Time):.92f+.079f*Mathf.Sin(id*1.92f+f.Time*2.75f))
             +toward*(id<0?.445f:.34f);
     }
@@ -257,6 +258,9 @@ sealed class CombatFeedback : MonoBehaviour
                 Streak(p+up*h*.65f,up*(h*.5f+.071f),.025f+.058f*u,gold,fade*.66f);
                 Glow(p+up*h,.05f+.042f*w,white,fade);
             }
+            if(f.Training)
+                for(int i=0;i<f.Targets.Length;i++)
+                    if(f.Targets[i].LotusHit)Scatter(Contact(f,i),a,.51f,gold,26,.89f);
             if(f.LotusBoss)Scatter(Contact(f,-1),a,.55f,gold,42,1.19f);
             for(int i=0;i<f.Mobs.Length;i++)
                 if(f.Mobs[i].LotusHit)Scatter(Contact(f,i),a,.51f,gold,26,.89f);

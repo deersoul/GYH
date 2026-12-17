@@ -7,6 +7,9 @@ namespace GYH
     public static class Riverbank
     {
         public const float Edge=30, South=-52;
+        public static readonly V[] Dummies={
+            new V(3.4f,0,-26.5f),new V(5.6f,0,-27),new V(7.8f,0,-26.5f)};
+        public static readonly V PracticeSpot=new V(5.6f,0,-24.3f);
         public static readonly V[] Houses={
             new V(-10.5f,0,-21),new V(-20,0,-31),new V(20,0,-27),
             new V(10,0,-43),new V(-13,0,-45),new V(26,0,-42)};
@@ -17,7 +20,7 @@ namespace GYH
             new V(-26,0,-49),new V(24,0,-34),new V(21,0,-48),new V(-4,0,-47)};
         public static readonly V[] Lamps={
             new V(-3.08f,0,-12),new V(3.08f,0,-12),new V(-6.8f,0,-23.7f),
-            new V(5,0,-23),new V(13,0,-19),new V(-14,0,-30),
+            new V(2.05f,0,-24.45f),new V(13,0,-19),new V(-14,0,-30),
             new V(-4.3f,0,-35),new V(7,0,-37),new V(18,0,-37),new V(-21,0,-41)};
         public static float Bank(float x)
         {
@@ -36,6 +39,7 @@ namespace GYH
         {
             if(!OnGround(p.x,p.z))return true;
             if(p.z>-10)return false;
+            foreach(V dummy in Dummies)if(Dist2(p,dummy)<.46f)return true;
             foreach(V h in Houses)
             {
                 float d=(h.x<0?1:-1)*(p.x-h.x);

@@ -19,4 +19,4 @@ PlayerSettings:
     Standalone: com.gyh.ferry
     Android: com.gyh.ferry
   bundleVersion: 0.1.0
-  androidMinSdkVersion: 26
+  AndroidMinSdkVersion: 26

@@ -45,8 +45,54 @@ namespace GYH
                 c=e;d=f;l=u;r=v;
             }
         }
+        // Straw bundles bound to a timber cross, with a straw hat and a painted target.
+        // Baked into the village mesh so practice adds no new draw calls.
+        void StrawDummy(V p,int sash)
+        {
+            material=Fabric.Granite;
+            Oval(p,.47f,.16f,.42f,0x69625a,10,3);
+            material=Fabric.Wood;
+            Tube(p,p+Up*1.66f,.098f,.076f,Timber);
+            V chest=p+Up*1.16f;
+            Tube(chest-Right*.86f,chest+Right*.86f,.052f,.052f,Timber);
+            material=Fabric.Straw;
+            Tube(p+Up*.57f,p+Up*1.36f,.27f,.23f,0xe1ac56,12);
+            for(int i=0;i<18;i++)
+            {
+                V d=Ring(2*Pi*i/18);
+                Tube(p+d*.275f+Up*(.49f+Sin(i*4)*.077f),p+d*.22f+Up*1.32f,
+                     .052f,.043f,i%3==0?0xffdd7c:0xc08b40,4);
+            }
+            Oval(p+Up*1.59f,.216f,.245f,.2f,0xe5b866,10,5);
+            Tube(p+Up*1.74f,p+Up*1.96f,.42f,.065f,0xeac177,14);
+            for(int side=-1;side<=1;side+=2)
+            {
+                V arm=Right*side;
+                material=Fabric.Straw;
+                Tube(chest+arm*.18f,chest+arm*.78f,.134f,.093f,0xd3a358);
+                material=Fabric.Ribbon;
+                for(int j=0;j<2;j++)
+                {
+                    V band=chest+arm*(.42f+j*.24f);
+                    Tube(band,band+arm*.054f,.132f-j*.015f,.132f-j*.015f,sash);
+                }
+                V mark=chest+North*(.291f*side);
+                for(int j=0;j<4;j++)
+                    Tube(mark+North*(side*j*.014f),mark+North*(side*(j+1)*.014f),
+                        .236f-.057f*j,.236f-.057f*j,j%2==0?0xffe4aa:0xb4271e,16);
+            }
+            material=Fabric.Ribbon;
+            Tube(p+Up*.77f,p+Up*.85f,.318f,.313f,sash,12);
+            Tube(p+Up*1.34f,p+Up*1.415f,.26f,.203f,sash,12);
+            V knot=p+Up*1.38f+Right*.218f;
+            Oval(knot,.082f,.076f,.082f,sash,6,3);
+            Tri(knot,knot+Right*.26f-Up*.23f+North*.16f,knot+Right*.11f-Up*.26f+North*.14f,sash);
+        }
+
         void Countryside()
         {
+            for(int i=0;i<Riverbank.Dummies.Length;i++)
+                StrawDummy(Riverbank.Dummies[i],i==1?0xb62c21:0x265963);
             V south=North*Riverbank.South;
             for(int i=-72;i<72;i++)
             {
@@ -89,6 +135,7 @@ namespace GYH
                 float path=Math.Min(Math.Abs(c.x-2*Sin((c.z+10)*.26f)),Math.Abs(c.z+21-1.75f*Sin(c.x*.22f)));
                 path=Math.Min(path,Math.Abs(c.z+37+1.65f*Sin(c.x*.18f)));
                 if(path<Rand(1.3f,2.65f))continue;
+                if((c-Riverbank.PracticeSpot).Length<3.85f)continue;
                 bool clear=true;
                 foreach(var h in Riverbank.Houses)if(Math.Abs(c.x-h.x)<3.6f && Math.Abs(c.z-h.z)<4.5f)clear=false;
                 if(!clear)continue;

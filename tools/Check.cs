@@ -318,8 +318,39 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckTraining()
+    {
+        foreach(int hz in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/hz;
+            var f=new Encounter(false,95,true);
+            var q=new FerryQuests{Main=QuestStage.Investigated,Side=QuestStage.Accepted,TotalXp=95};
+            f.Player.Position=FerryQuests.Arrival;
+            f.Tick(dt,0,0,false,false,true,true,true);
+            Require(!f.InRange && f.Casts+f.BrandCasts+f.LotusCasts==0,"cast from inn");
+            f.Player.Position=Riverbank.PracticeSpot;
+            f.Tick(dt,0,0,false,false,false,true,true);
+            Require(f.LotusHits==3 && f.BrandTarget==1 && f.Alive==0,"practice targets");
+            foreach(var t in f.Targets)Require(t.LotusHit && t.LastDamage==24,"missed straw target");
+            for(int i=1;i<hz*7;i++)f.Tick(dt,0,0,false,false,true,true,true);
+            Require(f.LotusCasts==1 && f.BrandCasts==1 && f.BurnTicks==5 && f.Hits>=10,"practice timing");
+            f.Tick(dt,0,0,false,false,false,true,true);
+            Require(f.LotusCasts==2 && f.BrandCasts==2 && f.LotusHits==3,"repeat training");
+            f.Player.Position=FerryQuests.Arrival;
+            f.Tick(6,0,0,false,false,true);
+            q.Record(f);
+            Require(f.BurnTicks==10 && f.State==ActionState.Waiting && f.Health==f.Hero.MaxHealth &&
+                f.Hero.Total==95 && f.Earned==0 && q.TotalXp==95 && q.Main==QuestStage.Investigated &&
+                q.Side==QuestStage.Accepted && q.Potions==0,"practice changed progress");
+            f.Player.Position=Riverbank.PracticeSpot;
+            f.Tick(.63f,0,-1,false,true,false);
+            Require(f.Player.Position.z> -26.4f,"rolled through practice post");
+        }
+        Console.WriteLine("PASS: straw targets, range, repeat damage, no XP or quest credit at 6 rates");
+    }
     static void Main()
     {
+        CheckTraining();
         CheckField();
         CheckQuests();
         CheckExperience();
