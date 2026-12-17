@@ -3,13 +3,21 @@ using System;
 namespace GYH
 {
     public enum QuestStage { Available, Accepted, Investigated, Ready, Complete }
-    public enum Landmark { None, Inn, Rope, Lantern }
+    public enum Landmark { None, Inn, Rope, Lantern, Pass, Yeoni }
 
     [Serializable]
     public sealed class FerryQuests
     {
         // Long-lived story data. Combat and camera state are intentionally transient.
-        public QuestStage Main, Side;
+        // Older saves omit Delivery. Its zero value unlocks only after the first payout.
+        public QuestStage Main, Side, Delivery;
+        public bool SecondChapter {get {return Main==QuestStage.Complete;}}
+        public static readonly V Pass=new V(0,0,-54);
+        public static readonly V RedShrine=new V(-9,0,-68);
+        public static readonly V BlueShrine=new V(9,0,-68);
+        public static readonly V Yeoni=new V(8.35f,0,-65.45f);
+        public bool HasMedicine {get {return SecondChapter &&
+            (Delivery==QuestStage.Accepted || Delivery==QuestStage.Investigated);}}
         public int Potions, TotalXp;
         public const int Heal=30;
         public static readonly V Inn=new V(-8.52f,0,-21.1f);
@@ -17,14 +25,15 @@ namespace GYH
         public static readonly V Lantern=new V(16.1f,0,-13.58f);
         public static readonly V Arrival=new V(-6.45f,0,-21.84f);
 
-        public static int Xp(bool main){return main?150:50;}
+        public static int Xp(bool main,bool delivery=false){return !main?50:delivery?180:150;}
         public static int Bottles(bool main){return main?3:2;}
-        public static string Name(bool main){return main?"일곱 번째 매듭":"떠내려간 등롱";}
-        public QuestStage Stage(bool main){return main?Main:Side;}
+        public static string Name(bool main,bool delivery=false){return !main?"떠내려간 등롱":delivery?"솔재마을 약 배달":"일곱 번째 매듭";}
+        public QuestStage Stage(bool main){return !main?Side:SecondChapter?Delivery:Main;}
         public bool Accept(bool main)
         {
             if(Stage(main)!=QuestStage.Available)return false;
-            if(main) Main=QuestStage.Accepted;
+            if(main && SecondChapter) Delivery=QuestStage.Accepted;
+            else if(main) Main=QuestStage.Accepted;
             else Side=QuestStage.Accepted;
             return true;
         }
@@ -33,12 +42,16 @@ namespace GYH
             if((p-Inn).Length<=2.55f)return Landmark.Inn;
             if((p-Rope).Length<=2.25f)return Landmark.Rope;
             if(Side==QuestStage.Accepted && (p-Lantern).Length<=2.25f)return Landmark.Lantern;
+            if((p-Yeoni).Length<=2.55f)return Landmark.Yeoni;
+            if(HasMedicine && Delivery==QuestStage.Accepted && (p-Pass).Length<=2.65f)return Landmark.Pass;
             return Landmark.None;
         }
         public bool Examine(V position)
         {
             var near=Nearby(position);
-            if(near==Landmark.Rope && Main==QuestStage.Accepted)
+            if(near==Landmark.Pass)Delivery=QuestStage.Investigated;
+            else if(near==Landmark.Yeoni && HasMedicine)Delivery=QuestStage.Ready;
+            else if(near==Landmark.Rope && Main==QuestStage.Accepted)
                 Main=QuestStage.Investigated;
             else if(near==Landmark.Lantern && Side==QuestStage.Accepted)
                 Side=QuestStage.Ready;
@@ -54,10 +67,12 @@ namespace GYH
         public bool TurnIn(bool main, Encounter visit)
         {
             if(Stage(main)!=QuestStage.Ready || Nearby(visit.Player.Position)!=Landmark.Inn || visit.Finished)return false;
-            if(main)Main=QuestStage.Complete;
+            bool delivery=main && SecondChapter;
+            if(delivery)Delivery=QuestStage.Complete;
+            else if(main)Main=QuestStage.Complete;
             else Side=QuestStage.Complete;
             Potions+=Bottles(main);
-            visit.GrantExperience(Xp(main));
+            visit.GrantExperience(Xp(main,delivery));
             Record(visit);
             return true;
         }

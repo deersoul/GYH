@@ -6,22 +6,27 @@ namespace GYH
     // through the hamlet share one walkable bank and a six-metre pier entrance.
     public static class Riverbank
     {
-        public const float Edge=30, South=-52;
+        public const float Edge=30, South=-78;
         public static readonly V[] Dummies={
             new V(3.4f,0,-26.5f),new V(5.6f,0,-27),new V(7.8f,0,-26.5f)};
         public static readonly V PracticeSpot=new V(5.6f,0,-24.3f);
         public static readonly V[] Houses={
             new V(-10.5f,0,-21),new V(-20,0,-31),new V(20,0,-27),
-            new V(10,0,-43),new V(-13,0,-45),new V(26,0,-42)};
+            new V(10,0,-43),new V(-13,0,-45),new V(26,0,-42),
+            new V(-14,0,-58),new V(14,0,-58),new V(-21,0,-70),new V(21,0,-70)};
         public static readonly V[] Pines={
             new V(-15,0,-16),new V(8,0,-15),new V(-25,0,-20),new V(-6,0,-27),
             new V(14,0,-28),new V(24,0,-18), new V(-10,0,-38),new V(-17,0,-38),
             new V(2,0,-49), new V(17,0,-47),new V(2,0,-32),new V(-26,0,-43),
-            new V(-26,0,-49),new V(24,0,-34),new V(21,0,-48),new V(-4,0,-47)};
+            new V(-26,0,-49),new V(24,0,-34),new V(21,0,-48),new V(-4,0,-47),
+            new V(-6,0,-52),new V(6,0,-52),new V(-11,0,-64),new V(11,0,-64),
+            new V(-5,0,-73),new V(5,0,-73),new V(-24,0,-55),new V(24,0,-55)};
         public static readonly V[] Lamps={
             new V(-3.08f,0,-12),new V(3.08f,0,-12),new V(-6.8f,0,-23.7f),
             new V(2.05f,0,-24.45f),new V(13,0,-19),new V(-14,0,-30),
-            new V(-4.3f,0,-35),new V(7,0,-37),new V(18,0,-37),new V(-21,0,-41)};
+            new V(-4.3f,0,-35),new V(7,0,-37),new V(18,0,-37),new V(-21,0,-41),
+            new V(-2.8f,0,-47),new V(3,0,-57),new V(-3,0,-57),
+            new V(-11.1f,0,-66.2f),new V(11.1f,0,-66.2f)};
         public static float Bank(float x)
         {
             float v=Math.Abs(x)-3.46f;
@@ -39,6 +44,9 @@ namespace GYH
         {
             if(!OnGround(p.x,p.z))return true;
             if(p.z>-10)return false;
+            if(Math.Abs(p.z-FerryQuests.Pass.z)<.76f && Math.Abs(Math.Abs(p.x)-2.14f)<.69f)return true;
+            if(Math.Abs(p.z-FerryQuests.BlueShrine.z)<1.38f &&
+               Math.Abs(Math.Abs(p.x)-FerryQuests.BlueShrine.x)<1.82f)return true;
             foreach(V dummy in Dummies)if(Dist2(p,dummy)<.46f)return true;
             foreach(V h in Houses)
             {
@@ -47,6 +55,7 @@ namespace GYH
             }
             foreach(V tree in Pines)if(Dist2(p,tree)<.81f)return true;
             foreach(V lamp in Lamps)if(Dist2(p,lamp)<.34f)return true;
+            if(Dist2(p,FerryQuests.Yeoni)<.81f)return true;
             if(Dist2(p,FerryQuests.Inn)<.85f)return true;
             if(Math.Abs(p.x-FerryQuests.Inn.x)<.74f && Math.Abs(p.z-FerryQuests.Inn.z-.88f)<.86f)return true;
             return false;

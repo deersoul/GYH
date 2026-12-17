@@ -23,7 +23,7 @@ public sealed partial class FerryGame
         if(!smokeTest && frameRun==null) StoreBook(BookKey,quests);
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -33,7 +33,11 @@ public sealed partial class FerryGame
     string notice;
     Texture2D[] art;
     GameObject hostess,knot,lantern;
-    GuideHead hostHead;
+    GuideHead hostHead,sisterHead;
+    InnkeeperBody sisterBody;
+    GameObject sister,trail,shrineLight;
+    Mesh trailMesh,shrineMesh;
+    bool deliveryTopic;
     InnkeeperBody hostBody;
     GameObject traveler;
     Mesh hostMesh,ropeMesh,lampMesh;
@@ -47,6 +51,15 @@ public sealed partial class FerryGame
         hostess=transform.Find("Inn hostess").gameObject;
         hostBody=InnkeeperBody.Create(hostess.transform,World(FerryQuests.Inn));
         hostHead=GuideHead.CreateHost(hostess.transform);
+        sister=new GameObject("솔재마을 연이");
+        sister.transform.SetParent(transform,false);
+        sisterBody=InnkeeperBody.Create(sister.transform,World(FerryQuests.Yeoni),true);
+        sisterHead=GuideHead.CreateHost(sister.transform);
+        sister.SetActive(false);
+        trailMesh=MakeMesh("Pine pass path",new PassClues(false),false);
+        shrineMesh=MakeMesh("Shrine light",new PassClues(true),false);
+        trail=transform.Find("Pine pass path").gameObject;
+        shrineLight=transform.Find("Shrine light").gameObject;
         traveler=transform.Find("Spirit guide").gameObject;
         knot=transform.Find("Seven knots").gameObject;
         lantern=transform.Find("Lost light").gameObject;
@@ -60,6 +73,8 @@ public sealed partial class FerryGame
         hostess.SetActive(true);
         knot.SetActive(true);
         lantern.SetActive(quests.Side==QuestStage.Accepted);
+        trail.SetActive(quests.HasMedicine);
+        shrineLight.SetActive(quests.Delivery==QuestStage.Ready || quests.Delivery==QuestStage.Complete);
     }
     void Open(Page next)
     {
@@ -72,12 +87,15 @@ public sealed partial class FerryGame
         blockMouse=true;
         if(village && next!=Page.Intro)Follow();
     }
-    bool Talking {get {return page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered;}}
+    V Speaker {get {return VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
+    bool Talking {get {return VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
-        Vector3 focus=World(FerryQuests.Inn);
-        cam.transform.position=focus+new Vector3(2.5f,1.69f,-1.67f);
-        cam.transform.LookAt(focus+new Vector3(.31f,1.26f,.655f));
+        Vector3 focus=World(Speaker);
+        float side=VisitingYeoni?-1:1;
+        cam.transform.position=focus+new Vector3(2.5f*side,1.69f,-1.67f*side);
+        cam.transform.LookAt(focus+new Vector3(.31f*side,1.26f,.655f*side));
         cam.fieldOfView=29;
     }
     void Scene(bool toInn,bool inPlace=false)
@@ -132,6 +150,13 @@ public sealed partial class FerryGame
     {
         Landmark near=quests.Nearby(motor.Position);
         if(near==Landmark.Inn){Open(Page.Menu);return;}
+        if(near==Landmark.Yeoni){Open(Page.Delivery);return;}
+        if(near==Landmark.Pass && quests.Examine(motor.Position))
+        {
+            SaveBook();
+            Tell("파란 깃발 앞에서 연이를 찾으세요.");
+            return;
+        }
         if(near==Landmark.Lantern && quests.Examine(motor.Position))
         {
             SyncProps(); SaveBook(); Tell("등롱을 건졌다. 주모에게 돌려주자.");
@@ -146,16 +171,29 @@ public sealed partial class FerryGame
     void Choose(bool main)
     {
         mainTopic=main;
+        deliveryTopic=main && quests.SecondChapter;
         Open(Page.Detail);
     }
     void Confirm()
     {
+        if(VisitingYeoni)
+        {
+            if(page==Page.Delivery && quests.HasMedicine &&
+               quests.Nearby(motor.Position)==Landmark.Yeoni && quests.Examine(motor.Position))
+            {
+                SaveBook(); SyncProps(); Open(Page.Delivered);
+            }
+            else Open(Page.Play);
+            return;
+        }
         if(page==Page.Knot){Scene(false,true);return;}
         if(page==Page.Receipt){Open(Page.Menu);return;}
         if(page!=Page.Detail)return;
         if(quests.Accept(mainTopic))
         {
-            SaveBook(); SyncProps(); Open(Page.Menu);
+            SaveBook(); SyncProps();
+            if(deliveryTopic){Open(Page.Play);Tell("약 꾸러미를 받았어요. 솔재마을로 가세요.");}
+            else Open(Page.Menu);
             return;
         }
         levelBeforeClaim=fight.Hero.Level;
@@ -299,7 +337,7 @@ public sealed partial class FerryGame
     void QuestButton(StoryCanvas s,int row,string title)
     {
         bool menu=page==Page.Menu;
-        bool main=menu?row==1:page==Page.Knot || mainTopic;
+        bool main=menu?row==1:page==Page.Knot || VisitingYeoni || mainTopic;
         Rect r=row==1?primary:secondary;
         bool down=heldRow==row && insideRow;
         bool hot=focusedRow==row || (!Application.isMobilePlatform && r.Contains(s.Local(Input.mousePosition)));
@@ -368,6 +406,7 @@ public sealed partial class FerryGame
     }
     string Goal(bool main)
     {
+        if(main && quests.HasMedicine)return "솔재마을 연이에게 약 전하기";
         switch(quests.Stage(main))
         {
             case QuestStage.Accepted:return main?"선착장 끝의 붉은 매듭 조사":"갈대밭에서 등롱 찾기";
@@ -390,7 +429,7 @@ public sealed partial class FerryGame
     void TalkArt(StoryCanvas s)
     {
         bool knotPage=page==Page.Knot;
-        var tip=s.Project(knotPage?World(guide.Face):World(FerryQuests.Inn)+Vector3.up*1.62f);
+        var tip=s.Project(knotPage?World(guide.Face):World(Speaker)+Vector3.up*1.62f);
         if(!knotPage)tip.y+=56;
         float tx=Mathf.Min(tip.x+(knotPage?53:93),558);
         s.Triangle(new Vector2(tx,tip.y),new Vector2(621,184),new Vector2(621,251),amber);
@@ -398,64 +437,99 @@ public sealed partial class FerryGame
         Color body=new Color(.037f,.076f,.101f,1);
         s.Round(new Rect(582,68,587,546),24,body);
         s.Triangle(new Vector2(tx+8,tip.y),new Vector2(621,187),new Vector2(621,248),body);
-        s.Text(626,113,20,knotPage?"선착장    /    윤소하":"나루 주막    /    주모",amber);
+        s.Text(626,113,20,knotPage?"선착장    /    윤소하":VisitingYeoni?"솔재마을    /    연이":"나루 주막    /    주모",amber);
         string title,a,b,c,action;
         var stage=quests.Stage(mainTopic);
-        if(page==Page.Menu)
+        if(VisitingYeoni)
         {
-            bool done=quests.Main==QuestStage.Complete;
-            title=done?"돌아온 이름":"강이 잠들지 않는 밤";
-            a=done?"오늘은 노 젓는 소리가 들리지 않네요.":"노가 세 번 울리면, 저기 배가 와요.";
-            b=done?"밤이 이렇게 고요한 줄 잊고 살았어요.":"사공도 손님도 없는 빈 배가요.";
-            c="무엇을 물어보시겠어요?";
-            action=FerryQuests.Name(true);
+            title="솔재마을";
+            if(page==Page.Delivered)
+            {
+                a="약 잘 받았어요. 고맙습니다!";
+                b="언니가 걱정을 많이 했을 거예요.";
+                c="주막에 가시면 잘 받았다고 전해 주세요.";
+                action="네, 전해 드릴게요";
+            }
+            else if(quests.HasMedicine)
+            {
+                a="안녕하세요. 제가 연이예요.";
+                b="주막에서 오셨어요?";
+                c="혹시 언니가 부탁한 약을 가져오셨나요?";
+                action="약 꾸러미 건네기";
+            }
+            else
+            {
+                a="안녕하세요. 저는 연이예요.";
+                b="나루터 주막을 하는 사람이 제 언니예요.";
+                c=quests.Delivery==QuestStage.Ready?"언니한테 약 잘 받았다고 전해 주세요.":"주막은 저기 큰 문을 지나 쭉 가면 나와요.";
+                action="대화 끝내기";
+            }
+        }
+        else if(page==Page.Menu)
+        {
+            bool done=quests.SecondChapter;
+            title="어서 오세요!";
+            a=done?"지난번에 나루터 일 도와주셔서 고마워요.":"요즘 밤마다 나루터에 물귀가 나타나요.";
+            b=done?(quests.Delivery==QuestStage.Available?"혹시 솔재마을에 들르실 수 있어요?":"솔재마을에 제 동생 연이가 살아요."):"마을 사람들이 무서워서 배를 못 타요.";
+            c="어떤 얘기부터 할까요?";
+            action=FerryQuests.Name(true,done);
             QuestButton(s,2,FerryQuests.Name(false));
         }
         else if(knotPage)
         {
             title="일곱 번째 매듭";
-            a="마지막 매듭에 붉은 댕기가 묶여 있다.";
-            b="주모가 기억하는 사공의 댕기다.";
-            c="소하는 물에 비친 배를 향해 등을 든다.";
+            a="여기 붉은 댕기가 묶여 있네.";
+            b="주모가 말한 게 이건가 봐.";
+            c="길상을 부르면 전투가 시작됩니다.";
             action="길상의 이름을 부른다";
         }
         else
         {
-            title=FerryQuests.Name(mainTopic);
-            bool paid=stage==QuestStage.Complete;
+            title=FerryQuests.Name(mainTopic,deliveryTopic);
+            bool paid=stage==QuestStage.Complete || page==Page.Receipt;
             bool ready=stage==QuestStage.Ready;
-            if(paid || ready)
+            if(deliveryTopic)
             {
-                a=mainTopic?"“마지막 한 사람은 사공 길상이었어요.”":"“갈대 사이에 불빛이 남아 있었어요.”";
-                b=mainTopic?"아… 저를 밀어 올린 그 손을 잊고 살았네요.":"그 등이에요. 어머니가 남기고 가신 등.";
-                c=mainTopic?"이제 그분 몫의 매듭을 풀어 드릴게요.":"오늘은 제가 그분의 길을 밝혀 드릴게요.";
+                a=ready || paid?"연이가 약을 잘 받았다고요?":"옆 마을에 사는 제 동생이 몸이 안 좋아요.";
+                b=ready || paid?"이제 좀 마음이 놓이네요.":"솔재마을 연이한테 이 약 좀 전해 주실래요?";
+                c=ready || paid?"멀리까지 다녀와 주셔서 고마워요.":"큰 문을 지나면 파란 깃발 앞에 있을 거예요.";
+            }
+            else if(paid || ready)
+            {
+                a=mainTopic?"길상이가 절 구해 준 거였군요.":"어머, 제 등롱을 찾으셨네요!";
+                b=mainTopic?"이제 안심하고 배를 탈 수 있겠어요.":"어머니가 선물해 주신 거예요.";
+                c=mainTopic?"도와주셔서 고맙습니다.":"찾아 주셔서 정말 고마워요.";
             }
             else if(mainTopic)
             {
-                a="장부엔 뱃삯 여섯 몫과 사공 길상의 이름뿐.";
-                b="어릴 적 저는 배에 탄 사람마다 줄을 묶었어요.";
-                c="나룻줄을 살피고, 그 배의 한을 풀어 주시겠어요?";
+                a="선착장 끝에 빨간 매듭이 있어요.";
+                b="거기서 사공 길상의 이름을 불러 보세요.";
+                c="물귀와 나루지기를 잡아 주실래요?";
             }
             else
             {
-                a="강가에 걸어 둔 등롱이 떠내려갔어요.";
-                b="어머니가 돌아오실 길을 비추던 등이에요.";
-                c="나루 오른편 갈대밭을 살펴봐 주시겠어요?";
+                a="강가에 걸어 둔 등롱이 없어졌어요.";
+                b="아까 나루 오른쪽 갈대밭에서 봤는데…";
+                c="거기서 찾아다 주실래요?";
             }
             action=ready?"보상 받기":stage==QuestStage.Available?"의뢰 수락":"목록으로";
             if(page==Page.Receipt)
             {
                 a=fight.Hero.Level>levelBeforeClaim?"의뢰를 마쳤다.   레벨 업!":"의뢰를 마쳤다.";
-                b="경험치 +"+FerryQuests.Xp(mainTopic)+"     체력 물약 +"+FerryQuests.Bottles(mainTopic);
+                b="경험치 +"+FerryQuests.Xp(mainTopic,deliveryTopic)+"     체력 물약 +"+FerryQuests.Bottles(mainTopic);
                 c="윤소하   Lv. "+fight.Hero.Level+"      경험치 "+fight.Hero.Current+" / "+fight.Hero.Required;
             }
-            string reward=paid?"보상 수령 완료":"경험치 "+FerryQuests.Xp(mainTopic)+"    ·    체력 물약 "+FerryQuests.Bottles(mainTopic)+"개";
+            string reward=paid?"보상 수령 완료":"경험치 "+FerryQuests.Xp(mainTopic,deliveryTopic)+"    ·    체력 물약 "+FerryQuests.Bottles(mainTopic)+"개";
             s.Text(628,469,20,reward,jade);
         }
         s.Text(623,166,34,title,paper,false,true);
         s.Text(626,227,21,a,paper);s.Text(626,265,21,b,paper);s.Text(626,303,21,c,amber);
         QuestButton(s,1,action);
-        if(page!=Page.Receipt)Button(s,leave,knotPage?"Esc    돌아가기":page==Page.Menu?"Esc    대화 끝내기":"Esc    목록으로",paper);
+        if(page!=Page.Receipt)
+        {
+            string back=knotPage?"돌아가기":page==Page.Menu || VisitingYeoni?"대화 끝내기":"목록으로";
+            Button(s,leave,(Application.isMobilePlatform?"":"Esc    ")+back,paper);
+        }
     }
     void HostMarker(StoryCanvas s)
     {
@@ -469,8 +543,8 @@ public sealed partial class FerryGame
         }
         Vector2 at=s.Project(point);
         float x=at.x,y=at.y;
-        bool claim=quests.Main==QuestStage.Ready || quests.Side==QuestStage.Ready;
-        bool offer=quests.Main==QuestStage.Available || quests.Side==QuestStage.Available;
+        bool claim=quests.Stage(true)==QuestStage.Ready || quests.Side==QuestStage.Ready;
+        bool offer=quests.Stage(true)==QuestStage.Available || quests.Side==QuestStage.Available;
         s.Round(new Rect(x-38,y-10,76,29),12,inkBlue);
         s.Text(x,y+4,17,"주모",paper,true);
         if(!claim && !offer)return;
@@ -489,7 +563,7 @@ public sealed partial class FerryGame
     {
         Vector2 pt=s.Project(World(position)+Vector3.up*height);
         Vector3 delta=cam.transform.InverseTransformDirection(World(position-motor.Position));
-        int slot=position.z< -24?3:position.x< -4?0:position.x>4?2:1;
+        int slot=position.z< -50?4:position.z< -24?3:position.x< -4?0:position.x>4?2:1;
         bool side=delta.z<0 || pt.x<87 || pt.x>1193;
         if(side)
         {
@@ -516,22 +590,25 @@ public sealed partial class FerryGame
         {
             s.Box(new Rect(940,29,308,180),inkBlue);
             s.Box(new Rect(940,29,3,180),amber);
-            s.Text(960,54,18,"메인    일곱 번째 매듭",amber);
+            s.Text(960,54,18,"메인    "+FerryQuests.Name(true,quests.SecondChapter),amber);
             s.Text(960,82,16,Goal(true),paper);
             s.Text(960,119,18,"선택    떠내려간 등롱",jade);
             s.Text(960,147,16,Goal(false),paper);
-            s.Text(960,184,16,"체력 물약    "+quests.Potions+"개",paper);
+            s.Text(960,184,16,"체력 물약    "+quests.Potions+"개"+(quests.HasMedicine?"    ·    약 꾸러미 1개":""),paper);
             HostMarker(s);
             if(!fight.InRange && (motor.Position-Riverbank.PracticeSpot).Length<18)
                 Mark(s,Riverbank.PracticeSpot,1.9f,"수련장",amber);
-            Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
+            if(quests.HasMedicine || (motor.Position-FerryQuests.Yeoni).Length<12)
+                Mark(s,FerryQuests.Yeoni,2.15f,quests.HasMedicine?"연이  ?":"연이",amber);
+            if(!quests.SecondChapter || motor.Position.z>-12)
+                Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
             if(quests.Side==QuestStage.Accepted)Mark(s,FerryQuests.Lantern,1.35f,"등롱",jade);
             Landmark near=quests.Nearby(motor.Position);
             if(near!=Landmark.None)
             {
-                string verb=near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
+                string verb=near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
                     quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";
-                Button(s,interact,"F     "+verb,amber);
+                Button(s,interact,(Application.isMobilePlatform?"":"F     ")+verb,amber);
             }
             if(fight.InRange)
             {

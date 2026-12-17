@@ -237,13 +237,14 @@ sealed partial class InnkeeperBody : MonoBehaviour
         },false);
     }
 
-    public static InnkeeperBody Create(Transform parent,V3 location)
+    public static InnkeeperBody Create(Transform parent,V3 location,bool sister=false)
     {
-        var obj=new GameObject("주모");
+        var obj=new GameObject(sister?"연이":"주모");
         obj.transform.SetParent(parent,false);
-        obj.transform.SetPositionAndRotation(location,Quaternion.Euler(0,109.44f,0));
+        obj.transform.SetPositionAndRotation(location,Quaternion.Euler(0,sister?-70.56f:109.44f,0));
         var rig=obj.AddComponent<InnkeeperBody>();
         rig.Build();
+        if(sister)rig.material.SetFloat("_Sister",1);
         return rig;
     }
     void Build()

@@ -1,6 +1,6 @@
-# 귀야행 · 일곱 번째 매듭
+# 귀야행
 
-**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.1/GYH-0.1.0-preview.1-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.1)
+**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.2/GYH-0.1.0-preview.2-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.2)
 
 등불을 든 퇴마사 윤소하가 나루터에서 사라진 이름을 쫓는 조선풍 3D 액션 RPG입니다. 주막의 주모에게 의뢰를 받고, 강가를 탐색하며 물귀와 나루지기를 상대하세요.
 
@@ -22,6 +22,10 @@
 | 전투 | 부적 버튼을 길게 눌러 연속 공격하고 구르기로 피합니다. |
 | 기술 | 금련진은 주변 여러 적을 공격하고 홍염부는 지속 피해를 줍니다. 각각 7초 뒤 다시 쓸 수 있습니다. |
 | 보상 받기 | 의뢰를 마치고 **?** 표시가 뜬 주모에게 돌아가 완료한 의뢰를 선택합니다. |
+
+## 솔재마을 약 배달
+
+첫 메인 의뢰 **일곱 번째 매듭**을 끝내고 보상을 받은 뒤 주모에게 다시 말을 걸어 보세요. 주모의 부탁을 받아 남쪽 큰 문을 지나면 파란 깃발 앞에 연이가 서 있습니다. 연이와 대화해 **약 꾸러미 건네기**를 누르고 주모에게 돌아오면 경험치 180과 체력 물약 3개를 받습니다. 등롱 찾기는 따로 진행할 수 있습니다.
 
 ## Unity에서 열기
 

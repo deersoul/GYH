@@ -32,7 +32,7 @@ namespace GYH
         }
         void Meadow(V a,V b,V south)
         {
-            const int bands=48;
+            const int bands=72;
             V c=a,d=b;
             int l=GroundLight(c),r=GroundLight(d);
             material=Fabric.Meadow;
@@ -119,21 +119,27 @@ namespace GYH
                 Oval(lamp,.24f,.24f,.24f,0x807976,7,3);
             }
             foreach(V tree in Riverbank.Pines)PineTree(tree,Rand(4.7f,7.5f));
+            PinePass();
             // Low rocky perimeter with taller pines behind it.
-            for(int i=0;i<120;i++)
+            for(int i=0;i<162;i++)
             {
-                V p=i<56?new V(i*1.15f-31,0,-53.5f):new V(i%2==0?-31.9f:31.9f,0,-14-(i-56)*.63f);
+                V p=i<56?new V(i*1.15f-31,0,Riverbank.South-1.5f):new V(i%2==0?-31.9f:31.9f,0,-14-(i-56)*.63f);
                 material=Fabric.Granite;
                 Oval(p-Up*.68f,2.23f,Rand(1.7f,3.26f),2.29f,0x626675,7,4);
                 if(i%3==0)PineTree(p,Rand(6,11));
             }
             // Keep blades off the main footpaths and under the foundations.
-            for(int i=0;i<3700;i++)
+            for(int i=0;i<4900;i++)
             {
-                V c=new V(Rand(-30,30),0,Rand(-52,-10));
+                V c=new V(Rand(-30,30),0,Rand(Riverbank.South,-10));
                 if(c.z>Riverbank.Bank(c.x)-.32f)continue;
                 float path=Math.Min(Math.Abs(c.x-2*Sin((c.z+10)*.26f)),Math.Abs(c.z+21-1.75f*Sin(c.x*.22f)));
                 path=Math.Min(path,Math.Abs(c.z+37+1.65f*Sin(c.x*.18f)));
+                if(c.z<-49)
+                {
+                    float fork=Movement.Clamp((-c.z-55)*.8f,0,9);
+                    path=Math.Abs(Math.Abs(c.x)-fork);
+                }
                 if(path<Rand(1.3f,2.65f))continue;
                 if((c-Riverbank.PracticeSpot).Length<3.85f)continue;
                 bool clear=true;

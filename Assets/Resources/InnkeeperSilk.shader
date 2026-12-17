@@ -13,7 +13,7 @@ Shader "GYH/InnkeeperSilk"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _Silks;
-            float _MirrorPass;
+            float _MirrorPass, _Sister;
             float4 _FabricMotion[192];
             struct App { float4 p:POSITION;float3 n:NORMAL;float3 uv:TEXCOORD0;float4 cloth:TEXCOORD1; };
             struct Data { float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 uv:TEXCOORD2; };
@@ -69,6 +69,8 @@ Shader "GYH/InnkeeperSilk"
                     base=lerp(float3(.072,.17,.15)+silk.g*float3(.54,1.24,.94),silk*float3(.95,.94,.86),thread);
                 }
                 if(kind==1)base=float3(.122,.048,.052)+silk*float3(.81,1.42,1.15);
+                if(_Sister>.5 && kind==0)base=float3(.09,.16,.34)+silk.g*float3(.38,.68,1.25);
+                if(_Sister>.5 && kind==1)base=float3(.34,.145,.052)+silk.r*float3(1.31,1.02,.61);
                 if(kind==2)base=silk*float3(1.08,1.11,1.14);
                 if(kind==3)base=silk*float3(1.23,1.31,1.28);
                 if(kind==4)base=float3(.88,.59,.226)+.36*gloss;

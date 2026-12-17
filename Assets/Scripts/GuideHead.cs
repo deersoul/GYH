@@ -90,13 +90,14 @@ sealed class GuideHead : MonoBehaviour
     }
     public void PoseHost(float t,V visitor,bool talking,bool happy,InnkeeperBody body,float dt)
     {
-        Vector3 p=World(FerryQuests.Inn);
+        Vector3 p=body.transform.position;
         Vector3 offset=World(visitor)-p;
-        float yaw=109.44f;
+        float facing=body.transform.eulerAngles.y;
+        float yaw=facing;
         if(offset.sqrMagnitude<25)
             yaw+=Mathf.Clamp(Mathf.DeltaAngle(yaw,Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg),-34,34);
         float nod=talking?1.6f+1.34f*Mathf.Sin(3.13f*t):.6f*Mathf.Sin(1.59f*t);
-        if(talking)yaw=Mathf.Lerp(101,yaw,.22f);
+        if(talking)yaw=Mathf.Lerp(facing-8.44f,yaw,.22f);
         Quaternion target=Quaternion.Euler(nod+body.Lean*1.33f+body.Voice*1.7f,yaw,1.2f+Mathf.Sin(t*.87f));
         transform.rotation=transform.position==Vector3.zero?target:
             Quaternion.Slerp(transform.rotation,target,1-Mathf.Exp(-dt*8));

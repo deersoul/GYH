@@ -204,7 +204,7 @@ static class Check
         visit=new Encounter(false,q.TotalXp);
         visit.Player.Position=FerryQuests.Arrival;
         Require(q.TurnIn(true,visit) && q.TotalXp==150 && q.Potions==3 && !q.TurnIn(true,visit) &&
-            q.Side==QuestStage.Available && !q.Accept(true),"main independent claim");
+            q.Side==QuestStage.Available && q.Stage(true)==QuestStage.Available,"main independent claim");
         visit.Explore(2,0,0,false,false);
         Require(visit.State==ActionState.Waiting && visit.Health==105,"peaceful inn");
         Console.WriteLine("PASS: separate quest routes, prerequisites, unique claims, potion healing, level-up");
@@ -318,6 +318,31 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void CheckDelivery()
+    {
+        var q=new FerryQuests();
+        Require(!q.Examine(FerryQuests.Yeoni) && !q.HasMedicine,"early delivery");
+        q.Main=QuestStage.Complete;
+        var f=new Encounter(false,150,true);
+        f.Player.Position=FerryQuests.Arrival;
+        Require(!q.Examine(FerryQuests.Yeoni) && q.Accept(true) && q.HasMedicine &&
+            !q.Accept(true) && !q.TurnIn(true,f),"accept delivery exactly once");
+        WalkTo(f,0,-21);
+        WalkTo(f,0,-54);
+        Require(q.Examine(f.Player.Position) && q.HasMedicine,"pass marker");
+        WalkTo(f,7,-64);
+        Require(q.Examine(f.Player.Position) && !q.Examine(f.Player.Position) &&
+            !q.HasMedicine && !q.TurnIn(true,f),"give the parcel once");
+        WalkTo(f,0,-54);
+        WalkTo(f,0,-21);
+        WalkTo(f,FerryQuests.Arrival.x,FerryQuests.Arrival.z);
+        Require(q.TurnIn(true,f) && q.Delivery==QuestStage.Complete && q.Main==QuestStage.Complete &&
+            q.Side==QuestStage.Available && q.TotalXp==330 && q.Potions==3 &&
+            !q.TurnIn(true,f) && !q.Accept(true),"delivery claim");
+        var direct=new FerryQuests{Main=QuestStage.Complete};
+        Require(direct.Accept(true) && direct.Examine(FerryQuests.Yeoni),"alternate route");
+        Console.WriteLine("PASS: delivery, round trip, side independence, alternate route and unique reward");
+    }
     static void CheckTraining()
     {
         foreach(int hz in new[]{24,30,45,60,90,120})
@@ -350,6 +375,7 @@ static class Check
     }
     static void Main()
     {
+        CheckDelivery();
         CheckTraining();
         CheckField();
         CheckQuests();

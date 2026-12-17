@@ -249,8 +249,17 @@ public sealed partial class FerryGame : MonoBehaviour
             float dt=smokeTest?1f/24:Time.deltaTime;
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
-            hostBody.Pose(time,pageTime,Talking,page==Page.Detail,page==Page.Receipt,dt,Talking || (motor.Position-FerryQuests.Inn).Length<14f);
-            hostHead.PoseHost(time,motor.Position,Talking,quests.Main==QuestStage.Complete,hostBody,dt);
+            bool atInn=Talking && !VisitingYeoni;
+            hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
+            hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
+            float distance=(motor.Position-FerryQuests.Yeoni).Length;
+            if(sister.activeSelf!=(distance<26))sister.SetActive(distance<26);
+            if(sister.activeSelf)
+            {
+                bool received=page==Page.Delivered;
+                sisterBody.Pose(time+1.2f,pageTime,VisitingYeoni,page==Page.Delivery,received,dt,distance<12);
+                sisterHead.PoseHost(time+1.2f,motor.Position,VisitingYeoni,received,sisterBody,dt);
+            }
         }
         if(village && motor.Position.z< -23)return;
         int w=Mathf.Clamp(Screen.width/2,256,960);
@@ -723,6 +732,44 @@ public sealed partial class FerryGame : MonoBehaviour
             yield break;
         }
         Debug.Log("GYH quests: both complete, totalXP=400 potions=5, duplicate claims blocked");
+        Confirm();
+        Choose(true);
+        yield return end;
+        CaptureScene("delivery-offer");
+        Confirm();
+        noticeTime=0;
+        motor.Position=new V(0,0,-47.5f);
+        motor.Yaw=motor.Facing=Mathf.PI;
+        motor.Pitch=.31f;motor.Zoom=6.8f;
+        RefreshHero();
+        yield return end;
+        CaptureScene("soljae");
+        motor.Position=FerryQuests.Pass;
+        Interact();
+        noticeTime=0;
+        motor.Position=new V(6.95f,0,-63.95f);
+        motor.Yaw=motor.Facing=2.68f;
+        RefreshHero();
+        yield return end;
+        CaptureScene("yeoni");
+        Interact();
+        for(int i=0;i<10;i++)yield return end;
+        CaptureScene("delivery-talk");
+        Confirm();
+        if(page!=Page.Delivered || quests.HasMedicine){Debug.LogError("GYH missing parcel");Application.Quit(20);yield break;}
+        Confirm();
+        try
+        {
+            StoreBook(scratch,quests);
+            quests=LoadBook(scratch);
+        }
+        finally {PlayerPrefs.DeleteKey(scratch);PlayerPrefs.Save();}
+        Scene(true);
+        Interact();Choose(true);Confirm();
+        if(quests.Delivery!=QuestStage.Complete || quests.TotalXp!=580 || quests.Potions!=8 ||
+           quests.TurnIn(true,fight))
+        {Debug.LogError("GYH delivery reward failed");Application.Quit(21);yield break;}
+        Debug.Log("GYH delivery: handoff, save, reload and one reward passed");
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.
@@ -951,7 +998,7 @@ public sealed partial class FerryGame : MonoBehaviour
         int[] indices=new int[count];
         for(int i=0;i<count;i++)indices[i]=i;
         mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
-        var bounds=new Bounds(new Vector3(0,2,-20),new Vector3(72,14,76));
+        var bounds=new Bounds(new Vector3(0,2,-32),new Vector3(72,14,104));
         mesh.subMeshCount=1;
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
         mesh.bounds=bounds;
@@ -1309,6 +1356,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(reflection) { reflection.Release(); Destroy(reflection); }
         foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
         Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
+        Destroy(trailMesh); Destroy(shrineMesh);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }
 }
