@@ -4,7 +4,8 @@ public sealed partial class FerryGame
 {
     enum Opening { Title, Credits, Crossing, FadeOut, FadeIn }
     Opening opening;
-    Texture2D cover,crossing;
+    OpeningRiver river;
+    float artOffset;
     AudioClip keyTap;
     AudioSource typing;
     int cameraLayers,letters;
@@ -12,11 +13,14 @@ public sealed partial class FerryGame
     static readonly Rect startGame=new Rect(110,386,342,70),
         information=new Rect(110,474,342,60),dismiss=new Rect(500,469,280,57);
     static readonly string[] narration={
-        "큰물이 지나간 뒤, 밤마다 빈 배가 나루로 돌아왔다.",
-        "그날 배에 탄 사람은 여섯이었다.",
-        "그런데 나룻줄엔 매듭이 일곱 개나 남아 있었다.",
+        "홍수가 난 뒤부터 밤마다 빈 나룻배 한 척이 돌아왔다.",
+        "뱃사공은 손님 한 명이 탈 때마다 줄에 매듭을 하나씩 묶었다.",
+        "그날 배에 탄 사람은 여섯. 그런데 매듭은 일곱이었다.",
         "일곱 번째 매듭은 누구의 것일까?",
-        "소하는 그날 밤을 기억하는 주모를 찾아갔다."
+        "소하는 그날 밤을 기억하는 주모를 찾아갔다.",
+        "주막 앞에서 등불을 켜는 순간, 빈 배에서 목소리가 들렸다.",
+        "“저도… 그날 그 배에 탔어요.”",
+        "이제 등불을 따라, 원혼들이 들려주는 조선의 야화 속으로 들어가 보자."
     };
     static int LastLetter
     {
@@ -24,9 +28,7 @@ public sealed partial class FerryGame
     }
     void LoadOpening()
     {
-        cover=Resources.Load<Texture2D>("Prologue/Soha");
-        crossing=Resources.Load<Texture2D>("Prologue/Crossing");
-        if(!cover || !crossing)throw new System.Exception("Missing opening illustration");
+        river=new OpeningRiver();
         cameraLayers=cam.cullingMask;
         typing=gameObject.AddComponent<AudioSource>();
         typing.playOnAwake=false;
@@ -48,6 +50,10 @@ public sealed partial class FerryGame
     }
     void ChangeOpening(Opening state)
     {
+        // Keep the light continuous through the credits, and the ferry moving during the fade.
+        bool sameArt=state==Opening.FadeOut || state==Opening.Credits ||
+            (state==Opening.Title && opening==Opening.Credits);
+        artOffset=sameArt?artOffset+pageTime:0;
         opening=state;pageTime=0;letters=0;
         cam.cullingMask=state==Opening.FadeIn?cameraLayers:0;
     }
@@ -75,8 +81,10 @@ public sealed partial class FerryGame
             }
             int previous=letters,shown=0;
             float time=pageTime-.28f;
-            foreach(string line in narration)
+            for(int i=0;i<narration.Length;i++)
             {
+                if(i==5)time-=.61f;
+                string line=narration[i];
                 shown+=Mathf.Clamp(Mathf.FloorToInt(time/.053f),0,line.Length);
                 time-=.053f*line.Length+.36f;
             }
@@ -143,7 +151,7 @@ public sealed partial class FerryGame
         Rect full=CoverRect(s);
         if(opening==Opening.Title || opening==Opening.Credits)
         {
-            s.Image(cover,full,Color.white,Color.white);
+            river.Draw(full,false,artOffset+pageTime);
             if(opening==Opening.Credits)
             {
                 s.Box(full,new Color(.003f,.015f,.03f,.61f));
@@ -179,7 +187,7 @@ public sealed partial class FerryGame
         }
         if(opening!=Opening.FadeIn)
         {
-            s.Image(crossing,full,Color.white,Color.white);
+            river.Draw(full,true,artOffset+pageTime);
             s.Image(Texture2D.whiteTexture,new Rect(full.x,full.y,837-full.x,full.height),
                 new Color(.006f,.026f,.051f,.52f),new Color(.006f,.026f,.051f,0));
             int rest=opening==Opening.FadeOut?LastLetter:letters;
@@ -188,9 +196,10 @@ public sealed partial class FerryGame
                 string line=narration[i];
                 int count=Mathf.Min(rest,line.Length);
                 string text=count==line.Length?line:line.Substring(0,count);
-                float y=94+46*i+(i>=3?18:0);
-                s.Text(82,y+2,25,text,Color.black,false,true);
-                s.Text(81,y,25,text,i==3?amber:paper,false,true);
+                float y=43+34*i+(i>=3?8:0)+(i>=5?15:0);
+                int size=i==6?26:23;
+                s.Text(82,y+2,size,text,Color.black,false,true);
+                s.Text(81,y,size,text,i==3 || i==6?amber:paper,false,true);
                 rest-=count;
             }
             if(letters==LastLetter)

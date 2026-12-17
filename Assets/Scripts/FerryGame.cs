@@ -524,11 +524,35 @@ public sealed partial class FerryGame : MonoBehaviour
         StartOpening();
         yield return end;
         CaptureScene("title");
+        bool openingReel=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhOpeningReel")>=0;
+        if(openingReel)
+            for(int frame=0;frame<96;frame++)
+            {
+                pageTime=frame/24f;
+                yield return end;
+                CaptureScene("opening-"+frame.ToString("D3"),true);
+            }
+        pageTime=1.68f;
+        yield return end;
+        CaptureScene("title-light");
         StepOpening(false,true,false);
         yield return end;
         CaptureScene("credits");
         StepOpening(false,false,true);
         StepOpening(true,false,false);
+        if(openingReel)
+        {
+            for(int frame=0;frame<456;frame++)
+            {
+                pageTime=frame/24f;
+                StepOpening(false,false,false);
+                yield return end;
+                CaptureScene("opening-"+(frame+96).ToString("D3"),true);
+            }
+            if(letters!=LastLetter){Debug.LogError("GYH narration incomplete");Application.Quit(35);yield break;}
+            Debug.Log("GYH opening reel complete");
+            Application.Quit();yield break;
+        }
         pageTime=2.4f;StepOpening(false,false,false);
         if(letters<=0 || letters>=LastLetter || opening!=Opening.Crossing)
         {Debug.LogError("GYH typewriter failed");Application.Quit(34);yield break;}
@@ -536,7 +560,13 @@ public sealed partial class FerryGame : MonoBehaviour
         CaptureScene("typing");
         StepOpening(true,false,false);
         yield return end;
+        CaptureScene("crossing-early");
+        pageTime=16;
+        yield return end;
         CaptureScene("crossing");
+        pageTime=58;
+        yield return end;
+        CaptureScene("crossing-late");
         StepOpening(true,false,false);
         pageTime=FadeSeconds*.5f;
         yield return end;
@@ -1510,6 +1540,7 @@ public sealed partial class FerryGame : MonoBehaviour
         foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
         Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
         Destroy(trailMesh); Destroy(shrineMesh); Destroy(trackMesh);
+        river?.Dispose();
         Destroy(keyTap);
         Destroy(warmLamp); Destroy(blueLamp); Destroy(potionIcon);
         Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
