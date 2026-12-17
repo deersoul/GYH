@@ -1,0 +1,151 @@
+using System;
+
+namespace GYH
+{
+    // -1 is the ferryman. Mob slots stay stable after death, so flight and
+    // burn events cannot silently switch targets as the formation changes.
+    public sealed partial class Encounter
+    {
+        public sealed class Drowned
+        {
+            public const int MaxHp=32;
+            public const float Reach=1.52f, Windup=.76f;
+            public int Hp=MaxHp;
+            public V Position, Strike;
+            public float Flash, Ready, Warning, Splash, DeathAge;
+            public bool LotusHit;
+            public Drowned(float x,float z,float delay)
+            {
+                Position=new V(x,0,z);
+                Ready=delay;
+            }
+        }
+        public readonly Drowned[] Mobs;
+        public int Alive {get;private set;}
+        public int LastHurt=35;
+        public int BrandTarget=-1, HitTarget=-1, LotusHits;
+        public bool LotusBoss;
+        public Encounter(bool withMobs=false,int totalXp=0)
+        {
+            Hero=new HeroProgress(totalXp);
+            StartingLevel=Hero.Level;
+            Health=Hero.MaxHealth;
+            // Three inside the opening seal and one approaching from the back.
+            Mobs=withMobs?new[]{
+                new Drowned(-1.82f,-1.59f,.48f),
+                new Drowned(.18f,-.66f,1.16f),
+                new Drowned(2.25f,-1.71f,1.71f),
+                new Drowned(3.38f,1.49f,2.25f)
+            }:new Drowned[0];
+            Alive=Mobs.Length;
+        }
+        public bool Lives(int id){return id<0?Spirit>0:Mobs[id].Hp>0;}
+        public V Ground(int id){return id<0?Ghost:Mobs[id].Position;}
+        public V AimPoint(int id){return Ground(id)+new V(0,id<0?1.28f:.87f,0);}
+        int Nearest()
+        {
+            V d=Ghost-Player.Position;
+            float best=Spirit>0?V.Dot(d,d):float.MaxValue;
+            int current=-1;
+            for(int i=0;i<Mobs.Length;i++)
+            {
+                if(!Lives(i))continue;
+                d=Mobs[i].Position-Player.Position;
+                float distance=V.Dot(d,d);
+                if(distance<best){best=distance;current=i;}
+            }
+            return current;
+        }
+        public bool LotusReady {get {return !Finished && InLotus(Ground(Nearest()));}}
+        void Lotus()
+        {
+            // Resolve one instantaneous disc. Later movement across its visual
+            // afterglow does not grant another hit or change the original list.
+            LotusCenter=Player.Position;
+            LotusBoss=Spirit>0 && InLotus(Ghost);
+            LotusHits=0;
+            for(int i=0;i<Mobs.Length;i++)
+            {
+                var m=Mobs[i];
+                m.LotusHit=m.Hp>0 && InLotus(m.Position);
+                if(!m.LotusHit)continue;
+                Damage(i,LotusDamage,.20f);
+                LotusHits++;
+            }
+            if(LotusBoss){Damage(-1,LotusDamage,.20f);LotusHits++;}
+        }
+        void Damage(int id,int amount,float flash)
+        {
+            if(!Lives(id))return;
+            if(id<0)
+            {
+                Flash=Math.Max(flash,Flash);
+                Spirit=Math.Max(0,Spirit-amount);
+                if(Spirit==0)Enter(ActionState.Skirmish,0);
+            }
+            else
+            {
+                var m=Mobs[id];
+                m.Flash=Math.Max(flash,m.Flash);
+                m.Hp=Math.Max(0,m.Hp-amount);
+                if(m.Hp==0){Alive--;m.Warning=m.Splash=0;}
+            }
+            if(!Lives(id))
+            {
+                RewardKill(id);
+                if(id==BrandTarget){BurnsLeft=0;BurnAge=10;}
+            }
+            if(Spirit==0 && Alive==0) Enter(ActionState.Cleared,0);
+        }
+        void TickMobs(float step)
+        {
+            for(int i=0;i<Mobs.Length;i++)
+            {
+                var m=Mobs[i];
+                if(m.Hp<=0){m.DeathAge+=step;continue;}
+                m.Flash=Math.Max(0,m.Flash-step);
+                m.Ready=Math.Max(0,m.Ready-step);
+                m.Splash=Math.Max(0,m.Splash-step);
+                if(m.Warning>0)
+                {
+                    m.Warning=Math.Max(0,m.Warning-step);
+                    if(m.Warning==0)
+                    {
+                        m.Ready=2.2f+i*.17f;
+                        m.Splash=.26f;
+                        if((Player.Position-m.Strike).Length<=Drowned.Reach)
+                        {
+                            if(Player.Evading){Dodge=.43f;Dodges++;}
+                            else if(Hurt<=.08f)
+                            {
+                                LastHurt=6;
+                                Health=Math.Max(0,Health-LastHurt);
+                                Hurt=.31f;
+                                if(Health==0){Enter(ActionState.Fallen,0);return;}
+                            }
+                        }
+                    }
+                    continue;
+                }
+                V d=Player.Position-m.Position;
+                if(m.Ready<=0 && d.Length<=1.87f)
+                {
+                    m.Strike=Player.Position;
+                    m.Warning=Drowned.Windup;
+                    continue;
+                }
+                // Keep the spirits in separate lanes when they close on Soha.
+                V move=d.Unit*Movement.Clamp((d.Length-1.41f)*3,-1,1.22f+.12f*i);
+                for(int j=0;j<Mobs.Length;j++)
+                {
+                    if(j==i || !Lives(j))continue;
+                    V gap=m.Position-Mobs[j].Position;
+                    if(V.Dot(gap,gap)<1.44f)move+=gap.Unit*((1.2f-gap.Length)*4);
+                }
+                m.Position+=move*step;
+                m.Position.x=Movement.Clamp(m.Position.x,-6.7f,6.7f);
+                m.Position.z=Movement.Clamp(m.Position.z,-9.7f,9.7f);
+            }
+        }
+    }
+}

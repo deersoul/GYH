@@ -1,0 +1,548 @@
+using UnityEngine;
+using GYH;
+
+public sealed partial class FerryGame
+{
+    const string BookKey="GYH.Soha.Ferry.v1";
+    static FerryQuests LoadBook(string key)
+    {
+        string data=PlayerPrefs.GetString(key,"");
+        if(data.Length>0)return JsonUtility.FromJson<FerryQuests>(data);
+        return new FerryQuests{TotalXp=key==BookKey?PlayerPrefs.GetInt(ExperienceKey,0):0};
+    }
+    static void StoreBook(string key,FerryQuests book)
+    {
+        // One snapshot includes the claim flags and the rewards they granted.
+        PlayerPrefs.SetString(key,JsonUtility.ToJson(book));
+        PlayerPrefs.Save();
+    }
+    FerryQuests quests=new FerryQuests();
+    void SaveBook()
+    {
+        quests.Record(fight);
+        if(!smokeTest && frameRun==null) StoreBook(BookKey,quests);
+    }
+
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot }
+    Page page;
+    StoryCanvas canvas;
+    bool village, mainTopic,blockMouse;
+    int levelBeforeClaim;
+    int introIndex;
+    float pageTime,noticeTime;
+    string notice;
+    Texture2D[] art;
+    GameObject hostess,knot,lantern;
+    GuideHead hostHead;
+    InnkeeperBody hostBody;
+    GameObject traveler;
+    Mesh hostMesh,ropeMesh,lampMesh;
+    void SetupStory()
+    {
+        art=new[]{Resources.Load<Texture2D>("Prologue/River"),Resources.Load<Texture2D>("Prologue/Host"),Resources.Load<Texture2D>("Prologue/Soha")};
+        foreach(var picture in art)if(!picture)throw new System.Exception("Missing prologue art");
+        hostMesh=MakeMesh("Inn hostess",new InnProps(Landmark.Inn),false);
+        ropeMesh=MakeMesh("Seven knots",new InnProps(Landmark.Rope),false);
+        lampMesh=MakeMesh("Lost light",new InnProps(Landmark.Lantern),false);
+        hostess=transform.Find("Inn hostess").gameObject;
+        hostBody=InnkeeperBody.Create(hostess.transform,World(FerryQuests.Inn));
+        hostHead=GuideHead.CreateHost(hostess.transform);
+        traveler=transform.Find("Spirit guide").gameObject;
+        knot=transform.Find("Seven knots").gameObject;
+        lantern=transform.Find("Lost light").gameObject;
+        SyncProps();
+        canvas=cam.gameObject.AddComponent<StoryCanvas>();
+        canvas.Setup(this,korean);
+        cam.GetComponent<LanternBloom>().story=canvas;
+    }
+    void SyncProps()
+    {
+        hostess.SetActive(true);
+        knot.SetActive(true);
+        lantern.SetActive(quests.Side==QuestStage.Accepted);
+    }
+    void Open(Page next)
+    {
+        page=next; pageTime=0;
+        heldRow=focusedRow=0;
+        // Use a reverse shot so the player cannot obscure the speaker from any approach.
+        traveler.SetActive(!Talking);
+        head.gameObject.SetActive(guide.Sculpted && !Talking);
+        OnApplicationFocus(true);
+        blockMouse=true;
+        if(village && next!=Page.Intro)Follow();
+    }
+    bool Talking {get {return page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    void TalkCamera()
+    {
+        Vector3 focus=World(FerryQuests.Inn);
+        cam.transform.position=focus+new Vector3(2.5f,1.69f,-1.67f);
+        cam.transform.LookAt(focus+new Vector3(.31f,1.26f,.655f));
+        cam.fieldOfView=29;
+    }
+    void Scene(bool toInn,bool inPlace=false)
+    {
+        V here=motor.Position;
+        float yaw=motor.Yaw,zoom=motor.Zoom,pitch=motor.Pitch,facing=motor.Facing;
+        int hp=fight.Health;
+        village=toInn;
+        inspectKeeper=portrait=false;
+        noticeTime=0;
+        fight=new Encounter(!village,quests.TotalXp);
+        if(village)
+        {
+            motor.Position=FerryQuests.Arrival;
+            motor.Yaw=-.67f;
+            motor.Facing=-1.25f;
+            motor.Zoom=5.52f;
+        }
+        motor.OpenField=true;
+        if(inPlace)
+        {
+            motor.Position=here;
+            motor.Zoom=zoom;
+            motor.Pitch=pitch;
+            fight.Health=hp;
+            if(village){motor.Yaw=yaw;motor.Facing=facing;}
+            else
+            {
+                // Call the ferryman on this dock. Mirror the opening formation
+                // toward shore, keeping the original distances and area hits.
+                motor.Yaw=motor.Facing=Mathf.PI;
+                V offset=here-new V(0,0,4);
+                foreach(var spirit in fight.Mobs)spirit.Position=offset-spirit.Position;
+                fight.Ghost=offset-fight.Ghost;
+            }
+        }
+        SyncProps();
+        Open(Page.Play);
+        RefreshHero();
+    }
+    void RefreshHero()
+    {
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+    }
+    void Tell(string message)
+    {
+        notice=message; noticeTime=2.2f;
+    }
+    void Interact()
+    {
+        Landmark near=quests.Nearby(motor.Position);
+        if(near==Landmark.Inn){Open(Page.Menu);return;}
+        if(near==Landmark.Lantern && quests.Examine(motor.Position))
+        {
+            SyncProps(); SaveBook(); Tell("등롱을 건졌다. 주모에게 돌려주자.");
+        }
+        if(near==Landmark.Rope)
+        {
+            if(quests.Examine(motor.Position)) SaveBook();
+            if(quests.Main==QuestStage.Investigated) Open(Page.Knot);
+            else Scene(false,true);
+        }
+    }
+    void Choose(bool main)
+    {
+        mainTopic=main;
+        Open(Page.Detail);
+    }
+    void Confirm()
+    {
+        if(page==Page.Knot){Scene(false,true);return;}
+        if(page==Page.Receipt){Open(Page.Menu);return;}
+        if(page!=Page.Detail)return;
+        if(quests.Accept(mainTopic))
+        {
+            SaveBook(); SyncProps(); Open(Page.Menu);
+            return;
+        }
+        levelBeforeClaim=fight.Hero.Level;
+        if(quests.TurnIn(mainTopic,fight))
+        {
+            SaveBook(); SyncProps(); RefreshHero(); Open(Page.Receipt);
+            return;
+        }
+        Open(Page.Menu);
+    }
+
+    static readonly Rect primary=new Rect(620,342,511,72),secondary=new Rect(620,431,511,72),
+        leave=new Rect(623,524,238,54),skip=new Rect(1058,614,165,47),
+        interact=new Rect(475,567,330,60),potion=new Rect(1080,132,175,51);
+    bool Pressed(Rect area)
+    {
+        if(Input.GetMouseButtonDown(0) && area.Contains(canvas.Local(Input.mousePosition)))return true;
+        for(int i=0;i<Input.touchCount;i++)
+        {
+            var touch=Input.GetTouch(i);
+            if(touch.phase==TouchPhase.Began && area.Contains(canvas.Local(touch.position)))return true;
+        }
+        return false;
+    }
+    bool StoryInput()
+    {
+        pageTime+=Time.unscaledDeltaTime;
+        noticeTime-=Time.unscaledDeltaTime;
+        if(!Input.GetMouseButton(0))blockMouse=false;
+        bool esc=Input.GetKeyDown(KeyCode.Escape),f=Input.GetKeyDown(KeyCode.F);
+        bool enter=Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        bool one=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
+        bool two=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
+        if(page==Page.Intro)
+        {
+            if(esc || Pressed(skip)){Open(Page.Play);return true;}
+            if(pageTime>=6.6f || enter || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0) ||
+                (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))
+            {
+                introIndex++;
+                Open(introIndex==3?Page.Play:Page.Intro);
+            }
+            return true;
+        }
+        if(page!=Page.Play)
+        {
+            int choice=ReleaseChoice(page==Page.Menu);
+            if(esc || (page!=Page.Receipt && Pressed(leave)))Open(page==Page.Detail || page==Page.Receipt?Page.Menu:Page.Play);
+            else if(page==Page.Menu)
+            {
+                if(Input.GetKeyDown(KeyCode.UpArrow))focusedRow=1;
+                if(Input.GetKeyDown(KeyCode.DownArrow))focusedRow=2;
+                if(enter || f)choice=focusedRow!=0?focusedRow:enter?1:0;
+                if(one || choice==1)Choose(true);
+                else if(two || choice==2)Choose(false);
+                else if(f || enter)Open(Page.Play);
+            }
+            else if(enter || f || choice==1) Confirm();
+            return true;
+        }
+        if(fight.Finished)
+        {
+            if(fight.Health>0 && (f || Pressed(interact))){ Scene(true,true);return true; }
+            if(enter || Input.GetMouseButtonDown(0) ||
+                (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))
+            {Scene(true);return true;}
+            return false;
+        }
+        if(village && !portrait && !inspectKeeper)
+        {
+            if(Input.GetKeyDown(KeyCode.I)){introIndex=0;Open(Page.Intro);return true;}
+            if(!motor.Rolling && quests.Nearby(motor.Position)!=Landmark.None && (f || Pressed(interact)))
+            {Interact();return true;}
+        }
+        if(!village && Input.GetKeyDown(KeyCode.B) && fight.State==ActionState.Waiting)
+        {Scene(true);return true;}
+        if(!village && !portrait && !inspectKeeper && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) || Pressed(potion)))
+        {
+            if(quests.Drink(fight)){SaveBook();Tell("체력 물약을 마셨다.");}
+            else Tell(quests.Potions==0?"남은 체력 물약이 없다.":"체력이 가득 차 있다.");
+            blockMouse=true;
+        }
+        return false;
+    }
+    static readonly Color amber=new Color(1,.81f,.51f),paper=new Color(1,.952f,.843f),
+        inkBlue=new Color(.024f,.055f,.083f,.91f),jade=new Color(.56f,.914f,.85f);
+    static readonly string[] headings={"귀야행","일곱 번째 매듭","등을 든 퇴마사"};
+    static readonly string[] linesA={"큰물이 마을을 삼킨 뒤로, 밤마다","“그날 강을 건넌 사람은 여섯이었어요.”","윤소하가 등불을 들면 물 아래 잠긴"};
+    static readonly string[] linesB={"사공 없는 배가 나루로 돌아왔다.","“그런데 제가 묶은 매듭은 일곱이었지요.”","옛 마을이 모습을 드러낸다."};
+    static readonly string[] linesC={"노가 선착장을 세 번 두드렸다.","주모는 젖은 밧줄을 좀처럼 놓지 못했다.","오늘 밤, 소하는 그 배를 기다린다."};
+    internal bool ShowStory {get {return canvas && !portrait && !inspectKeeper && !fight.Finished;}}
+    void Button(StoryCanvas s,Rect area,string title,Color c)
+    {
+        bool hover=area.Contains(s.Local(Input.mousePosition));
+        s.Box(area,hover?new Color(.25f,.16f,.09f,.94f):inkBlue);
+        s.Box(new Rect(area.x,area.y,3,area.height),c);
+        s.Box(new Rect(area.x,area.yMax-1,area.width,1),new Color(c.r,c.g,c.b,.55f));
+        s.Text(area.center.x,area.center.y,area.height>52?20:17,title,hover?Color.white:c,true);
+    }
+    // A press belongs to one pointer and one row. Releasing after a drag cancels it.
+    int heldRow,heldFinger,focusedRow;
+    bool insideRow;
+    static int HitRow(Vector2 pt,bool list)
+    {
+        return primary.Contains(pt)?1:list && secondary.Contains(pt)?2:0;
+    }
+    int ReleaseChoice(bool list)
+    {
+        if(!Application.isFocused && !smokeTest){heldRow=0;return 0;}
+        bool touch=Input.touchCount>0;
+        Vector2 point=Input.mousePosition;
+        bool down=Input.GetMouseButtonDown(0),up=Input.GetMouseButtonUp(0);
+        int finger=-1;
+        if(touch)
+        {
+            int index=0;
+            if(heldRow!=0)
+            {
+                while(index<Input.touchCount && Input.GetTouch(index).fingerId!=heldFinger)index++;
+                if(index==Input.touchCount){heldRow=0;return 0;}
+            }
+            Touch tap=Input.GetTouch(index);
+            if(tap.phase==TouchPhase.Canceled){heldRow=0;return 0;}
+            point=tap.position;finger=tap.fingerId;
+            down=tap.phase==TouchPhase.Began;up=tap.phase==TouchPhase.Ended;
+        }
+        return TrackChoice(canvas.Local(point),list,down,up,finger);
+    }
+    int TrackChoice(Vector2 point,bool list,bool down,bool up,int finger)
+    {
+        int row=HitRow(point,list);
+        if(down){heldRow=row;heldFinger=finger;focusedRow=0;}
+        if(finger!=heldFinger){heldRow=0;return 0;}
+        insideRow=row==heldRow;
+        if(!up)return 0;
+        heldRow=0;
+        return insideRow?row:0;
+    }
+
+    static Rect Inset(Rect r,float n){return new Rect(r.x+n,r.y+n,r.width-2*n,r.height-2*n);}
+    void QuestButton(StoryCanvas s,int row,string title)
+    {
+        bool menu=page==Page.Menu;
+        bool main=menu?row==1:page==Page.Knot || mainTopic;
+        Rect r=row==1?primary:secondary;
+        bool down=heldRow==row && insideRow;
+        bool hot=focusedRow==row || (!Application.isMobilePlatform && r.Contains(s.Local(Input.mousePosition)));
+        Color inkTone=main?new Color(.205f,.111f,.051f):new Color(.026f,.155f,.16f);
+        Color accent=main?new Color(.965f,.713f,.326f):new Color(.34f,.804f,.722f);
+        Color high=main?new Color(1,.89f,.64f):new Color(.733f,.941f,.864f);
+        Color low=main?new Color(.842f,.574f,.263f):new Color(.347f,.674f,.633f);
+        if(hot){high=Color.Lerp(high,Color.white,.36f);low=Color.Lerp(low,high,.31f);}
+        if(down){r.y+=4;high=Color.Lerp(low,inkTone,.12f);}
+        if(hot && !down)s.Round(Inset(r,-4),16,new Color(accent.r,accent.g,accent.b,.32f));
+        s.Round(new Rect(r.x,r.y+ (down?1:5),r.width,r.height),12,Color.Lerp(inkTone,accent,.32f));
+        s.Round(r,12,hot?Color.white:high);
+        s.Round(Inset(r,2),10,high,low);
+        s.Round(Inset(r,5),8,new Color(inkTone.r,inkTone.g,inkTone.b,.43f));
+        s.Round(Inset(r,6),7,high,low);
+        float x=r.x,y=r.center.y;
+        s.Round(new Rect(x+17,y-19,38,38),9,inkTone);
+        if(Application.isMobilePlatform)
+        {
+            s.Text(x+36,y-1,menu?20:14,menu?(main?"1":"2"):"확인",high,true);
+        }
+        else s.Text(x+36,y-1,22,menu?(main?"1":"2"):"F",high,true);
+        if(menu)
+        {
+            s.Text(x+71,y-1,17,main?"메인":"서브",inkTone);
+            s.Box(new Rect(x+119,y-11,1,22),new Color(inkTone.r,inkTone.g,inkTone.b,.42f));
+            s.Text(x+138,y-1,23,title,inkTone);
+            s.Round(new Rect(r.xMax-146,y-15,92,30),15,new Color(inkTone.r,inkTone.g,inkTone.b,.13f));
+            s.Text(r.xMax-100,y-1,16,Status(main),inkTone,true);
+        }
+        else s.Text(r.center.x,y-1,23,title,inkTone,true);
+        float arrow=r.xMax-34+(hot?3:0);
+        for(int k=-1;k<=1;k+=2)
+        {
+            Vector2 a=new Vector2(arrow,y+k*10),b=new Vector2(arrow+10,y);
+            s.Triangle(a,b,a+Vector2.right*5,inkTone);
+            s.Triangle(a+Vector2.right*5,b,b+Vector2.right*5,inkTone);
+        }
+    }
+    void PrintArt(StoryCanvas s,int index)
+    {
+        var full=new Rect(-s.x0/s.scale,-s.y0/s.scale,1280+2*s.x0/s.scale,720+2*s.y0/s.scale);
+        s.Box(full,Color.black);
+        s.Image(art[index],new Rect(0,0,1280,720),Color.white,Color.white);
+        s.Image(Texture2D.whiteTexture,new Rect(0,0,885,720),new Color(.012f,.033f,.066f,.95f),new Color(.012f,.033f,.066f,0));
+    }
+    void IntroArt(StoryCanvas s)
+    {
+        int i=introIndex;
+        PrintArt(s,i);
+        s.Text(86,153,18,"첫 번째 이야기     /     한밤의 나루",amber);
+        s.Text(80,239,i==0?83:54,headings[i],paper,false,true);
+        s.Box(new Rect(86,313,74,2),amber);
+        s.Text(86,374,25,linesA[i],paper,false,true);
+        s.Text(86,419,25,linesB[i],paper,false,true);
+        s.Text(86,489,22,linesC[i],amber,false,true);
+        for(int j=0;j<3;j++)
+        {
+            s.Box(new Rect(86+63*j,632,55,3),new Color(1,1,1,.3f));
+            s.Box(new Rect(86+63*j,632,55*Mathf.Clamp01(i-j+pageTime/6.6f),3),amber);
+        }
+        s.Text(292,632,16,"Space   다음 장면",paper);
+        float fade=Mathf.Max(1-pageTime/.52f,(pageTime-6.12f)/.48f);
+        if(fade>0)s.Box(new Rect(0,0,1280,720),new Color(0,0,0,Mathf.Clamp01(fade)));
+        Button(s,skip,"Esc   건너뛰기",paper);
+    }
+    string Goal(bool main)
+    {
+        switch(quests.Stage(main))
+        {
+            case QuestStage.Accepted:return main?"선착장 끝의 붉은 매듭 조사":"갈대밭에서 등롱 찾기";
+            case QuestStage.Investigated:return "붉은 매듭에서 나루지기 부르기";
+            case QuestStage.Ready:return "주모에게 돌아가 보상 받기";
+            case QuestStage.Complete:return "완료";
+            default:return "주모와 대화";
+        }
+    }
+    string Status(bool main)
+    {
+        switch(quests.Stage(main))
+        {
+            case QuestStage.Available:return "수락 가능";
+            case QuestStage.Ready:return "보상 받기";
+            case QuestStage.Complete:return "완료";
+            default:return "진행 중";
+        }
+    }
+    void TalkArt(StoryCanvas s)
+    {
+        bool knotPage=page==Page.Knot;
+        var tip=s.Project(knotPage?World(guide.Face):World(FerryQuests.Inn)+Vector3.up*1.62f);
+        if(!knotPage)tip.y+=56;
+        float tx=Mathf.Min(tip.x+(knotPage?53:93),558);
+        s.Triangle(new Vector2(tx,tip.y),new Vector2(621,184),new Vector2(621,251),amber);
+        s.Round(new Rect(580,66,591,550),26,amber);
+        Color body=new Color(.037f,.076f,.101f,1);
+        s.Round(new Rect(582,68,587,546),24,body);
+        s.Triangle(new Vector2(tx+8,tip.y),new Vector2(621,187),new Vector2(621,248),body);
+        s.Text(626,113,20,knotPage?"선착장    /    윤소하":"나루 주막    /    주모",amber);
+        string title,a,b,c,action;
+        var stage=quests.Stage(mainTopic);
+        if(page==Page.Menu)
+        {
+            bool done=quests.Main==QuestStage.Complete;
+            title=done?"돌아온 이름":"강이 잠들지 않는 밤";
+            a=done?"오늘은 노 젓는 소리가 들리지 않네요.":"노가 세 번 울리면, 저기 배가 와요.";
+            b=done?"밤이 이렇게 고요한 줄 잊고 살았어요.":"사공도 손님도 없는 빈 배가요.";
+            c="무엇을 물어보시겠어요?";
+            action=FerryQuests.Name(true);
+            QuestButton(s,2,FerryQuests.Name(false));
+        }
+        else if(knotPage)
+        {
+            title="일곱 번째 매듭";
+            a="마지막 매듭에 붉은 댕기가 묶여 있다.";
+            b="주모가 기억하는 사공의 댕기다.";
+            c="소하는 물에 비친 배를 향해 등을 든다.";
+            action="길상의 이름을 부른다";
+        }
+        else
+        {
+            title=FerryQuests.Name(mainTopic);
+            bool paid=stage==QuestStage.Complete;
+            bool ready=stage==QuestStage.Ready;
+            if(paid || ready)
+            {
+                a=mainTopic?"“마지막 한 사람은 사공 길상이었어요.”":"“갈대 사이에 불빛이 남아 있었어요.”";
+                b=mainTopic?"아… 저를 밀어 올린 그 손을 잊고 살았네요.":"그 등이에요. 어머니가 남기고 가신 등.";
+                c=mainTopic?"이제 그분 몫의 매듭을 풀어 드릴게요.":"오늘은 제가 그분의 길을 밝혀 드릴게요.";
+            }
+            else if(mainTopic)
+            {
+                a="장부엔 뱃삯 여섯 몫과 사공 길상의 이름뿐.";
+                b="어릴 적 저는 배에 탄 사람마다 줄을 묶었어요.";
+                c="나룻줄을 살피고, 그 배의 한을 풀어 주시겠어요?";
+            }
+            else
+            {
+                a="강가에 걸어 둔 등롱이 떠내려갔어요.";
+                b="어머니가 돌아오실 길을 비추던 등이에요.";
+                c="나루 오른편 갈대밭을 살펴봐 주시겠어요?";
+            }
+            action=ready?"보상 받기":stage==QuestStage.Available?"의뢰 수락":"목록으로";
+            if(page==Page.Receipt)
+            {
+                a=fight.Hero.Level>levelBeforeClaim?"의뢰를 마쳤다.   레벨 업!":"의뢰를 마쳤다.";
+                b="경험치 +"+FerryQuests.Xp(mainTopic)+"     체력 물약 +"+FerryQuests.Bottles(mainTopic);
+                c="윤소하   Lv. "+fight.Hero.Level+"      경험치 "+fight.Hero.Current+" / "+fight.Hero.Required;
+            }
+            string reward=paid?"보상 수령 완료":"경험치 "+FerryQuests.Xp(mainTopic)+"    ·    체력 물약 "+FerryQuests.Bottles(mainTopic)+"개";
+            s.Text(628,469,20,reward,jade);
+        }
+        s.Text(623,166,34,title,paper,false,true);
+        s.Text(626,227,21,a,paper);s.Text(626,265,21,b,paper);s.Text(626,303,21,c,amber);
+        QuestButton(s,1,action);
+        if(page!=Page.Receipt)Button(s,leave,knotPage?"Esc    돌아가기":page==Page.Menu?"Esc    대화 끝내기":"Esc    목록으로",paper);
+    }
+    void HostMarker(StoryCanvas s)
+    {
+        Vector3 point=World(FerryQuests.Inn)+Vector3.up*2.14f;
+        var pos=cam.WorldToViewportPoint(point);
+        if(pos.z<=0 || pos.x<.07f || pos.x>.93f || pos.y<.06f || pos.y>.94f ||
+           (motor.Position-FerryQuests.Inn).Length>15)
+        {
+            Mark(s,FerryQuests.Inn,2.14f,"주모",amber);
+            return;
+        }
+        Vector2 at=s.Project(point);
+        float x=at.x,y=at.y;
+        bool claim=quests.Main==QuestStage.Ready || quests.Side==QuestStage.Ready;
+        bool offer=quests.Main==QuestStage.Available || quests.Side==QuestStage.Available;
+        s.Round(new Rect(x-38,y-10,76,29),12,inkBlue);
+        s.Text(x,y+4,17,"주모",paper,true);
+        if(!claim && !offer)return;
+        float anchor=y-45+Mathf.Sin(fight.Time*3.3f)*3;
+        Color color=offer?new Color(1,.793f,.16f):jade;
+        s.Round(new Rect(x-23,anchor-24,46,46),22,color);
+        s.Round(new Rect(x-21,anchor-22,42,42),20,inkBlue);
+        s.Text(x,anchor-2,37,offer?"!":"?",color,true);
+        if(claim && offer)
+        {
+            s.Round(new Rect(x+16,anchor-13,29,29),14,inkBlue);
+            s.Text(x+31,anchor,23,"?",jade,true);
+        }
+    }
+    void Mark(StoryCanvas s,V position,float height,string name,Color color)
+    {
+        Vector2 pt=s.Project(World(position)+Vector3.up*height);
+        Vector3 delta=cam.transform.InverseTransformDirection(World(position-motor.Position));
+        int slot=position.x< -4?0:position.x>4?2:1;
+        bool side=delta.z<0 || pt.x<87 || pt.x>1193;
+        if(side)
+        {
+            pt.x=delta.x>0?1186:94;
+            pt.y=302+slot*53;
+        }
+        else
+        {
+            pt.x=Mathf.Clamp(pt.x,263,1017);
+            if(pt.y<236 && pt.x>855)pt.y=239;
+            if(Mathf.Abs(pt.x-539)<100 && pt.y>280)pt.y=264;
+        }
+        string dir=side?(delta.x>0?"  >":"<  "):"";
+        string caption=name+"  "+(position-motor.Position).Length.ToString("0.0")+"m";
+        s.Box(new Rect(pt.x-81,pt.y-18,162,35),inkBlue);
+        s.Text(pt.x,pt.y,16,delta.x>0?caption+dir:dir+caption,color,true);
+        s.Box(new Rect(pt.x-11,pt.y+18,22,2),color);
+    }
+    internal void DrawStory(StoryCanvas s)
+    {
+        if(page==Page.Intro){IntroArt(s);return;}
+        if(page!=Page.Play){TalkArt(s);return;}
+        if(village)
+        {
+            s.Box(new Rect(940,29,308,180),inkBlue);
+            s.Box(new Rect(940,29,3,180),amber);
+            s.Text(960,54,18,"메인    일곱 번째 매듭",amber);
+            s.Text(960,82,16,Goal(true),paper);
+            s.Text(960,119,18,"선택    떠내려간 등롱",jade);
+            s.Text(960,147,16,Goal(false),paper);
+            s.Text(960,184,16,"체력 물약    "+quests.Potions+"개",paper);
+            HostMarker(s);
+            Mark(s,FerryQuests.Rope,1.9f,"나룻줄",amber);
+            if(quests.Side==QuestStage.Accepted)Mark(s,FerryQuests.Lantern,1.35f,"등롱",jade);
+            Landmark near=quests.Nearby(motor.Position);
+            if(near!=Landmark.None)
+            {
+                string verb=near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
+                    quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";
+                Button(s,interact,"F     "+verb,amber);
+            }
+            s.Box(new Rect(205,656,870,43),inkBlue);
+            s.Text(640,677,17,Application.isMobilePlatform?"왼쪽 드래그   이동       오른쪽 드래그   시점       가까이 가서 대화 버튼을 누르세요":"WASD   이동      Q / E   시점      F   상호작용      R   바로 전투      I   서장 다시 보기      M   음악",paper,true);
+        }
+        else
+        {
+            Button(s,potion,"3   체력 물약   × "+quests.Potions,quests.Potions>0?jade:paper);
+            if(fight.State==ActionState.Waiting)s.Text(1166,207,16,"B   주막으로",paper,true);
+        }
+        if(noticeTime>0)
+        {
+            s.Box(new Rect(420,465,440,48),inkBlue);
+            s.Text(640,488,19,notice,jade,true);
+        }
+    }
+}

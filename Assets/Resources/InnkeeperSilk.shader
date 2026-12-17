@@ -1,0 +1,99 @@
+Shader "GYH/InnkeeperSilk"
+{
+    Properties { _Silks ("Embroidery", 2D)="white"{} }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" }
+        Pass
+        {
+            Cull Off
+            CGPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            sampler2D _Silks;
+            float _MirrorPass;
+            float4 _FabricMotion[192];
+            struct App { float4 p:POSITION;float3 n:NORMAL;float3 uv:TEXCOORD0;float4 cloth:TEXCOORD1; };
+            struct Data { float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 uv:TEXCOORD2; };
+            Data vert(App i)
+            {
+                Data o;
+                o.n=UnityObjectToWorldNormal(i.n);
+                o.p=mul(unity_ObjectToWorld,i.p).xyz;
+                if(i.uv.z==9)
+                {
+                    float3 centre=_FabricMotion[(int)i.cloth.x].xyz;
+                    float3 axis=normalize(_FabricMotion[(int)i.cloth.z].xyz-_FabricMotion[(int)i.cloth.y].xyz);
+                    float3 right=normalize(cross(float3(0,0,1),axis));
+                    float3 radial=right*i.p.x+cross(axis,right)*i.p.z;
+                    o.p=mul(unity_ObjectToWorld,float4(centre+radial,1)).xyz;
+                    o.n=UnityObjectToWorldNormal(normalize(radial));
+                }
+                else if(i.cloth.x>0)
+                {
+                    int a=(int)i.cloth.x,b=(int)i.cloth.y;
+                    float3 lo=lerp(_FabricMotion[a].xyz,_FabricMotion[b].xyz,i.cloth.z);
+                    float3 hi=lerp(_FabricMotion[a+1].xyz,_FabricMotion[b+1].xyz,i.cloth.z);
+                    o.p+=lerp(lo,hi,i.cloth.w);
+                }
+                float3 p=o.p;
+                if(_MirrorPass>.5)p.y=-p.y;
+                o.pos=UnityWorldToClipPos(p);
+                o.uv=i.uv;
+                return o;
+            }
+            float4 frag(Data i):SV_Target
+            {
+                float3 view=normalize(_WorldSpaceCameraPos-i.p);
+                float3 normal=normalize(i.n);
+                float3 n=dot(normal,view)<0?-normal:normal;
+                float3 key=normalize(float3(.64,.73,-.39));
+                float3 warm=normalize(float3(-.41,.61,-.7));
+                float rim=pow(saturate(1-dot(n,view)),2);
+                float gloss=pow(saturate(dot(n,normalize(key+view))),20);
+                float3 light=float3(.48,.49,.57)+float3(.48,.43,.38)*saturate(dot(n,key))
+                    +float3(.31,.2,.11)*saturate(dot(n,warm));
+                float3 spec=(.07*gloss+.12*rim)*float3(1,.83,.6);
+                int kind=(int)round(i.uv.z);
+                float2 uv=i.uv.xy;
+                float2 tile=float2(1-abs(2*frac(uv.x*.5)-1),uv.y);
+                float2 quadrant=kind==1 || kind==5?float2(.5,0):kind==2?float2(0,.5):float2(0,0);
+                if(kind==1)tile.x=.076+.848*tile.x;
+                float3 silk=tex2D(_Silks,.008+.484*tile+quadrant).rgb;
+                float3 base=silk;
+                if(kind==0)
+                {
+                    float thread=smoothstep(.25,.62,silk.r);
+                    base=lerp(float3(.072,.17,.15)+silk.g*float3(.54,1.24,.94),silk*float3(.95,.94,.86),thread);
+                }
+                if(kind==1)base=float3(.122,.048,.052)+silk*float3(.81,1.42,1.15);
+                if(kind==2)base=silk*float3(1.08,1.11,1.14);
+                if(kind==3)base=silk*float3(1.23,1.31,1.28);
+                if(kind==4)base=float3(.88,.59,.226)+.36*gloss;
+                if(kind==5)base=silk*float3(1.25,1.08,.96)+float3(.11,.042,.02);
+                if(kind==6 || kind==7)
+                {
+                    base=kind==6?float3(.91,.657,.518):float3(.988,.754,.687);
+                    light=.56*light+.4;
+                    spec*=.26;
+                }
+                if(kind==9)
+                {
+                    float thread=frac(uv.x*.618034);
+                    base=lerp(float3(.025,.183,.185),float3(.125,.536,.469),thread);
+                    if(uv.x==3 || uv.x==11)base=float3(.64,.38,.119);
+                    float band=1-smoothstep(.006,.014,abs(uv.y-.089));
+                    base=lerp(base,float3(.94,.62,.23),band);
+                    spec+=float3(.146,.138,.104)*pow(saturate(dot(n,normalize(view+key))),7);
+                    base*=.72+.28*smoothstep(.02,.31,uv.y);
+                }
+                if(kind==8)base=float3(.126,.638,.534)+.44*gloss;
+                float occlusion=.71+.29*smoothstep(.03,.66,i.p.y);
+                return float4((base*light+spec)*occlusion,1);
+            }
+            ENDCG
+        }
+    }
+}

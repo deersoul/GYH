@@ -1,0 +1,135 @@
+using System;
+using System.Runtime.CompilerServices;
+
+namespace GYH
+{
+    // The deck, camera and both input adapters use metres with +Z forward.
+    public struct V
+    {
+        public float x,y,z;
+        [MethodImpl((MethodImplOptions)256)] public V(float x, float y, float z) { this.x=x; this.y=y; this.z=z; }
+        [MethodImpl((MethodImplOptions)256)] public static V operator +(V a,V b) { return new V(a.x+b.x,a.y+b.y,a.z+b.z); }
+        [MethodImpl((MethodImplOptions)256)] public static V operator -(V a,V b) { return new V(a.x-b.x,a.y-b.y,a.z-b.z); }
+        [MethodImpl((MethodImplOptions)256)] public static V operator *(V a,float s) { return new V(a.x*s,a.y*s,a.z*s); }
+        public float Length { [MethodImpl((MethodImplOptions)256)] get { return (float)Math.Sqrt(x*x+y*y+z*z); } }
+        public V Unit { [MethodImpl((MethodImplOptions)256)] get { float d=Length; return d<.00001f ? new V() : this*(1/d); } }
+        [MethodImpl((MethodImplOptions)256)] public static V Cross(V a,V b) { return new V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x); }
+        [MethodImpl((MethodImplOptions)256)] public static float Dot(V a,V b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
+        public V Turn(float angle)
+        {
+            float c=(float)Math.Cos(angle), s=(float)Math.Sin(angle);
+            return new V(c*x+s*z,y,c*z-s*x);
+        }
+    }
+
+    public sealed class Movement
+    {
+        public const float Width=7, Depth=10, Radius=.45f;
+        public const float RollSeconds=.54f, Recovery=.28f, RollMetres=3.15f;
+        public const float Walk=2.25f, Run=4.6f;
+        public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
+        public V Position = new V(0,0,-4);
+        public bool OpenField;
+        public float Facing, Yaw, Pitch=.262f, Zoom=5.76f;
+        public float Time, Stride, Travel, Speed;
+        public float TrailTurn, TrailSpeed;
+        public V LocalStep=NorthStep;
+        static readonly V NorthStep=new V(0,0,1);
+        float lastFacing;
+        public float Cooldown { get; private set; }
+        public bool Rolling { get { return Cooldown>Recovery; } }
+        public float Phase { get { return Rolling ? 1-(Cooldown-Recovery)/RollSeconds : 0; } }
+        public bool Evading { get { return Rolling && Phase>=.15f && Phase<.76f; } }
+        public V Forward { get { return new V(0,0,1).Turn(Yaw); } }
+        // Tilt above the inn and ferry roof as the camera approaches from the river.
+        float ViewPitch { get {
+            V behind=Forward*(-Zoom);
+            if(OpenField && Position.z<-10)return Math.Max(Pitch,Riverbank.CameraPitch(Position,behind));
+            float side=Clamp((Math.Abs(Position.x+behind.x)-7.3f)/3.4f,0,1);
+            float boat=Clamp((Position.z+behind.z-10f)/3.5f,0,1);
+            return Math.Max(Pitch,Math.Max(.96f*side,.84f*boat));
+        } }
+        // Place the focal point above the character on the camera's local up axis.
+        // Its screen height stays fixed even at the closest zoom and highest pitch.
+        public V Target { get {
+            float lead=.133f*Zoom;
+            float angle=ViewPitch;
+            return Position+new V(0,.96f+lead*(float)Math.Cos(angle),0)+Forward*(lead*(float)Math.Sin(angle))
+                   +new V(.121f*Zoom,0,0).Turn(Yaw);
+        } }
+        public V Eye { get { return Target-Forward*(Zoom*(float)Math.Cos(ViewPitch))+new V(0,Zoom*(float)Math.Sin(ViewPitch),0); } }
+        public static float Clamp(float a,float min,float max) { return Math.Max(min,Math.Min(max,a)); }
+        public void Look(float x,float y,float wheel)
+        {
+            Yaw+=x; Pitch=Clamp(Pitch+y,.24f,.92f); Zoom=Clamp(Zoom-wheel,4.6f,8.2f);
+        }
+
+        // Integrate a smooth distance curve rather than accumulating a speed per frame.
+        static float Curve(float p) { return p*p*(3-2*p); }
+        public void Tick(float dt,float horizontal,float vertical,bool walk,bool roll,V? aim=null)
+        {
+            V wish=new V(horizontal,0,vertical).Turn(Yaw);
+            float strength=Math.Min(1,wish.Length);
+            V direction=wish.Unit;
+            if (roll && Cooldown<=0)
+            {
+                if (strength>.05f) Facing=(float)Math.Atan2(direction.x,direction.z);
+                Cooldown=RollSeconds+Recovery;
+            }
+            while (dt>0)
+            {
+                float step=Math.Min(1f/120,dt);
+                dt-=step; Time+=step;
+                float p=Phase;
+                bool active=Rolling;
+                Cooldown=Math.Max(0,Cooldown-step);
+                V old=Position;
+                if (active)
+                {
+                    float end=Rolling ? Phase : 1;
+                    Move(new V(0,0,RollMetres*(Curve(end)-Curve(p))).Turn(Facing));
+                }
+                else
+                {
+                    V target=aim ?? direction;
+                    if(target.Length>.05f)
+                    {
+                        float delta=(float)Math.Atan2(target.x,target.z)-Facing;
+                        Facing+=(float)Math.Atan2(Math.Sin(delta),Math.Cos(delta))*Math.Min(1,step*23);
+                    }
+                    if(strength>.05f)
+                    {
+                        Move(direction*(strength*(walk ? Walk : Run)*step));
+                        LocalStep+=(direction.Turn(-Facing)-LocalStep)*Math.Min(1,step*17);
+                    }
+                }
+                float dist=(Position-old).Length;
+                Travel+=dist;
+                if(!active) Stride+=dist*(walk?4.5f:3.55f);
+                Speed+=((active?0:dist/step)-Speed)*Math.Min(1,step*20);
+                float turn=Facing-lastFacing;
+                TrailTurn=Clamp(TrailTurn+(float)Math.Atan2(Math.Sin(turn),Math.Cos(turn)),-1.25f,1.25f)*(1-step*5);
+                TrailSpeed+=(Speed/Run-TrailSpeed)*step*6;
+                lastFacing=Facing;
+            }
+        }
+        void Move(V delta)
+        {
+            V next=Position+delta;
+            // Slide along the visible crate sides. Small fixed substeps prevent tunnelling.
+            foreach(V c in Crates)
+            {
+                float pad=.62f+Radius;
+                if(Math.Abs(next.x-c.x)<pad && Math.Abs(next.z-c.z)<pad)
+                {
+                    if(Math.Abs(Position.x-c.x)>=pad-.00001f) next.x=Position.x;
+                    else next.z=Position.z;
+                }
+            }
+            if(OpenField){Position=Riverbank.Slide(Position,next);return;}
+            next.x=Clamp(next.x,-Width+Radius,Width-Radius);
+            next.z=Clamp(next.z,-Depth+Radius,Depth-Radius);
+            Position=next;
+        }
+    }
+}

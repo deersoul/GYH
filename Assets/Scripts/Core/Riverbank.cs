@@ -1,0 +1,73 @@
+using System;
+
+namespace GYH
+{
+    // World metres, in the same frame as the fighting deck. All three paths
+    // through the hamlet share one walkable bank and a six-metre pier entrance.
+    public static class Riverbank
+    {
+        public const float Edge=30, South=-52;
+        public static readonly V[] Houses={
+            new V(-10.5f,0,-21),new V(-20,0,-31),new V(20,0,-27),
+            new V(10,0,-43),new V(-13,0,-45),new V(26,0,-42)};
+        public static readonly V[] Pines={
+            new V(-15,0,-16),new V(8,0,-15),new V(-25,0,-20),new V(-6,0,-27),
+            new V(14,0,-28),new V(24,0,-18), new V(-10,0,-38),new V(-17,0,-38),
+            new V(2,0,-49), new V(17,0,-47),new V(2,0,-32),new V(-26,0,-43),
+            new V(-26,0,-49),new V(24,0,-34),new V(21,0,-48),new V(-4,0,-47)};
+        public static readonly V[] Lamps={
+            new V(-3.08f,0,-12),new V(3.08f,0,-12),new V(-6.8f,0,-23.7f),
+            new V(5,0,-23),new V(13,0,-19),new V(-14,0,-30),
+            new V(-4.3f,0,-35),new V(7,0,-37),new V(18,0,-37),new V(-21,0,-41)};
+        public static float Bank(float x)
+        {
+            float v=Math.Abs(x)-3.46f;
+            return -9.98f-Movement.Clamp(v*.29f,0,1)*(3.7f+1.45f*(float)Math.Sin(x*.28f));
+        }
+        public static bool OnGround(float x,float z)
+        {
+            float r=Movement.Radius;
+            if(Math.Abs(x)>Edge-r || z<South+r || z>Movement.Depth-r)return false;
+            if(Math.Abs(x)<3.46f-r)return true;
+            if(z>=-Movement.Depth+r)return Math.Abs(x)<=Movement.Width-r;
+            return z<=Bank(x)-r;
+        }
+        static bool Blocked(V p)
+        {
+            if(!OnGround(p.x,p.z))return true;
+            if(p.z>-10)return false;
+            foreach(V h in Houses)
+            {
+                float d=(h.x<0?1:-1)*(p.x-h.x);
+                if(d> -4.95f && d<1.3f && Math.Abs(p.z-h.z)<4.27f)return true;
+            }
+            foreach(V tree in Pines)if(Dist2(p,tree)<.81f)return true;
+            foreach(V lamp in Lamps)if(Dist2(p,lamp)<.34f)return true;
+            if(Dist2(p,FerryQuests.Inn)<.85f)return true;
+            if(Math.Abs(p.x-FerryQuests.Inn.x)<.74f && Math.Abs(p.z-FerryQuests.Inn.z-.88f)<.86f)return true;
+            return false;
+        }
+        static float Dist2(V a,V b){float x=a.x-b.x,z=a.z-b.z;return x*x+z*z;}
+        public static V Slide(V old,V next)
+        {
+            if(Blocked(new V(next.x,0,old.z)))next.x=old.x;
+            if(Blocked(next))next.z=old.z;
+            return next;
+        }
+        public static float CameraPitch(V origin,V behind)
+        {
+            // Lift the orbit as it crosses a roof or passes through a pine.
+            float pitch=0;
+            foreach(V h in Houses)
+            {
+                V centre=h+new V(h.x<0?-2:2,0,0);
+                V d=centre-origin;
+                float t=Movement.Clamp(V.Dot(d,behind)/V.Dot(behind,behind),0,1);
+                V p=d-behind*t;
+                float edge=Math.Max(Math.Abs(p.x)-3.1f,Math.Abs(p.z)-4.2f);
+                pitch=Math.Max(pitch,Movement.Clamp(1-edge/1.6f,0,1)*1.03f);
+            }
+            return pitch;
+        }
+    }
+}

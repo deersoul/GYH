@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: ae6cdbb034a0476eb6bd6ceccd8ecdef
+  companyName: GYH
+  productName: GYH
+  defaultScreenOrientation: 3
+  defaultScreenWidth: 1280
+  defaultScreenHeight: 720
+  fullScreenMode: 3
+  resizableWindow: 1
+  runInBackground: 0
+  activeInputHandler: 0
+  m_ActiveColorSpace: 0
+  applicationIdentifier:
+    Standalone: com.gyh.ferry
+    Android: com.gyh.ferry
+  bundleVersion: 0.1.0
+  androidMinSdkVersion: 26

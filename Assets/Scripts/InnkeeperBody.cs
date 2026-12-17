@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Mathf;
+using V3=UnityEngine.Vector3;
+
+// Build the rig and its indexed cloth surfaces once. The cloth solver updates a sparse displacement grid.
+sealed partial class InnkeeperBody : MonoBehaviour
+{
+    const float Tau=PI*2;
+    static readonly V3 X=V3.right,Y=V3.up,Z=V3.forward;
+    enum Cloth { Jade, Wine, Ivory, Brocade, Gold, Cord, Skin, Nail, Stone }
+    readonly List<Transform> bones=new List<Transform>();
+    readonly List<V3> pivots=new List<V3>();
+    readonly List<V3> points=new List<V3>(), uv=new List<V3>();
+    readonly List<BoneWeight> weights=new List<BoneWeight>();
+    readonly List<int> indices=new List<int>();
+    readonly List<Vector2Int> seams=new List<Vector2Int>();
+    Mesh mesh;
+    Material material;
+    int hips,chest;
+    readonly int[] upper=new int[2],lower=new int[2],hand=new int[2];
+    BoneWeight binding;
+    int Joint(string name,V3 at,int parent=-1)
+    {
+        var node=new GameObject(name).transform;
+        node.SetParent(parent<0?transform:bones[parent],false);
+        node.localPosition=at-(parent<0?V3.zero:pivots[parent]);
+        bones.Add(node);
+        pivots.Add(at);
+        return bones.Count-1;
+    }
+    void Bind(int a,int b=0,float mix=0)
+    {
+        mix=Clamp01(mix);
+        binding=new BoneWeight {boneIndex0=a,boneIndex1=b,weight0=1-mix,weight1=mix};
+    }
+    static float Ease(float a,float b,float t) {return SmoothStep(0,1,InverseLerp(a,b,t));}
+    static V3 Ring(float a) {return new V3(Sin(a),0,Cos(a));}
+    void Grid(Cloth type,int cols,int rows,Func<float,float,V3> point,bool loop=true,float repeat=1,Sheet panel=default,float from=0,float to=1)
+    {
+        for(int j=0;j<=rows;j++)
+        {
+            float v=(float)j/rows;
+            if(loop)seams.Add(new Vector2Int(points.Count,points.Count+cols));
+            for(int i=0;i<=cols;i++)
+            {
+                float u=(float)i/cols;
+                int k=points.Count;
+                points.Add(point(u,v));
+                weights.Add(binding);
+                lookup.Add(panel.rows==0?rigidMap:panel.Map(u,Lerp(from,to,v)));
+                uv.Add(new V3(u*repeat,v,(int)type));
+                if(i==0 || j==0)continue;
+                indices.Add(k-cols-2); indices.Add(k-cols-1);indices.Add(k);
+                indices.Add(k-cols-2); indices.Add(k);indices.Add(k-1);
+            }
+        }
+    }
+    void Bead(Cloth type,V3 at,float x,float y,float z,int n=12)
+    {
+        Grid(type,n,8,(u,v)=>{
+            float a=Tau*u,b=(v-.5f)*3.139f;
+            return at+new V3(x*Cos(b)*Sin(a),y*Sin(b),z*Cos(b)*Cos(a));
+        });
+    }
+    V3 Skirt(float u,float h)
+    {
+        float a=(u-.5f)*Tau;
+        float gather=.58f*Sin(5*a-2*h)+.32f*Cos(9*a+3*h);
+        float fold=Sin(22*a+gather+.88f*h)+.38f*Sin(39*a-1.7f*h);
+        float r=.161f+.282f*Sin(1.43f*h)+(.007f+.011f*h)*fold+.018f*gather*h;
+        return new V3(Sin(a)*r,1.12f-1.038f*h+h*h*(.013f*gather+.004f*fold),Cos(a)*r*.91f-.023f*h);
+    }
+    void Dress()
+    {
+        Func<float,float,V3> pleat=(u,h)=>{
+            Bind(0,hips,Ease(0,.74f,1-h));return Skirt(u,h);
+        };
+        skirt=Weave(Part.Skirt,12,6,pleat);
+        Grid(Cloth.Wine,128,23,(u,v)=>pleat(u,1-v),true,5,skirt,1,0);
+        Bind(0);
+        Grid(Cloth.Brocade,128,4,(u,v)=>Skirt(u,.968f+.031f*v)+Ring((u-.5f)*Tau)*.0035f,true,8,skirt,.968f,.999f);
+        Grid(Cloth.Cord,128,3,(u,v)=>Skirt(u,1)-Y*(.031f*v)-Ring((u-.5f)*Tau)*(.009f*v),true,1,skirt,1,1);
+        Grid(Cloth.Gold,128,1,(u,v)=>Skirt(u,.966f+v*.004f)+Ring((u-.5f)*Tau)*.002f,true,1,skirt,.966f,.97f);
+        Bind(hips);
+        Grid(Cloth.Brocade,72,4,(u,v)=>new V3((.215f-.023f*v)*Sin(u*Tau),1.031f+.083f*v,(.197f-.019f*v)*Cos(u*Tau)),true,3);
+        Grid(Cloth.Jade,72,24,(u,v)=>{
+            Bind(hips,chest,Ease(0,.76f,v));
+            return Jacket((u-.5f)*Tau,v);
+        },true,3);
+        Bind(chest);
+        foreach(int s in new[]{-1,1})
+        {
+            Grid(Cloth.Brocade,8,28,(u,v)=>Collar(s,u,v),false);
+            Grid(Cloth.Ivory,4,28,(u,v)=>Collar(s,.4f+.54f*u,v)+Ring(s*.69f)*.0025f,false);
+            Grid(Cloth.Gold,1,28,(u,v)=>Collar(s,.07f+.034f*u,v)+Ring(s*.67f)*.002f,false);
+        }
+        Grid(Cloth.Ivory,34,4,(u,v)=>Neck(u,.4f+.54f*v),false);
+        Ribbons();
+    }
+    static V3 Jacket(float a,float v)
+    {
+        float gather=.003f*Sin(13*a+v*5)+.002f*Sin(21*a-8*v);
+        float width=.176f+.038f*Sin(2.69f*v)-.121f*Ease(.70f,1,v)+gather;
+        float depth=.159f+.039f*Sin(PI*v)-.094f*Ease(.66f,1,v)+gather;
+        return new V3(width*Sin(a),1.094f+.327f*v+.004f*Sin(a*5)*(1-v)-.019f*Ease(.76f,1,v)*Max(0,Cos(a)),depth*Cos(a)-.018f*v);
+    }
+    static V3 Neck(float t,float u)
+    {
+        return Ring(1.51f+t*(Tau-3.02f))*(.082f-.025f*u)-Z*.016f+Y*(1.391f+.038f*u);
+    }
+    V3 Collar(int s,float u,float v)
+    {
+        float t=.16f+.84f*v;
+        float a=s*(-.46f+1.18f*v+.76f*Ease(.63f,1,v)+(.5f-u)*(.32f+.14f*v));
+        V3 p=Jacket(a,t)+Ring(a)*(s>0?.014f:.006f);
+        return V3.Lerp(p,Neck(s>0?0:1,u),Ease(.77f,1,v));
+    }
+    void Ribbons()
+    {
+        V3 root=new V3(.075f,1.18f,.199f);
+        Bind(chest);
+        for(int i=0;i<2;i++)
+        {
+            int s=i*2-1;
+            Func<float,float,V3> tail=(u,v)=>{
+                float h=v*(i==0?.42f:.33f);
+                return root+new V3((u-.5f)*.049f+v*(s*.062f+.021f*Sin(6*v)),-h,
+                    .02f-.013f*i+.01f*Sin(u*PI)+.114f*v-.009f*Sin(v*Tau)-i*.035f*v);
+            };
+            ribbons[i]=Weave(Part.Ribbon,2,7,tail);
+            Grid(Cloth.Cord,6,24,tail,false,1,ribbons[i]);
+            Grid(Cloth.Cord,5,22,(u,v)=>{
+                float a=PI*v;
+                return root+new V3(s*(.013f+.092f*Sin(a)),.032f*Sin(a)+(.043f+.014f*Sin(a))*(u-.5f),
+                    .017f-.026f*Cos(a)-.016f*Sin(a)+.006f*Sin(PI*u));
+            },false);
+        }
+        Bead(Cloth.Cord,root+Z*.028f,.026f,.025f,.017f);
+        Bead(Cloth.Gold,root+Z*.043f,.015f,.015f,.005f);
+        Bead(Cloth.Stone,root+Z*.046f,.011f,.011f,.006f);
+        V3 hook=new V3(-.073f,1.061f,.183f);
+        Bind(hips);
+        V3 pendant=hook-Y*.193f+Z*.067f;
+        V3 fringe=pendant-Y*.19f+Z*.062f-X*.021f;
+        cord=Weave(Part.Cord,1,9,(u,v)=>v<.5f?V3.Lerp(hook,pendant,2*v):V3.Lerp(pendant,fringe,v*2-1));
+        Thread(Cloth.Gold,hook,pendant,.003f,.003f,0,.5f);
+        rigidMap=cord.Map(0,.5f);
+        Bead(Cloth.Gold,pendant,.023f,.024f,.011f,32);
+        Bead(Cloth.Stone,pendant+Z*.007f,.018f,.019f,.01f,32);
+        // A small granulated rim on the jade setting.
+        for(int i=0;i<24;i++)
+        {
+            float a=i*Tau/24;
+            V3 stud=pendant+Z*.0074f+X*(.020f*Sin(a))+Y*(.021f*Cos(a));
+            float r=i%6==0?.00175f:.00104f;
+            Bead(Cloth.Gold,stud,r,r,r,8);
+        }
+        Thread(Cloth.Gold,pendant,pendant-Y*.034f+Z*.011f-X*.004f,.004f,.006f,.5f,.59f);
+        rigidMap=cord.Map(0,.59f);
+        Bead(Cloth.Gold,pendant-Y*.034f+Z*.011f-X*.004f,.013f,.012f,.013f,24);
+        Grid(Cloth.Gold,24,4,(u,v)=>pendant-Y*(.036f+.004f*v)+Z*.011f-X*.004f+
+            Ring(Tau*u)*(.0134f+.0006f*Sin(v*PI)));
+        rigidMap=Vector4.zero;
+    }
+    // Sweep from the shoulder over a rounded elbow to the sloping baerae and cuff.
+    void Arm(int id,int s)
+    {
+        V3 shoulder=new V3(s*.154f,1.327f,-.012f);
+        V3 elbow=new V3(s*.261f,.988f,.055f);
+        V3 wrist=new V3(s*.106f,1.019f+s*.021f,.289f+s*.018f);
+        upper[id]=Joint("Shoulder "+s,shoulder,chest);
+        lower[id]=Joint("Elbow "+s,elbow,upper[id]);
+        hand[id]=Joint("Wrist "+s,wrist,lower[id]);
+        V3 d1=(elbow-shoulder).normalized,d2=(wrist-elbow).normalized;
+        V3 side=V3.Cross(d1,d2).normalized;
+        Func<float,float,V3> sleeve=(u,t)=>{
+            float k=Ease(.33f,.72f,t);
+            Bind(upper[id],lower[id],k);
+            if(t<.21f)Bind(chest,upper[id],Ease(.015f,.21f,t));
+            V3 a=V3.LerpUnclamped(shoulder,elbow,(t-.04f)/.51f);
+            V3 b=V3.LerpUnclamped(elbow,wrist,(t-.55f)/.45f);
+            V3 center=V3.Lerp(a,b,Ease(.39f,.69f,t));
+            V3 tangent=V3.Slerp(d1,d2,k);
+            V3 down=V3.Cross(tangent,side).normalized;
+            float angle=u*Tau;
+            float fold=.005f*Cos(7*angle-5*t)+.0038f*Cos(11*angle+3*t)
+                +.006f*Sin(t*61+2*Cos(angle))*Sin(PI*t);
+            fold*=1-.85f*Ease(.77f,.97f,t);
+            float cap=Sqrt(1-Pow(1-Clamp01(t/.21f),2));
+            float w=(.103f+.015f*Sin(PI*t)-.045f*Ease(.61f,1,t)+fold)*cap;
+            float depth=w+(.026f+.06f*Max(0,Sin(angle)))*k*(1-Ease(.68f,1,t));
+            return center+side*(w*Cos(angle))+down*(depth*Sin(angle));
+        };
+        Sheet arm=sleeves[id]=Weave(Part.Sleeve,6,6,sleeve);
+        Grid(Cloth.Jade,36,35,(u,v)=>sleeve(u,1-v*.999f),true,2,arm,1,.001f);
+        Grid(Cloth.Brocade,36,6,(u,v)=>sleeve(u,.982f-.113f*v)+
+            (side*Cos(u*Tau)+V3.Cross(d2,side)*Sin(u*Tau))*.003f,true,1,arm,.982f,.869f);
+        Grid(Cloth.Ivory,36,4,(u,v)=>sleeve(u,1-.06f*v)+
+            (side*Cos(u*Tau)+V3.Cross(d2,side)*Sin(u*Tau))*.005f,true,1,arm,1,.94f);
+        Grid(Cloth.Gold,36,1,(u,v)=>sleeve(u,.878f-.006f*v)+
+            (side*Cos(u*Tau)+V3.Cross(d2,side)*Sin(u*Tau))*.004f,true,1,arm,.878f,.872f);
+        Grid(Cloth.Brocade,36,3,(u,v)=>V3.Lerp(sleeve(u,1),wrist-d2*.032f,v));
+        Bind(hand[id]);
+        V3 aim=new V3(-s,-.15f*s,.23f).normalized;
+        V3 wide=V3.Cross(aim,Z).normalized*s;
+        V3 back=V3.Cross(wide,aim)*s;
+        Grid(Cloth.Skin,20,13,(u,v)=>{
+            float f=Clamp01(v*1.35f),cap=Cos(Ease(.72f,1,v)*1.56f),a=u*Tau;
+            return wrist+aim*(-.037f+.13f*v)+wide*((.025f+.013f*f)*Cos(a)*cap)
+                +back*((.023f+.001f*Sin(v*PI)-.011f*f)*Sin(a)*cap);
+        });
+        for(int j=0;j<4;j++)
+        {
+            float x=1.5f-j;
+            V3 basePt=wrist+aim*(.074f-.002f*x*x)+wide*(x*.017f);
+            Finger(basePt,(aim+wide*(x*.052f)).normalized,wide,back,
+                j==3?.061f:j==1?.079f:.073f,.0096f-.00044f*j,.49f+.115f*j);
+        }
+        V3 thumb=(wide*.67f+aim*.81f-back*.23f).normalized;
+        Finger(wrist+aim*.023f+wide*.019f,thumb,V3.Cross(thumb,back).normalized,back,.071f,.0123f,.72f);
+    }
+    void Finger(V3 start,V3 aim,V3 wide,V3 back,float length,float width,float bend)
+    {
+        Func<float,float,V3> digit=(u,t)=>{
+            float a=t*bend,cap=Cos(1.55f*Ease(.91f,1,t));
+            V3 center=start+(aim*Sin(a)+back*(Cos(a)-1))*(length/bend);
+            V3 n=back*Cos(a)+aim*Sin(a);
+            float r=width*cap*(1-.215f*t+.035f*Cos(t*5*PI));
+            return center+(wide*Sin(u*Tau)+n*(.93f*Cos(u*Tau)))*r;
+        };
+        Grid(Cloth.Skin,12,13,digit);
+        Grid(Cloth.Nail,6,4,(u,v)=>{
+            float t=.825f+.085f*(2*v-1)*(1-.22f*Pow(2*u-1,2));
+            return digit((u-.5f)*.205f,t)+back*.00058f;
+        },false);
+    }
+
+    public static InnkeeperBody Create(Transform parent,V3 location)
+    {
+        var obj=new GameObject("주모");
+        obj.transform.SetParent(parent,false);
+        obj.transform.SetPositionAndRotation(location,Quaternion.Euler(0,109.44f,0));
+        var rig=obj.AddComponent<InnkeeperBody>();
+        rig.Build();
+        return rig;
+    }
+    void Build()
+    {
+        Joint("Root",V3.zero);
+        hips=Joint("Waist",Y*.98f,0);
+        chest=Joint("Chest",Y*1.103f,hips);
+        Dress();
+        Arm(0,-1); Arm(1,1);
+        mesh=new Mesh{name="Innkeeper hanbok"};
+        mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetUVs(1,lookup);mesh.SetTriangles(indices,0);
+        mesh.RecalculateNormals();
+        var normals=mesh.normals;
+        foreach(var seam in seams)
+            normals[seam.x]=normals[seam.y]=(normals[seam.x]+normals[seam.y]).normalized;
+        mesh.normals=normals;
+        mesh.boneWeights=weights.ToArray();
+        var bind=new Matrix4x4[bones.Count];
+        for(int i=0;i<bind.Length;i++)bind[i]=bones[i].worldToLocalMatrix*transform.localToWorldMatrix;
+        mesh.bindposes=bind;
+        material=new Material(Resources.Load<Shader>("InnkeeperSilk"));
+        material.SetTexture("_Silks",Resources.Load<Texture2D>("GuideSilk"));
+        var skin=gameObject.AddComponent<SkinnedMeshRenderer>();
+        skin.sharedMesh=mesh;skin.bones=bones.ToArray();skin.rootBone=bones[0];
+        skin.sharedMaterial=material;
+        skin.localBounds=new Bounds(Y*.9f,new V3(1.7f,2.1f,1.9f));
+        skin.quality=SkinQuality.Bone2;
+        lookup.Clear();lookup.TrimExcess();
+        pose=new Matrix4x4[bones.Count];
+        lengths=new float[constraints.Count];
+        material.SetVectorArray(FabricMotion,offsets);
+        BuildFringe();
+        mesh.UploadMeshData(true);
+        points.Clear();points.TrimExcess();uv.Clear();uv.TrimExcess();
+        weights.Clear();weights.TrimExcess();indices.Clear();indices.TrimExcess();
+        Debug.Log("GYH innkeeper "+mesh.vertexCount+" vertices, "+bones.Count+" joints");
+    }
+    public void Mirror(bool state){material.SetFloat("_MirrorPass",state?1:0);}
+    public V3 Head {get{return bones[chest].TransformPoint(new V3(0,.487f,.013f));}}
+    public float Bow {get{return bow;}}
+    public float Reach {get{return gesture;}}
+    public float Lean {get;private set;}
+    public float Voice {get;private set;}
+    float gesture,bow,attention;
+    public void Pose(float t,float elapsed,bool talking,bool detail,bool thanks,float dt,bool near)
+    {
+        float breath=Sin(t*1.73f)+.22f*Sin(t*3.46f-.63f);
+        float shift=Sin(t*.79f+.51f*Sin(t*.44f));
+        float f=1-Exp(-9*dt);
+        attention=Lerp(attention,talking?1:0,f);
+        float speak=talking && !thanks?Ease(.02f,.32f,elapsed)*(1-Ease(3.85f,4.28f,elapsed)):0;
+        float beat=.5f+.5f*Sin(4.1f*elapsed+.7f*Sin(elapsed*3.2f));
+        float open=detail?1:.26f;
+        gesture=Lerp(gesture,open*speak*(.77f+.23f*beat),f);
+        bow=Lerp(bow,thanks?Ease(.05f,.5f,elapsed)*(1-Ease(.66f,1.48f,elapsed)):0,f);
+        float syllable=(.53f+.35f*Sin(18*elapsed)+.12f*Sin(29*elapsed))*(.74f+.26f*Sin(5.57f*elapsed));
+        Voice=Lerp(Voice,speak*syllable,1-Exp(-32*dt));
+        float sway=shift*(1-.65f*attention);
+        bones[hips].localPosition=pivots[hips]+X*(.014f*sway-.014f*gesture)+Y*(.003f*breath-.012f*bow)-Z*(.026f*bow);
+        bones[hips].localRotation=Quaternion.Euler(0,1.7f*sway,-.9f*sway);
+        Lean=1+.67f*breath+7*bow+gesture*2.3f;
+        bones[chest].localRotation=Quaternion.Euler(Lean,-6*gesture+1.6f*Sin(.82f*t),1.9f*sway);
+        for(int i=0;i<2;i++)
+        {
+            int s=2*i-1;
+            float lift=i==1?gesture:0;
+            bones[upper[i]].localRotation=Quaternion.Euler(-2-.9f*breath-12*lift,0,s*(1.1f+5*lift+.85f*Sin(t*1.19f)));
+            bones[lower[i]].localRotation=Quaternion.Euler(2-.66f*breath-22*lift,29*lift,s*1.2f*sway);
+            bones[hand[i]].localRotation=Quaternion.Euler(-5+107*lift,-7*lift+2*sway,-4*s-9*lift);
+        }
+        Simulate(t,dt,near);
+    }
+    void OnDestroy(){ Destroy(fringeMesh);Destroy(material);Destroy(mesh); }
+}

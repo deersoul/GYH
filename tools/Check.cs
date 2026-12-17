@@ -1,0 +1,515 @@
+using System;
+using GYH;
+
+static class Check
+{
+    static void Require(bool ok,string message)
+    {
+        if (!ok) { Console.Error.WriteLine("FAIL: "+message); throw new Exception(message); }
+    }
+    static void Near(float a,float b,string message)
+    {
+        Require(Math.Abs(a-b)<.003f,message+": "+a+" vs "+b);
+    }
+    static void CheckFace()
+    {
+        var g=new Guide();
+        var m=new Movement();
+        g.Pose(m);
+        int n=g.Count;
+        var original=(V[])g.Points.Clone();
+        g.Webtoon=true;
+        g.Pose(m);
+        Require(g.Count==n,"style switch topology");
+        float difference=0;
+        for(int i=0;i<n;i++)
+            if((int)g.Surface[i].z==20)
+                difference=Math.Max(difference,(original[i]-g.Points[i]).Length);
+        Require(difference>.003f && difference<.015f,"webtoon face sculpt");
+        g.Webtoon=false;
+        g.Pose(m);
+        for(int i=0;i<n;i++)
+            if((int)g.Surface[i].z==20)
+                Require((original[i]-g.Points[i]).Length<.00001f,"restored face cache");
+        g.Webtoon=true;
+        g.Sculpted=true;
+        g.Pose(m);
+        Require(g.Count<n && g.Smooth.Length>=g.Count,"compact sculpt geometry");
+        int compact=g.Count;
+        for(int i=0;i<compact;i++)
+            Require((int)g.Surface[i].z!=20,"old face excluded");
+        for(int i=0;i<50;i++) m.Tick(.02f,0,0,false,false);
+        g.Pose(m);
+        Require(g.Blink<.05f && g.Gaze>.008f,"idle gaze");
+        for(int i=0;i<71;i++) m.Tick(.02f,0,0,false,false);
+        g.Pose(m);
+        Require(g.Blink>.95f,"closed eyelid");
+        for(int i=0;i<10;i++) m.Tick(.02f,0,0,false,false);
+        g.Pose(m);
+        Require(g.Blink<.05f,"eye opens");
+        for(int i=0;i<60;i++)
+        {
+            m.Tick(1f/60,1,.2f,false,i==0);
+            g.Pose(m);
+            Near(g.CollarUp.Length,1,"collar up");
+            Near(g.CollarForward.Length,1,"collar forward");
+            Near(V.Dot(g.CollarForward,g.CollarUp),0,"collar axes");
+            float reach=(g.CollarAnchor-g.Face).Length;
+            Require(reach>.145f && reach<.189f,"neck span");
+            Require(g.Count==compact,"stable sculpt topology");
+            for(int j=0;j<compact;j++)
+                if((int)g.Surface[j].z==25)
+                    Require((g.CollarAnchor-g.Points[j]).Length<.0001f,"legacy neck hidden");
+        }
+        g.Sculpted=false;
+        g.Pose(m);
+        Require(g.Count==n,"legacy topology restored");
+        Console.WriteLine("PASS portrait switch, gaze, blink and collar attachment through roll");
+    }
+    static void CheckBodyTransform()
+    {
+        var local=new Guide {LocalBody=true,Sculpted=true,Webtoon=true};
+        var world=new Guide {Sculpted=true,Webtoon=true};
+        var e=new Encounter();
+        for(int k=0;k<60;k++)
+        {
+            e.Tick(1f/60,k<35?1:-1,.2f,false,k==3,k>36);
+            local.Pose(e.Player,e);
+            world.Pose(e.Player,e);
+            Require(world.Count-(world.GhostEnd-world.GhostStart)==local.Count && local.BodyCount<local.GhostStart,"invalid body stream");
+            for(int i=0;i<local.Count;i+=7)
+            {
+                V p=local.Points[i];
+                if(i<local.BodyCount)p=local.BodyOrigin+local.BodyRight*p.x+local.BodyUp*p.y+local.BodyNorth*p.z;
+                Require((p-world.Points[i<local.GhostStart?i:i+world.GhostEnd-world.GhostStart]).Length<.00001f,"body transform");
+            }
+        }
+        Console.WriteLine("PASS local and world body streams during roll, turn and cast");
+    }
+    static void CheckSkills()
+    {
+        foreach(int hz in new[]{20,30,60,90,120,144})
+        {
+            float dt=1f/hz;
+            var f=new Encounter();
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.State==ActionState.Waiting && f.LotusCooldown==0 && f.OutOfReach>0,"wasted lotus");
+            f.Ghost=f.Player.Position+new V(Encounter.LotusRadius,0,0);
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.Spirit==96 && f.LotusCasts==1 && f.BrandCooldown==0,"area boundary");
+            // Hold the boss in recovery to isolate both clocks from player death.
+            f.State=ActionState.Recovery;
+            f.Remaining=10;
+            for(int i=1;i<7*hz;i++)
+            {
+                f.Tick(dt,0,0,false,false,false,true,i>=hz);
+                if(i==hz) Near(f.BrandCooldown-f.LotusCooldown,1,"separate timers");
+                if(i==hz*2)Require(f.BurnTicks==1,"early burn");
+                if(i==hz*5)Require(f.BurnTicks==4,"missing burn");
+            }
+            Require(f.LotusCasts==1 && f.BrandCasts==1 && f.BurnTicks==5 && f.Spirit==76,"repeat skill");
+            Near(f.LotusCooldown,0,"lotus ready at seven seconds");
+            Near(f.BrandCooldown,1,"brand countdown");
+            f.Tick(dt,0,0,false,false,false,true,true);
+            Require(f.LotusCasts==2 && f.BrandCasts==1,"independent recast");
+            for(int i=1;i<hz;i++)f.Tick(dt,0,0,false,false,false,false,true);
+            f.Tick(dt,0,0,false,false,false,false,true);
+            Require(f.BrandCasts==2,"brand ready at seven seconds");
+            f=new Encounter{Spirit=4};
+            f.Tick(.01f,0,0,false,true,false,true,true);
+            Require(f.BrandCasts+f.LotusCasts==0,"skill during roll");
+            f.Tick(.56f,0,0,false,false,false);
+            f.Tick(.25f,0,0,false,false,false,false,true);
+            Require(f.State==ActionState.Cleared && f.BurnTicks==1 && f.BurnsLeft==0,"burn finisher");
+            f=new Encounter();
+            f.Ghost=f.Player.Position;
+            f.Tick(.1f,0,0,false,false,false,true,true,.04f);
+            Near(f.LotusCooldown,6.9f,"lotus clock during impact");
+            Near(f.BrandCooldown,6.9f,"burn clock during impact");
+            f.Tick(1.05f,0,0,false,false,false);
+            Require(f.OarBeats==3 && f.Waves==1 && f.Health==65,"three oar beats");
+        }
+        Console.WriteLine("PASS: radial damage, five burns, two 7s clocks, post-roll kill, three knocks");
+    }
+    static void WalkTo(Encounter f,float x,float z)
+    {
+        for(int i=0;i<600;i++)
+        {
+            V d=new V(x,0,z)-f.Player.Position;
+            if(d.Length<.1f)return;
+            f.Explore(1f/60,d.Unit.x,d.Unit.z,false,false);
+            Require(Riverbank.OnGround(f.Player.Position.x,f.Player.Position.z),"walk off bank");
+        }
+        throw new Exception("Blocked field path "+x+" "+z+" at "+f.Player.Position.x+" "+f.Player.Position.z);
+    }
+    static void CheckField()
+    {
+        var f=new Encounter();
+        var q=new FerryQuests();
+        f.Player.Position=FerryQuests.Arrival;
+        q.Accept(true);q.Accept(false);
+        WalkTo(f,0,-21);
+        WalkTo(f,16,-21);
+        WalkTo(f,16,-14.1f);
+        Require(q.Examine(f.Player.Position),"reach lantern on foot");
+        f.Explore(.62f,0,1,false,true);
+        Require(f.Player.Position.z<=Riverbank.Bank(f.Player.Position.x)-Movement.Radius,"roll into river");
+        WalkTo(f,16,-21);
+        WalkTo(f,0,-21);
+        WalkTo(f,0,8);
+        Require(q.Examine(f.Player.Position),"reach knot on foot");
+        WalkTo(f,0,-21);
+        WalkTo(f,0,-45);
+        WalkTo(f,0,-21);
+        WalkTo(f,FerryQuests.Arrival.x,FerryQuests.Arrival.z);
+        Require(q.TurnIn(false,f),"walk back and claim");
+        f.Explore(.62f,-1,0,false,true);
+        Require(f.Player.Position.x>FerryQuests.Inn.x,"roll through hostess");
+        f.Player.Position=new V(-8,0,-23.2f);
+        f.Explore(.62f,-1,0,false,true);
+        Require(f.Player.Position.x>Riverbank.Houses[0].x,"roll through wall");
+        Console.WriteLine("PASS: inn to reeds, dock, village and back, blocked shore and walls");
+    }
+    static void CheckQuests()
+    {
+        var visit=new Encounter(false,75);
+        var q=new FerryQuests{TotalXp=75};
+        visit.Player.Position=FerryQuests.Arrival;
+        Require(q.Nearby(visit.Player.Position)==Landmark.Inn,"arrival out of range");
+        Require(!q.Examine(FerryQuests.Lantern) && !q.TurnIn(false,visit),"unaccepted quest");
+        Require(q.Accept(false) && !q.Accept(false) && !q.TurnIn(false,visit),"side acceptance");
+        Require(!q.Examine(new V()) && q.Examine(FerryQuests.Lantern),"lantern proximity");
+        visit.Player.Position=FerryQuests.Lantern;
+        Require(!q.TurnIn(false,visit),"report away from inn");
+        visit.Player.Position=FerryQuests.Arrival;
+        Require(q.TurnIn(false,visit) && q.TotalXp==125 && visit.Hero.Level==2 &&
+            q.Potions==2 && q.Main==QuestStage.Available && !q.TurnIn(false,visit),"optional rewards");
+        Require(!q.Drink(visit) && q.Potions==2,"potion wasted at full HP");
+        visit.Health=5;
+        Require(q.Drink(visit) && visit.Health==35 && q.Potions==1,"potion heal");
+        visit.Health=101;
+        Require(q.Drink(visit) && visit.Health==105 && q.Potions==0 && !q.Drink(visit),"potion clamp");
+        q=new FerryQuests();
+        var battle=new Encounter(true);
+        Require(q.Accept(true) && !q.Accept(true),"main acceptance");
+        battle.State=ActionState.Cleared;
+        q.Record(battle);
+        Require(q.Main==QuestStage.Accepted,"practice skipped rope");
+        Require(q.Examine(FerryQuests.Rope),"rope proximity");
+        battle.State=ActionState.Fallen;
+        q.Record(battle);
+        Require(q.Main==QuestStage.Investigated && !q.TurnIn(true,visit),"failed battle paid out");
+        battle.State=ActionState.Cleared;
+        q.Record(battle);
+        visit=new Encounter(false,q.TotalXp);
+        visit.Player.Position=FerryQuests.Arrival;
+        Require(q.TurnIn(true,visit) && q.TotalXp==150 && q.Potions==3 && !q.TurnIn(true,visit) &&
+            q.Side==QuestStage.Available && !q.Accept(true),"main independent claim");
+        visit.Explore(2,0,0,false,false);
+        Require(visit.State==ActionState.Waiting && visit.Health==105,"peaceful inn");
+        Console.WriteLine("PASS: separate quest routes, prerequisites, unique claims, potion healing, level-up");
+    }
+    static void CheckExperience()
+    {
+        var progress=new HeroProgress(-1);
+        Require(progress.Total==0 && progress.Level==1 && progress.Required==100,"fresh profile");
+        progress.Gain(475);
+        Require(progress.Level==4 && progress.Current==25 && progress.Required==250,"multi-level carry");
+        foreach(int hz in new[]{20,30,60,90,120,144})
+        {
+            float dt=1f/hz;
+            var f=new Encounter(true);
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.Earned==0 && f.Hero.Total==0,"damage without kill");
+            // Finish the nearest wounded target with a burn tick.
+            f.Mobs[0].Hp=4;
+            f.Tick(.24f,0,0,false,false,false,false,true);
+            Require(f.Earned==25 && f.Alive==3 && f.BurnsLeft==0,"burn finisher");
+            f=new Encounter(true,25);
+            f.Health=72;
+            for(int j=0;j<3;j++)f.Mobs[j].Hp=8;
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.Alive==1 && f.LastAward==75 && f.Earned==75 && f.Hero.Level==2 &&
+                f.Hero.Current==0 && f.Hero.MaxHealth==105 && f.Health==77,"three kills and level-up");
+            f.Tick(.5f,0,0,false,false,false,true);
+            Require(f.Earned==75,"repeated dead target");
+            var retry=new Encounter(true,f.Hero.Total);
+            Require(retry.StartingLevel==2 && retry.Health==105 && retry.Earned==0,"retry");
+            f=new Encounter(true);
+            f.Ghost=f.Player.Position;
+            f.Spirit=8;
+            foreach(var mob in f.Mobs){mob.Hp=8;mob.Position=f.Player.Position;}
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.Finished && f.Earned==200 && f.LastAward==200 && f.Hero.Current==100,"final simultaneous kill");
+            f.Tick(8,0,0,false,false,true,true,true);
+            Require(f.Earned==200,"repeated victory");
+            f=new Encounter(true,f.Hero.Total);
+            for(int k=0;k<hz*40 && !f.Finished;k++)
+                f.Tick(dt,0,0,false,f.State==ActionState.Warning && f.Remaining<.22f,true,k==0);
+            Require(f.State==ActionState.Cleared && f.Hero.Total==400 && f.Earned==200 &&
+                f.Hero.Level==3 && f.Hero.Current==150 && f.Hero.Required==200,"next fight");
+            f=new Encounter(true);
+            f.Mobs[0].Hp=8;
+            f.Tick(dt,0,0,false,false,false,true);
+            f.Tick(45,0,0,false,false,false);
+            Require(f.State==ActionState.Fallen && f.Hero.Total==25 && f.Earned==25,"defeat keeps kills");
+        }
+        Console.WriteLine("PASS: XP, kill credit, multi-kill, next fight, level carry and defeat at 6 rates");
+    }
+    static void CheckMobFight()
+    {
+        foreach(int hz in new[]{20,30,60,90,120,144})
+        {
+            float dt=1f/hz;
+            var f=new Encounter(true);
+            f.Tick(3,0,0,false,false,false);
+            Require(f.State==ActionState.Waiting && f.Health==100 && f.Alive==4,"unsafe spawn");
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.LotusHits==3 && !f.LotusBoss && f.Spirit==120,"opening disc");
+            for(int j=0;j<4;j++)Require(f.Mobs[j].Hp==(j==3?32:8),"incorrect opening hp");
+            f.Tick(.51f,0,0,false,false,false,true);
+            Require(f.LotusCasts==1 && f.Mobs[0].Hp==8,"double hit");
+            f=new Encounter(true);
+            f.Ghost=f.Player.Position+new V(3,0,0);
+            f.Mobs[0].Position=f.Player.Position+new V(0,0,4);
+            f.Mobs[1].Position=f.Player.Position+new V(-4.001f,0,0);
+            f.Mobs[2].Position=f.Player.Position+new V(0,0,-3.6f);
+            f.Mobs[3].Position=f.Player.Position;
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.Spirit==96 && f.LotusHits==4 && f.Mobs[0].Hp==8 && f.Mobs[1].Hp==32 &&
+                f.Mobs[2].Hp==8 && f.Mobs[3].Hp==8,"boundary, rear, center, boss");
+            f=new Encounter(true);
+            f.Tick(.21f,0,0,false,false,false,false,true);
+            int marked=f.BrandTarget;
+            Require(marked>=0 && f.Mobs[marked].Hp==28 && f.Spirit==120,"mob brand");
+            f.Mobs[marked].Position=new V(-5,0,4);
+            f.Tick(1.02f,0,0,false,false,false);
+            Require(f.Mobs[marked].Hp==24 && f.Mobs[1].Hp==32,"brand changed targets");
+            f=new Encounter(true);
+            f.Tick(4,0,0,false,false,false,true);
+            Require(f.Health<100 && f.Health>0,"no mob attack");
+            foreach(bool evade in new[]{true,false})
+            {
+                f=new Encounter(true);
+                f.Tick(dt,0,0,false,false,false,true);
+                var attacker=f.Mobs[0];
+                attacker.Strike=f.Player.Position;
+                attacker.Warning=.125f;
+                for(int n=0;n<.18f*hz;n++)
+                    f.Tick(dt,0,0,false,n==0 && evade,false);
+                Require(f.Health==(evade?100:94) && f.Dodges==(evade?1:0),"water strike dodge timing");
+            }
+            f=new Encounter(true);
+            f.Tick(dt,0,0,false,false,false,true);
+            f.Tick(.24f,0,0,false,false,false,false,true);
+            Require(f.BurnsLeft==4,"mob damage start");
+            f.Tick(1.01f,0,0,false,false,false);
+            Require(f.Alive==3 && f.BurnsLeft==0,"mark lingered after kill");
+            for(int i=0;i<hz*30 && !f.Finished;i++)
+                f.Tick(dt,0,0,false,f.State==ActionState.Warning && f.Remaining<.22f,true);
+            Require(f.State==ActionState.Cleared && f.Alive==0 && f.Spirit==0,"incomplete group victory");
+            f=new Encounter(true);
+            f.Spirit=8;
+            f.Ghost=f.Player.Position;
+            f.Tick(dt,0,0,false,false,false,true);
+            Require(f.Spirit==0 && !f.Finished && f.Earned==100,"boss death skipped living mobs");
+            for(int j=0;j<hz*15 && !f.Finished;j++)f.Tick(dt,0,0,false,false,true);
+            Require(f.State==ActionState.Cleared && f.Alive==0 && f.Earned==200,"boss-first softlock");
+        }
+        Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
+    }
+    static void Main()
+    {
+        CheckField();
+        CheckQuests();
+        CheckExperience();
+        CheckMobFight();
+        CheckSkills();
+        CheckFace();
+        CheckBodyTransform();
+        CheckGarments();
+        var ferry=new Ferry();
+        var guide=new Guide();
+        var m=new Movement();
+        guide.Pose(m);
+        int count=guide.Count;
+        Console.WriteLine("Stage {0} triangles, guide {1}",ferry.Count/3,count/3);
+        Require(count>1000 && ferry.Count>1000,"empty geometry");
+        foreach(int hz in new []{20,30,60,90,120,144})
+        {
+            m=new Movement();
+            for(int j=0;j<hz;j++) m.Tick(1f/hz,1,1,false,false);
+            Near((m.Position-new V(0,0,-4)).Length,Movement.Run,"diagonal speed");
+            m=new Movement();
+            for(int j=0;j<hz;j++) m.Tick(1f/hz,0,1,true,false);
+            Near(m.Travel,Movement.Walk,"walk");
+            m=new Movement();
+            for(int j=0;j<hz;j++)
+            {
+                m.Tick(1f/hz,0,0,false,j==0);
+                guide.Pose(m);
+                Near(guide.HeadForward.Length,1,"head forward axis");
+                Near(guide.HeadUp.Length,1,"head up axis");
+                Near(V.Dot(guide.HeadUp,guide.HeadForward),0,"roll head basis");
+                Require(guide.LongestArmError<.0001f,"roll arm length");
+                Require(guide.Count==count,"dynamic topology changed");
+                for(int i=0;i<count;i++)
+                {
+                    V p=guide.Points[i];
+                    Require(p.y>-.001f && p.Length<24,"invalid vertex");
+                }
+            }
+            Near(m.Position.z,-4+Movement.RollMetres,"roll distance");
+            Require(!m.Rolling && !m.Evading && m.Cooldown==0,"recovery");
+        }
+        m=new Movement();
+        m.Look((float)Math.PI/2,0,0);
+        m.Tick(.2f,0,1,false,true);
+        Require(m.Evading && m.Rolling,"dodge window");
+        m.Look(1,0,0);
+        m.Tick(.31f,-1,0,false,true);
+        Near(m.Position.z,-4,"locked direction");
+        Require(!m.Evading,"dodge end");
+        m.Tick(.1f,0,0,false,true);
+        Require(!m.Rolling && m.Cooldown>0,"blocked roll");
+        m.Tick(.3f,0,0,false,false);
+        m.Tick(.01f,0,1,false,true);
+        Require(m.Rolling,"ready again");
+        m=new Movement();
+        m.Tick(.68f,1,0,false,false);
+        m.Tick(.54f,1,0,false,true);
+        Require(m.Position.x<3.94f && m.Position.x>3.85f,"crate collision");
+        m.Tick(5,0,-1,false,false);
+        Near(m.Position.z,-Movement.Depth+Movement.Radius,"edge walk");
+        m.Tick(.55f,0,-1,false,true);
+        Near(m.Position.z,-Movement.Depth+Movement.Radius,"edge roll");
+        var random=new Random(113);
+        for(int j=0;j<12000;j++)
+        {
+            m.Look(.012f,0,0);
+            m.Tick(.06f,random.Next(-1,2),1,false,j%15==0);
+            V p=m.Position;
+            Require(Math.Abs(p.x)<=Movement.Width-Movement.Radius && Math.Abs(p.z)<=Movement.Depth-Movement.Radius,"boundary");
+            foreach(var a in Movement.Crates)
+                Require(Math.Abs(p.x-a.x)>=1.0699f || Math.Abs(p.z-a.z)>=1.0699f,"crate");
+        }
+        foreach(float pitch in new []{.24f,.45f,.92f})
+        foreach(float zoom in new []{4.6f,6.35f,8.2f})
+        {
+            m=new Movement { Pitch=pitch,Zoom=zoom };
+            var forward=(m.Target-m.Eye).Unit;
+            var up=V.Cross(forward,new V(1,0,0));
+            for(int k=0;k<2;k++)
+            {
+                V q=m.Position+new V(0,2*k,0)-m.Eye;
+                Require(Math.Abs(V.Dot(q,up)/V.Dot(q,forward))<.4f,"camera crop");
+            }
+        }
+        Console.WriteLine("PASS: speed, 6 frame rates, pose, roll, cooldown, camera, 12000 collision steps");
+        var strafe=new Encounter();
+        for(int i=0;i<78;i++)
+        {
+            strafe.Tick(1f/60,1,-1,false,false,true);
+            guide.Pose(strafe.Player,strafe);
+            Require(guide.LongestArmError<.0001f,"casting arm length");
+            if(i>12)
+            {
+                V target=(strafe.Ghost-strafe.Player.Position).Unit;
+                V facing=new V(0,0,1).Turn(strafe.Player.Facing);
+                Require(V.Dot(target,facing)>.97f,"lost target while strafing");
+            }
+            if(i==4) Require(strafe.Charms[0].Windup>0 && strafe.Hits==0,"early charm");
+            if(i==10) Require(strafe.Charms[0].Windup==0 && strafe.Charms[0].Live,"release");
+        }
+        Console.WriteLine("PASS: joint lengths, charm windup, release and aim while strafing");
+        foreach(int hz in new[]{20,30,60,90,120,144})
+        {
+            float dt=1f/hz;
+            var fight=new Encounter();
+            fight.Tick(5,0,0,false,false,false);
+            Require(fight.Health==100 && fight.State==ActionState.Waiting,"safe arrival");
+            fight.Tick(dt,0,0,false,false,true);
+            Require(fight.Casts==1 && fight.Hits==0,"charm flight");
+            fight.Tick(.65f,0,0,false,false,false);
+            Require(fight.Hits==1 && fight.Spirit==112,"one hit per cast");
+            fight.Tick(10,0,0,false,false,false);
+            Require(fight.Health==0 && fight.State==ActionState.Fallen,"failed attempt");
+            fight.Tick(1,1,1,false,true,true);
+            Require(fight.Casts==1 && fight.Hits==1,"finished state frozen");
+
+            fight=new Encounter();
+            fight.Ghost=fight.Player.Position+new V(0,0,2);
+            fight.Tick(.92f,0,0,false,false,false);
+            Require(fight.State==ActionState.Warning,"attack warning");
+            fight.Tick(.2f,1,0,false,true,false);
+            Require(fight.Player.Evading && fight.Health==100 && fight.Dodges==1,"roll through wave");
+            Require((fight.Player.Position-fight.Center).Length<Encounter.Radius,"dodge inside radius");
+
+            fight=new Encounter();
+            guide.Pose(fight.Player,fight);
+            int battleCount=guide.Count;
+            for(int i=0;i<30*hz && !fight.Finished;i++)
+            {
+                bool evade=fight.State==ActionState.Warning && fight.Remaining<.23f;
+                fight.Tick(dt,0,0,false,evade,true);
+                if(i%6==0 || fight.Finished)
+                {
+                    guide.Pose(fight.Player,fight);
+                    Require(guide.Count==battleCount,"combat mesh topology");
+                }
+            }
+            Require(fight.State==ActionState.Cleared && fight.Health==105 && fight.Hero.Level==2 && fight.Dodges>=1,"victory by dodging");
+            Require(fight.Hits==15 && fight.Spirit==0,"boss health");
+        }
+        Console.WriteLine("PASS: safe arrival, chase, casts, telegraph, roll timing, defeat, victory at 6 frame rates");
+    }
+    static void CheckGarments()
+    {
+        var g=new Guide();
+        g.Pose(new Movement());
+        V initialTip=g.Tassel;
+        foreach(int hz in new[]{20,30,60,90,120,144})
+        {
+            var m=new Movement();
+            g.Pose(m);
+            Near(g.HemTravel,0,"fresh drape");
+            Near((g.Tassel-initialTip).Length,0,"norigae did not reset");
+            V lastTip=g.Tassel,brakeTip=g.Tassel;
+            float swing=0,settlingSpeed=0;
+            int count=g.Count;
+            float forward=0,back=0;
+            for(int j=0;j<2*hz;j++)
+            {
+                m.Tick(1f/hz,0,j<hz?1:0,false,false);
+                g.Pose(m);
+                if(j==hz-1)brakeTip=g.Tassel;
+                if(j>hz && j<hz*1.23f)swing=Math.Max(swing,(g.Tassel-brakeTip).Length);
+                if(j>hz*1.8f)settlingSpeed=Math.Max(settlingSpeed,(g.Tassel-lastTip).Length*hz);
+                lastTip=g.Tassel;
+                Require(g.HemTravel<.35f && g.Count==count,"unstable cloth");
+                if(j>=hz && j<hz*1.21f) forward=Math.Max(forward,g.HemOffset.z);
+                if(j>hz*1.21f) back=Math.Min(back,g.HemOffset.z);
+            }
+            Require(forward>.055f && back<-.012f && g.HemTravel<.055f,"no cloth overshoot or settling");
+            V stopped=g.HemOffset;
+            g.Pose(m);
+            Near((g.HemOffset-stopped).Length,0,"duplicate pose advanced cloth");
+            Near((g.Tassel-lastTip).Length,0,"duplicate pose advanced norigae");
+            Require(swing>.04f && swing<.42f && settlingSpeed<.27f,"norigae swing or settling");
+        }
+        var combat=new Encounter();
+        g.Pose(combat.Player,combat);
+        float relaxed=g.FingerBend;
+        combat.Tick(.06f,0,0,false,false,true);
+        g.Pose(combat.Player,combat);
+        Require(g.FingerBend>relaxed && g.Focus>.36f,"draw pose");
+        combat.Tick(.1f,0,0,false,false,true);
+        g.Pose(combat.Player,combat);
+        Require(g.FingerBend<relaxed && (g.Palm-g.Fingertip).Length>.073f,"release pose");
+        Require((g.Grip-g.Lantern).Length<.42f,"handle separated");
+        combat.Hurt=.34f;
+        g.Pose(combat.Player,combat);
+        Require(g.Wince>.8f && g.Blink>.6f,"impact expression");
+        Console.WriteLine("PASS: cloth and norigae momentum, settling and reset, grip, fingers, expression");
+    }
+}

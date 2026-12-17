@@ -1,0 +1,1291 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using GYH;
+
+public sealed partial class FerryGame : MonoBehaviour
+{
+    const string ExperienceKey="GYH.Soha.TotalXp.v1";
+    Encounter fight;
+    DrownedView drowned;
+    Movement motor { get { return fight.Player; } }
+    readonly Guide guide = new Guide {LocalBody=true};
+    Camera cam;
+    Camera mirror;
+    RenderTexture reflection;
+    readonly RenderTexture[] badges=new RenderTexture[5];
+    CombatFeedback feedback;
+    Mesh stageMesh, bankMesh, playerMesh;
+    Color32[] colors;
+    Material ink;
+    int stickId=-1, cameraId=-1, castId=-1;
+    Vector2 stickOrigin, axis, lastMouse;
+    bool mouseLook, mouseAction;
+    Font korean;
+    bool smokeTest;
+    const string HeroName="윤소하";
+    bool portrait;
+    float portraitYaw;
+    Texture2D naturalFace,webtoonFace;
+    GuideHead head;
+    Ferryman keeper;
+    bool inspectKeeper;
+    float keeperYaw=.31f,keeperZoom;
+    void KeeperCamera()
+    {
+        float close=keeperZoom;
+        var center=World(fight.Ghost)+Vector3.up*Mathf.Lerp(1.42f,2.164f,close);
+        float angle=keeperYaw;
+        Vector3 dir=new Vector3(Mathf.Sin(angle),Mathf.Lerp(.104f,-.047f,close),Mathf.Cos(angle));
+        cam.nearClipPlane=.06f;
+        cam.fieldOfView=Mathf.Lerp(39,26,close);
+        cam.transform.position=center+keeper.transform.rotation*dir*Mathf.Lerp(5.78f,1.77f,close);
+        cam.transform.LookAt(center);
+    }
+
+    int style;
+    void SetStyle(int next)
+    {
+        style=next;
+        guide.Sculpted=style==0 || style==1;
+        head.Illustrate(style==0);
+        head.gameObject.SetActive(guide.Sculpted);
+        guide.Webtoon=style!=3 && webtoonFace!=null;
+        ink.SetTexture("_Portrait",guide.Webtoon?webtoonFace:naturalFace);
+        ink.SetFloat("_Webtoon",guide.Webtoon?1:0);
+    }
+    Texture2D disc;
+    GUIStyle label;
+
+    static Vector3 World(V p) { return new Vector3(p.x,p.y,p.z); }
+    // Reproducible player benchmark. Keep the HUD, reflection and bloom active,
+    // and measure between Update calls without ReadPixels or JPEG encoding.
+    sealed class FrameRun
+    {
+        const int Warm=45, Samples=240;
+        readonly double[] frame=new double[Samples], pose=new double[Samples], upload=new double[Samples];
+        readonly double[] hair=new double[Samples],cloth=new double[Samples],battle=new double[Samples];
+        readonly bool live=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhLive")>=0;
+        int index=-Warm;
+        long last;
+        static long Now {get {return System.Diagnostics.Stopwatch.GetTimestamp();}}
+        static double Ms(long ticks){return ticks*(1000.0/System.Diagnostics.Stopwatch.Frequency);}
+        static void Report(string label,double[] data)
+        {
+            System.Array.Sort(data);
+            double sum=0;
+            int slow=0;
+            foreach(double a in data){sum+=a;if(a>25)slow++;}
+            Debug.LogFormat("GYH timings {0} mean={1:F2} p50={2:F2} p95={3:F2} p99={4:F2} max={5:F2} over25={6}",label,
+                sum/Samples,data[Samples/2],data[Samples*95/100],data[Samples*99/100],data[Samples-1],slow);
+        }
+        public void Step(FerryGame game)
+        {
+            long now=Now;
+            if(index>0)frame[index-1]=Ms(now-last);
+            last=now;
+            if(index>=Samples)
+            {
+                Debug.LogFormat("GYH timings {0}x{1}, vsync={2}, vertices={3}",Screen.width,Screen.height,QualitySettings.vSyncCount,game.guide.Count);
+                Report("frame",frame); Report("pose",pose); Report("upload",upload);
+                Report("hair",hair); Report("garments",cloth); Report("battle",battle);
+                game.smokeTest=true;
+                Application.Quit();
+                return;
+            }
+            int k=index<0?index+Warm:index;
+            float angle=Mathf.Floor(k/12f)*2.49f+2;
+            game.fight.Tick(live?Mathf.Min(.1f,Time.deltaTime):1f/60,Mathf.Cos(angle),Mathf.Sin(angle),false,k%60==15,k%60>=36);
+            long a=Now;
+            game.guide.Pose(game.motor,game.fight);
+            long b=Now;
+            game.Upload(game.playerMesh,game.guide);
+            game.Follow();
+            if(index>=0)
+            {
+                upload[index]=Ms(Now-b);
+                pose[index]=Ms(b-a);
+                hair[index]=Ms(game.guide.HairTicks);
+                cloth[index]=Ms(game.guide.ClothTicks);
+                battle[index]=Ms(game.guide.BattleTicks);
+            }
+            index++;
+        }
+    }
+    FrameRun frameRun;
+    AudioSource score;
+    bool quiet;
+    void StartScore()
+    {
+        // One listener for both views, one uninterrupted loop across retries.
+        cam.gameObject.AddComponent<AudioListener>();
+        score=gameObject.AddComponent<AudioSource>();
+        score.playOnAwake=false;
+        score.clip=Resources.Load<AudioClip>("MoonlitPassage");
+        score.loop=true;
+        score.spatialBlend=0;
+        quiet=PlayerPrefs.GetInt("GYH.MusicOff",0)!=0;
+        score.volume=0;
+        score.mute=quiet || smokeTest || frameRun!=null;
+        if(!score.clip){Debug.LogError("GYH missing MoonlitPassage");return;}
+        score.Play();
+    }
+    void UpdateScore()
+    {
+        if(Input.GetKeyDown(KeyCode.M))
+        {
+            quiet=!quiet;
+            score.mute=quiet;
+            PlayerPrefs.SetInt("GYH.MusicOff",quiet?1:0);
+        }
+        float target=fight.State==ActionState.Waiting?.43f:.34f;
+        score.volume=Mathf.MoveTowards(score.volume,target,Time.unscaledDeltaTime*.29f);
+    }
+    void Awake()
+    {
+        Application.targetFrameRate=60;
+        smokeTest=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhSmoke")>=0;
+        bool layers=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhLayers")>=0;
+        bool ornaments=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhOrnaments")>=0;
+        bool tailor=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhTailor")>=0;
+        bool benchmark=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhFrames")>=0;
+        bool reel=tailor || ornaments || layers || System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhReel")>=0;
+        // Replays and frame measurements never load or save the player's progress.
+        fight=new Encounter(true);
+        if(!smokeTest && !benchmark && !reel) quests=LoadBook(BookKey);
+        korean=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR","Arial"},22);
+        Input.simulateMouseWithTouches=false;
+        Screen.orientation=ScreenOrientation.LandscapeLeft;
+        cam=new GameObject("Follow camera").AddComponent<Camera>();
+        cam.transform.SetParent(transform,false);
+        cam.tag="MainCamera";
+        cam.clearFlags=CameraClearFlags.SolidColor;
+        cam.backgroundColor=new Color32(7,21,40,255);
+        cam.allowMSAA=true;
+        QualitySettings.antiAliasing=4;
+        cam.gameObject.AddComponent<LanternBloom>();
+        cam.fieldOfView=47;
+        cam.farClipPlane=150;
+        cam.nearClipPlane=.4f;
+        ink=new Material(Resources.Load<Shader>("River"));
+        if(Application.isBatchMode && !ink.shader.isSupported)
+        {
+            Debug.LogError("GYH rendering check failed: unsupported River shader");
+            Application.Quit(3);
+            return;
+        }
+        ink.SetTexture("_Atlas",Resources.Load<Texture2D>("NaruMaterials"));
+        ink.SetTexture("_Bank",Resources.Load<Texture2D>("FarBank"));
+        naturalFace=Resources.Load<Texture2D>("GuideFace");
+        webtoonFace=Resources.Load<Texture2D>("GuideWebtoon");
+        head=GuideHead.Create(transform,webtoonFace,guide);
+        SetStyle(0);
+        var silk=Resources.Load<Texture2D>("GuideSilk");
+        ink.SetTexture("_Silks",silk);
+        drowned=gameObject.AddComponent<DrownedView>();
+        drowned.Setup(fight.Mobs.Length);
+        keeper=Ferryman.Create(transform,silk);
+        mirror=new GameObject("Wet deck reflection").AddComponent<Camera>();
+        mirror.enabled=false;
+        mirror.transform.SetParent(transform,false);
+        MakeBadges();
+        stageMesh=MakeMesh("Ferry landing",new Ferry(),false);
+        bankMesh=MakeMesh("River village",new Ferry(true),false);
+        transform.Find("River village").gameObject.layer=2;
+        guide.Pose(motor,fight);
+        playerMesh=MakeMesh("Spirit guide",guide,true);
+        Follow();
+        disc=new Texture2D(96,96,TextureFormat.RGBA32,false);
+        for(int y=0;y<96;y++) for(int x=0;x<96;x++)
+            disc.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(47.5f-new Vector2(x-47.5f,y-47.5f).magnitude)));
+        disc.Apply();
+        if(benchmark)
+        {
+            Application.runInBackground=true;
+            frameRun=new FrameRun();
+        }
+        else if(smokeTest) StartCoroutine(Playback());
+        else if(reel)
+        {
+            smokeTest=true;
+            StartCoroutine(MotionReel(layers,ornaments,tailor));
+        }
+        feedback=gameObject.AddComponent<CombatFeedback>();
+        feedback.Setup(cam,smokeTest || frameRun!=null || PlayerPrefs.GetInt("GYH.EffectsOff",0)!=0);
+        StartScore();
+        if(!benchmark && !reel)
+        {
+            SetupStory();
+            if(!smokeTest){Scene(true);Open(Page.Intro);}
+        }
+    }
+
+    void MakeBadges()
+    {
+        var atlas=Resources.Load<Texture2D>("Medallions");
+        var previous=RenderTexture.active;
+        var crop=new Material(Resources.Load<Shader>("Medallion"));
+        for(int i=0;i<badges.Length;i++)
+        {
+            badges[i]=new RenderTexture(256,256,0,RenderTextureFormat.ARGB32);
+            crop.SetFloat("_Index",i);
+            Graphics.Blit(atlas,badges[i],crop);
+        }
+        RenderTexture.active=previous;
+        Destroy(crop);
+    }
+    void Badge(int i,float x,float y,float r,float intensity=1)
+    {
+        GUI.color=new Color(intensity,intensity,intensity,1);
+        GUI.DrawTexture(new Rect(x-r,y-r,r*2,r*2),badges[i]);
+        GUI.color=Color.white;
+    }
+
+    // Mirror the world mesh across the boards. Render only above-deck geometry.
+    float previewClock;
+    void LateUpdate()
+    {
+        if(hostHead)
+        {
+            float dt=smokeTest?1f/24:Time.deltaTime;
+            float time=smokeTest?previewClock:Time.time;
+            if(smokeTest)previewClock+=dt;
+            hostBody.Pose(time,pageTime,Talking,page==Page.Detail,page==Page.Receipt,dt,Talking || (motor.Position-FerryQuests.Inn).Length<14f);
+            hostHead.PoseHost(time,motor.Position,Talking,quests.Main==QuestStage.Complete,hostBody,dt);
+        }
+        if(village && motor.Position.z< -23)return;
+        int w=Mathf.Clamp(Screen.width/2,256,960);
+        int h=Mathf.RoundToInt(w/cam.aspect);
+        if(h<2) return;
+        if(!reflection || reflection.width!=w || reflection.height!=h)
+        {
+            if(reflection) { reflection.Release(); Destroy(reflection); }
+            reflection=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32);
+            reflection.wrapMode=TextureWrapMode.Clamp;
+        }
+        mirror.CopyFrom(cam);
+        mirror.cullingMask&=~(1<<2); // Additive combat lights are not mirrored.
+        mirror.enabled=false;
+        mirror.allowMSAA=false;
+        mirror.transform.SetPositionAndRotation(cam.transform.position,cam.transform.rotation);
+        mirror.targetTexture=reflection;
+        mirror.backgroundColor=new Color(.022f,.041f,.066f);
+        ink.SetTexture("_Reflection",null);
+        ink.SetFloat("_MirrorPass",1);
+        head.Mirror(true);
+        if(hostHead){hostHead.Mirror(true);hostBody.Mirror(true);}
+        keeper.Mirror(true);
+        drowned.Mirror(true);
+        var previous=RenderTexture.active;
+        try { mirror.Render(); }
+        finally
+        {
+            RenderTexture.active=previous;
+            ink.SetFloat("_MirrorPass",0);
+            head.Mirror(false);
+            if(hostHead){hostHead.Mirror(false);hostBody.Mirror(false);}
+            keeper.Mirror(false);
+            drowned.Mirror(false);
+            ink.SetTexture("_Reflection",reflection);
+        }
+    }
+
+    // The off-screen check renders the 3D camera, independent of the window and HUD.
+    void FringeShot(string name,bool reel)
+    {
+        bool oldPortrait=portrait;
+        float fov=cam.fieldOfView;
+        var pos=cam.transform.position;
+        var rotation=cam.transform.rotation;
+        try
+        {
+            portrait=true;
+            var rig=hostBody.transform;
+            cam.transform.position=rig.TransformPoint(new Vector3(-.247f,.786f,1.071f));
+            cam.transform.LookAt(rig.TransformPoint(new Vector3(-.078f,.778f,.277f)));
+            cam.fieldOfView=22;
+            CaptureScene(name,reel);
+        }
+        finally
+        {
+            portrait=oldPortrait;
+            cam.transform.SetPositionAndRotation(pos,rotation);
+            cam.fieldOfView=fov;
+        }
+    }
+    void CaptureScene(string name,bool reel=false)
+    {
+        var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+        var old=RenderTexture.active;
+        var shot=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+        try
+        {
+            cam.targetTexture=target;
+            cam.Render();
+            RenderTexture.active=target;
+            shot.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+            shot.Apply();
+            string path=System.IO.Path.Combine(Application.dataPath,"..","GYH-"+name+(reel?".jpg":".png"));
+            System.IO.File.WriteAllBytes(path,reel?shot.EncodeToJPG(89):shot.EncodeToPNG());
+        }
+        finally
+        {
+            cam.targetTexture=null;
+            RenderTexture.active=old;
+            RenderTexture.ReleaseTemporary(target);
+            Destroy(shot);
+        }
+    }
+
+    void AimAtHand(bool left)
+    {
+        Vector3 center=left?World(guide.Grip):World(guide.Palm);
+        cam.nearClipPlane=.035f;
+        cam.transform.position=center+(left?new Vector3(-.36f,-.034f,.205f):new Vector3(.399f,.032f,.21f));
+        cam.transform.LookAt(center+(left?-.037f*Vector3.up:.043f*Vector3.forward));
+    }
+
+    // Deterministic real-time sample, four shots at 24 fps. Runs only on request.
+    void LayerShot(int shot,int frame)
+    {
+        float t=frame/48f;
+        bool turn=shot==0,roll=shot==1 || shot==2;
+        float x=turn?(t<.25f?1:t<.56f?-1:0):roll?(t<.25f?1:-1):.6f;
+        float z=turn?(t<.56f?0:t<.78f?1:-1):roll?.3f:-.6f;
+        fight.Tick(1f/48,x,z,false,roll && frame==12,shot==3);
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        Vector3 focus=World(motor.Position)+Vector3.up*(roll?.82f:.93f);
+        Vector3 offset=turn?new Vector3(.42f,1.13f,-3.16f):
+            shot==1?new Vector3(-.52f,.64f,-3.14f):
+            shot==2?new Vector3(2.83f,1.19f,-1.53f):new Vector3(-2.11f,.59f,-2.42f);
+        cam.transform.position=focus+offset;
+        cam.transform.LookAt(focus);
+    }
+    void OrnamentShot(int shot,int frame)
+    {
+        bool roll=shot==2,casting=shot==3;
+        float x=roll?(frame<12?1:-1):casting?.6f:frame<12?.48f:frame<24?-.54f:0;
+        float z=roll?.3f:casting?-.6f:frame<24?.84f:0;
+        fight.Tick(1f/48,x,z,false,roll && frame==12,casting);
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        Vector3 focus=World(motor.Position)+Vector3.up*(roll?.78f:shot==1?1.18f:1.06f);
+        Vector3 offset=shot==0?new Vector3(-.51f,.17f,1.36f):
+            shot==1?new Vector3(.57f,.21f,-1.44f):
+            roll?new Vector3(1.46f,.58f,2.11f):new Vector3(-.82f,.36f,1.89f);
+        cam.transform.position=focus+offset;
+        cam.transform.LookAt(focus);
+    }
+    void TailorShot(int shot,int frame)
+    {
+        portrait=shot<2;
+        float u=frame/47f;
+        if(shot==0)
+        {
+            portraitYaw=Mathf.Lerp(2.32f,-.28f,Mathf.SmoothStep(0,1,Mathf.Min(1,u*1.10f)));
+            if(frame==0)fight.Tick(.98f,0,0,false,false,false);
+            fight.Tick(1f/24,0,0,false,false,false);
+        }
+        else if(shot==1)
+        {
+            portraitYaw=1.32f-.37f*u;
+            fight.Tick(1f/48,0,0,false,false,frame>=8 && frame<=20);
+        }
+        else if(shot==2)
+        {
+            bool attack=frame>0 && !motor.Rolling;
+            fight.Tick(1f/48,attack?1:-1,attack?-.25f:.18f,false,frame==0,attack);
+        }
+        else
+        {
+            int n=frame*9/48;
+            fight.Tick(1f/48,n%2==0?1:-1,n%4<2?.34f:-.34f,false,false,false);
+        }
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        if(portrait)
+        {
+            if(shot==1)
+            {
+                cam.fieldOfView=16;
+                cam.transform.LookAt(World(guide.Face));
+            }
+            return;
+        }
+        Vector3 focus=World(motor.Position)+Vector3.up*(shot==2?.94f:1.26f);
+        Vector3 offset=shot==2?new Vector3(-.54f,.46f,-2.23f):new Vector3(-.81f,.29f,-1.1f);
+        cam.transform.position=focus+offset;
+        cam.transform.LookAt(focus);
+    }
+    System.Collections.IEnumerator MotionReel(bool layers,bool ornaments,bool tailor)
+    {
+        Application.runInBackground=true;
+        var end=new WaitForEndOfFrame();
+        for(int i=0;i<4;i++) yield return end;
+        for(int shot=0;shot<4;shot++)
+        {
+            fight=new Encounter();
+            portrait=!layers && !ornaments && !tailor && shot==0;
+            cam.nearClipPlane=.14f;
+            guide.Pose(motor,fight);
+            for(int frame=0;frame<48;frame++)
+            {
+                if(tailor || ornaments || layers)
+                {
+                    if(tailor)TailorShot(shot,frame);
+                    else if(ornaments)OrnamentShot(shot,frame);
+                    else LayerShot(shot,frame);
+                    yield return end;
+                    CaptureScene((tailor?"tailor-":ornaments?"ornaments-":"layers-")+(shot*48+frame).ToString("D3"),true);
+                    continue;
+                }
+                float t=frame/24f;
+                if(shot==0)
+                {
+                    portraitYaw=.79f-.62f*t;
+                    if(frame==0) fight.Tick(1.06f,0,0,false,false,false);
+                }
+                if(shot==2){ motor.Yaw=-1.04f;motor.Zoom=4.67f; }
+                if(shot==3){ motor.Yaw=-.47f;motor.Zoom=5.34f; }
+                bool moving=shot==2 && frame<23;
+                float rate=shot==1?.26f:1;
+                fight.Tick(rate/24,moving?-Mathf.Sin(motor.Yaw):0,moving?Mathf.Cos(motor.Yaw):0,false,shot==3 && frame==23,
+                    (shot==1 && frame>=5 && frame<14) || (shot==3 && frame<20));
+                guide.Pose(motor,fight);
+                Upload(playerMesh,guide);
+                Follow();
+                if(shot==1)
+                {
+                    cam.nearClipPlane=.08f;
+                    cam.transform.position=World(motor.Position)+new Vector3(1.06f,1.62f,.95f);
+                    cam.transform.LookAt(World(motor.Position)+new Vector3(.13f,1.36f,.277f));
+                }
+                yield return end;
+                CaptureScene("reel-"+(shot*48+frame).ToString("D3"),true);
+            }
+        }
+        Debug.Log("GYH reel complete");
+        Application.Quit(0);
+    }
+    System.Collections.IEnumerator Playback()
+    {
+        Application.runInBackground=true;
+        var end=new WaitForEndOfFrame();
+        for(int i=0;i<6;i++) yield return end;
+        Debug.Log("GYH music "+score.clip.name+" length="+score.clip.length+" loop="+score.loop+" playing="+score.isPlaying+" position="+score.timeSamples);
+        korean.RequestCharactersInTexture(HeroName,30,FontStyle.Bold);
+        foreach(char c in HeroName)
+        {
+            CharacterInfo glyph;
+            if(!korean.GetCharacterInfo(c,out glyph,30,FontStyle.Bold))
+                throw new System.Exception("Missing hero glyph "+c);
+        }
+        Debug.Log("GYH hero font ready "+HeroName);
+        score.timeSamples=score.clip.samples-score.clip.frequency/3;
+        Scene(true);
+        for(int i=0;i<3;i++)
+        {
+            introIndex=i;
+            Open(Page.Intro);
+            pageTime=3;
+            yield return end;
+            CaptureScene("intro"+i);
+        }
+        Open(Page.Play);
+        yield return end;
+        if(!hostBody.CheckDrape()) { Debug.LogError("GYH drape failed");Application.Quit(17);yield break; }
+        Debug.Log("GYH drape: 6 rates and distance reset passed");
+        Debug.Log("GYH fringe: 16 strands and capsule contacts passed");
+        yield return end;
+        CaptureScene("inn");
+        portrait=true;
+        Vector3 hostPoint=World(FerryQuests.Inn)+Vector3.up*1.56f;
+        cam.transform.position=hostPoint+new Vector3(1.125f,.042f,.21f);
+        cam.transform.LookAt(hostPoint);
+        cam.fieldOfView=25;
+        CaptureScene("host-face");
+        traveler.SetActive(false);
+        head.gameObject.SetActive(false);
+        cam.transform.position=hostPoint+new Vector3(2.88f,-.31f,-1.68f);
+        cam.transform.LookAt(hostPoint-Vector3.up*.66f);
+        cam.fieldOfView=35;
+        bool film=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhHostReel")>=0;
+        bool macro=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhFringeReel")>=0;
+        previewClock=0;
+        hostBody.BeginFringeReplay();
+        for(int j=0;j<48;j++)
+        {
+            yield return end;
+            if(j==17)CaptureScene("host-body");
+            if(film)CaptureScene("host-"+j.ToString("D3"),true);
+            if(macro)FringeShot("silk-"+j.ToString("D3"),true);
+        }
+        traveler.SetActive(true);
+        head.gameObject.SetActive(guide.Sculpted);
+        portrait=false;
+        Follow();
+        Interact();
+        for(int j=0;j<48;j++)
+        {
+            pageTime=j/24f;
+            yield return end;
+            if(j==26)CaptureScene("talk");
+            if(film)CaptureScene("host-"+(48+j).ToString("D3"),true);
+            if(macro)FringeShot("silk-"+(48+j).ToString("D3"),true);
+        }
+        if(TrackChoice(primary.center,true,true,false,1)!=0 ||
+           TrackChoice(secondary.center,true,false,true,1)!=0 ||
+           TrackChoice(secondary.center,true,true,false,2)!=0 ||
+           TrackChoice(secondary.center,true,false,true,2)!=2 ||
+           HitRow(secondary.center,false)!=0 || HitRow(primary.center,true)!=1)
+        {
+            Debug.LogError("GYH quest input failed");Application.Quit(14);yield break;
+        }
+        Choose(true);
+        for(int j=0;j<48;j++)
+        {
+            pageTime=j/24f;
+            yield return end;
+            if(j==33){CaptureScene("main");FringeShot("fringe-detail",false);}
+            if(film)CaptureScene("host-"+(96+j).ToString("D3"),true);
+            if(macro)FringeShot("silk-"+(96+j).ToString("D3"),true);
+        }
+        if(hostBody.Reach<.52f){Debug.LogError("GYH gesture failed");Application.Quit(15);yield break;}
+        Debug.Log("GYH host: gesture and quest selection passed, cross-row drag canceled");
+        Confirm();
+        Choose(false);
+        yield return end;
+        CaptureScene("side");
+        Confirm();
+        Open(Page.Play);
+        motor.Position=new V(-2,0,-31);
+        motor.Yaw=-.06f;
+        motor.Pitch=.34f;
+        motor.Zoom=7.7f;
+        motor.Facing=0;
+        RefreshHero();
+        yield return end;
+        CaptureScene("village");
+        motor.Position=new V(-1,0,-21);
+        motor.Yaw=.08f;
+        motor.Pitch=.31f;
+        motor.Zoom=6.9f;
+        RefreshHero();
+        yield return end;
+        CaptureScene("trail");
+        motor.Position=FerryQuests.Lantern-new V(1.6f,0,1.24f);
+        motor.Yaw=1.44f;
+        motor.Facing=.92f;
+        RefreshHero();
+        yield return end;
+        CaptureScene("reeds");
+        Interact();
+        motor.Position=FerryQuests.Rope-new V(.98f,0,1.75f);
+        motor.Yaw=0;
+        motor.Facing=.5f;
+        noticeTime=0;
+        RefreshHero();
+        yield return end;
+        CaptureScene("rope");
+        Interact();
+        yield return end;
+        CaptureScene("knot");
+        if(page!=Page.Knot || quests.Side!=QuestStage.Ready){Debug.LogError("GYH quest route failed");Application.Quit(8);yield break;}
+        V atRope=motor.Position;
+        Confirm();
+        if((motor.Position-atRope).Length>.01f){Debug.LogError("GYH moved on quest start");Application.Quit(11);yield break;}
+        float yaw=0, pitch=.262f, zoom=5.76f;
+        Follow();
+        yield return end;
+        CaptureScene("shoal");
+        fight.Tick(.19f,0,0,false,false,false,true);
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        yield return end;
+        CaptureScene("multi");
+        var group=fight.Mobs;
+        Debug.Log("GYH lotus targets="+fight.LotusHits+" hp="+group[0].Hp+","+group[1].Hp+","+group[2].Hp+","+group[3].Hp+" keeper="+fight.Spirit);
+        if(fight.LotusHits!=3 || group[0].Hp!=8 || group[1].Hp!=8 || group[2].Hp!=8 ||
+           group[3].Hp!=32 || fight.Spirit!=Encounter.MaxSpirit)
+        {
+            Debug.LogError("GYH multi-hit replay failed");
+            Application.Quit(5);
+            yield break;
+        }
+        bool sawLevel=false;
+        for(int k=0;k<1800 && !fight.Finished;k++)
+        {
+            fight.Tick(1f/60,0,0,false,fight.State==ActionState.Warning && fight.Remaining<.22f,true,false,k==1);
+            if(!sawLevel && fight.Hero.Level==2 && fight.Time-fight.LevelUpTime>.52f)
+            {
+                sawLevel=true;
+                guide.Pose(motor,fight);
+                Upload(playerMesh,guide);
+                Follow();
+                yield return end;
+                CaptureScene("level-up");
+            }
+        }
+        Debug.Log("GYH growth: earned="+fight.Earned+" level="+fight.Hero.Level+" xp="+fight.Hero.Current+"/"+fight.Hero.Required+" maxHP="+fight.Hero.MaxHealth);
+        Debug.Log("GYH shoal: "+fight.State+" remaining="+fight.Alive+" health="+fight.Health);
+        if(fight.State!=ActionState.Cleared || fight.Alive!=0 || !sawLevel || fight.Earned!=200 ||
+            fight.Hero.Level!=2 || fight.Hero.Current!=100 || fight.Hero.Required!=150 || fight.Hero.MaxHealth!=105)
+        {
+            Debug.LogError("GYH shoal replay failed");
+            Application.Quit(6);
+            yield break;
+        }
+        // Use an isolated key so replay testing cannot affect a real playthrough.
+        string scratch=ExperienceKey+".Test."+System.Guid.NewGuid().ToString("N");
+        Encounter restored;
+        try
+        {
+            var sample=new FerryQuests();
+            sample.Record(fight);
+            StoreBook(scratch,sample);
+            restored=new Encounter(true,LoadBook(scratch).TotalXp);
+        }
+        finally
+        {
+            PlayerPrefs.DeleteKey(scratch);
+            PlayerPrefs.Save();
+        }
+        if(restored.StartingLevel!=2 || restored.Hero.Current!=100 || restored.Health!=105 ||
+            restored.Earned!=0 || restored.Alive!=4 || restored.Spirit!=120)
+        {
+            Debug.LogError("GYH growth restore failed");
+            Application.Quit(7);
+            yield break;
+        }
+        Debug.Log("GYH growth restored: fresh encounter with XP and HP retained");
+        SaveBook();
+        V cleared=motor.Position;
+        Scene(true,true);
+        if(!village || (motor.Position-cleared).Length>.01f){Debug.LogError("GYH moved after victory");Application.Quit(12);yield break;}
+        Debug.Log("GYH field: preserved position through combat and exploration");
+        Scene(true);
+        yield return end;
+        CaptureScene("report");
+        Interact();
+        Choose(true);
+        Confirm();
+        for(int j=0;j<48;j++)
+        {
+            pageTime=j/24f;
+            yield return end;
+            if(j==16)
+            {
+                if(hostBody.Bow<.76f){Debug.LogError("GYH bow failed");Application.Quit(16);yield break;}
+                CaptureScene("reward");
+                FringeShot("fringe-bow",false);
+            }
+            if(film)CaptureScene("host-"+(144+j).ToString("D3"),true);
+            if(macro)FringeShot("silk-"+(144+j).ToString("D3"),true);
+        }
+        if(!hostBody.FinishFringeReplay()){Debug.LogError("GYH fringe replay failed");Application.Quit(18);yield break;}
+        Confirm();
+        Open(Page.Play);
+        yield return end;
+        CaptureScene("return");
+        Interact();
+        Choose(false);
+        Confirm();
+        FerryQuests saved;
+        try
+        {
+            StoreBook(scratch,quests);
+            saved=LoadBook(scratch);
+        }
+        finally { PlayerPrefs.DeleteKey(scratch); PlayerPrefs.Save(); }
+        if(saved.TotalXp!=400 || saved.Potions!=5 || saved.Main!=QuestStage.Complete ||
+           saved.Side!=QuestStage.Complete || saved.TurnIn(true,fight) || saved.TurnIn(false,fight))
+        {
+            Debug.LogError("GYH quest rewards failed");
+            Application.Quit(9);
+            yield break;
+        }
+        Debug.Log("GYH quests: both complete, totalXP=400 potions=5, duplicate claims blocked");
+        quests=new FerryQuests();
+        Scene(false);
+        // Other camera and animation checks use the isolated ferryman.
+        fight=new Encounter();
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        yield return end;
+        foreach(float angle in new[]{.31f,-.92f,2.62f,0f})
+        {
+            keeperYaw=angle;keeperZoom=angle==0?1:0;
+            KeeperCamera();
+            yield return end;
+            CaptureScene(angle==0?"keeper-face":angle>2?"keeper-back":angle<0?"keeper-side":"keeper");
+        }
+        keeperYaw=-.58f;keeperZoom=.965f;
+        KeeperCamera();
+        yield return end;
+        CaptureScene("keeper-profile");
+        keeperZoom=0;
+        motor.Yaw=Mathf.PI-.48f;
+        motor.Pitch=.246f;
+        motor.Zoom=4.6f;
+        Follow();
+        yield return end;
+        CaptureScene("front");
+        portrait=true;
+        for(int j=0;j<3;j++)
+        {
+            portraitYaw=.18f+j*.61f;
+            Follow();
+            yield return end;
+            CaptureScene("portrait"+j);
+            SetStyle(1);
+            yield return end;
+            CaptureScene("sculpt"+j);
+            SetStyle(2);
+            guide.Pose(motor,fight);
+            Upload(playerMesh,guide);
+            yield return end;
+            CaptureScene("painted"+j);
+            SetStyle(3);
+            guide.Pose(motor,fight);
+            Upload(playerMesh,guide);
+            yield return end;
+            CaptureScene("natural"+j);
+            SetStyle(0);
+            guide.Pose(motor,fight);
+            Upload(playerMesh,guide);
+        }
+        float[] angles={0f,-.78f,-1.57f,1.57f,2.42f,.5f,-.55f};
+        for(int j=0;j<angles.Length;j++)
+        {
+            portraitYaw=angles[j];
+            Follow();
+            yield return end;
+            if(j>=5)
+            {
+                cam.transform.position+=Vector3.up*(j==5?.37f:-.177f);
+                cam.transform.LookAt(World(guide.Face)-Vector3.up*.022f);
+            }
+            CaptureScene("turn"+j);
+        }
+        portrait=false;
+        Follow();
+        AimAtHand(true);
+        yield return end;
+        CaptureScene("grip");
+        cam.nearClipPlane=.4f;
+        var initial=fight;
+        // Rehearse both distinct cooldowns, including a roll through the crest.
+        fight=new Encounter();
+        fight.Ghost=motor.Position+new V(.37f,0,3.61f);
+        motor.Zoom=6.24f;
+        motor.Pitch=.43f;
+        bool rolled=false;
+        for(int k=0;k<266;k++)
+        {
+            bool evade=!rolled && fight.State==ActionState.Warning && fight.Remaining<.211f;
+            rolled|=evade;
+            fight.Tick(1f/60,evade?1:0,0,false,evade,k==22,k==52,k==0);
+            guide.Pose(motor,fight);
+            Upload(playerMesh,guide);
+            Follow();
+            if(k==18 || k==30 || k==42 || k==65 || k==77 || (motor.Rolling && motor.Phase>.49f && motor.Phase<.525f))
+            {
+                yield return end;
+                CaptureScene(k==18?"brand":k==30?"streak":k==42?"burst":k==65?"lotus":k==77?"bloom":"echo");
+            }
+            else if(k%6==0) yield return null;
+        }
+        Debug.LogFormat("GYH skills lotus={0} mark={1} ticks={2} hits={3} spirit={4} dodges={5}",
+            fight.LotusCasts,fight.BrandCasts,fight.BurnTicks,fight.Hits,fight.Spirit,fight.Dodges);
+        if(fight.LotusCasts!=1 || fight.BrandCasts!=1 || fight.BurnTicks!=5 || fight.Spirit!=68 || fight.Dodges<1)
+        {
+            Debug.LogError("GYH skill replay failed");
+            Application.Quit(4);
+            yield break;
+        }
+        fight=initial;
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        fight=new Encounter();
+        for(int i=0;i<29;i++)
+        {
+            fight.Tick(1f/60,0,1,false,false,false);
+            guide.Pose(motor,fight);
+        }
+        motor.Yaw=-1.25f;
+        motor.Zoom=4.85f;
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+        yield return end;
+        CaptureScene("run");
+        for(int i=0;i<7;i++)
+        {
+            fight.Tick(1f/60,0,0,false,false,false);
+            guide.Pose(motor,fight);
+        }
+        Upload(playerMesh,guide);
+        Follow();
+        yield return end;
+        CaptureScene("stop");
+        fight=initial;
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        motor.Yaw=yaw; motor.Pitch=pitch; motor.Zoom=zoom;
+        Follow();
+        for(int frame=0;frame<=1000;frame++)
+        {
+            if(frame==0 || frame==4 || frame==12 || frame==18 || frame==141 || frame==154 || frame==177 || frame==200 || fight.Finished)
+            {
+                yield return end;
+                CaptureScene(frame.ToString());
+                if(frame==141)
+                {
+                    keeperYaw=-.42f;
+                    KeeperCamera();
+                    yield return end;
+                    CaptureScene("keeper-attack");
+                    Follow();
+                }
+                if(frame==12)
+                {
+                    motor.Yaw=-.64f;
+                    motor.Zoom=4.62f;
+                    Follow();
+                    yield return end;
+                    CaptureScene("cast");
+                    AimAtHand(false);
+                    yield return end;
+                    CaptureScene("hand");
+                    cam.nearClipPlane=.4f;
+                    portrait=true;
+                    portraitYaw=.62f;
+                    Follow();
+                    yield return end;
+                    CaptureScene("focus");
+                    portrait=false;
+                    motor.Yaw=yaw;
+                    motor.Zoom=zoom;
+                    Follow();
+                }
+                if(fight.Finished) break;
+            }
+            bool dodge=fight.State==ActionState.Warning && fight.Remaining<.22f;
+            fight.Tick(1f/60,0,0,false,dodge,true);
+            guide.Pose(motor,fight);
+            Upload(playerMesh,guide);
+            Follow();
+            if(frame%8==0) yield return null;
+        }
+        Debug.Log("GYH music wrapped="+(score.isPlaying && score.time<score.clip.length-1)+" position="+score.time);
+        Debug.Log("GYH smoke: "+fight.State+" hits="+fight.Hits+" dodges="+fight.Dodges);
+        Application.Quit(fight.State==ActionState.Cleared ? 0 : 2);
+    }
+
+    Mesh MakeMesh(string title,Shapes source,bool dynamicMesh)
+    {
+        var node=new GameObject(title);
+        node.transform.SetParent(transform,false);
+        Mesh mesh=new Mesh { name=title, indexFormat=IndexFormat.UInt32 };
+        node.AddComponent<MeshFilter>().sharedMesh=mesh;
+        node.AddComponent<MeshRenderer>().sharedMaterial=ink;
+        if(dynamicMesh)
+        {
+            mesh.MarkDynamic();
+            Upload(mesh,guide);
+            return mesh;
+        }
+        var vertices=new Vector3[source.Count];
+        var surfaces=new Vector3[source.Count];
+        var colors=new Color32[source.Count];
+        var indices=new int[source.Count];
+        for(int i=0;i<indices.Length;i++)
+        {
+            indices[i]=i;
+            vertices[i]=World(source.Points[i]);
+            surfaces[i]=World(source.Surface[i]);
+            int v=source.Colors[i];
+            colors[i]=new Color32((byte)(v>>16),(byte)(v>>8),(byte)v,255);
+        }
+        mesh.vertices=vertices;
+        mesh.SetUVs(0,surfaces);
+        mesh.colors32=colors;
+        mesh.triangles=indices;
+        mesh.UploadMeshData(true);
+        return mesh;
+    }
+
+    const MeshUpdateFlags StreamFlags=MeshUpdateFlags.DontRecalculateBounds |
+        MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds;
+    // The player, ghost, charms and lanterns all stay inside the ferry arena.
+    // Identity indices and bounds only change when the active portrait changes.
+    void ConfigureBody(Mesh mesh,int count)
+    {
+        mesh.Clear(false);
+        mesh.SetVertexBufferParams(count,
+            new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3,0),
+            new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4,1),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,3,2),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,3,3));
+        mesh.SetIndexBufferParams(count,IndexFormat.UInt32);
+        int[] indices=new int[count];
+        for(int i=0;i<count;i++)indices[i]=i;
+        mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
+        var bounds=new Bounds(new Vector3(0,2,-20),new Vector3(72,14,76));
+        mesh.subMeshCount=1;
+        mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
+        mesh.bounds=bounds;
+        if(colors==null || colors.Length<count) colors=new Color32[count];
+    }
+
+    void Upload(Mesh mesh,Guide body)
+    {
+        int n=body.Count;
+        if(mesh.vertexCount!=n)ConfigureBody(mesh,n);
+        int start=body.GhostStart,end=body.GhostEnd;
+        ink.SetVector("_BodyOrigin",World(body.BodyOrigin));
+        ink.SetVector("_BodyRight",World(body.BodyRight));
+        ink.SetVector("_BodyUp",World(body.BodyUp));
+        ink.SetVector("_BodyNorth",World(body.BodyNorth));
+        for(int i=0;i<n;i++)
+        {
+            int v=body.Colors[i];
+            colors[i].r=(byte)(v>>16);
+            colors[i].g=(byte)(v>>8);
+            colors[i].b=(byte)v;
+            colors[i].a=(byte)(i<body.BodyCount?192:i>=start && i<end?0:160);
+        }
+        // V is three sequential floats. Upload the simulation buffers directly.
+        mesh.SetVertexBufferData(body.Points,0,0,n,0,StreamFlags);
+        mesh.SetVertexBufferData(colors,0,0,n,1,StreamFlags);
+        mesh.SetVertexBufferData(body.Surface,0,0,n,2,StreamFlags);
+        mesh.SetVertexBufferData(body.Smooth,0,0,n,3,StreamFlags);
+        head.Sync(body,fight.Time);
+        if(village && !inspectKeeper)keeper.gameObject.SetActive(false);
+        else keeper.Sync(fight,body.Lantern);
+    }
+
+    float Radius { get { return Mathf.Min(Screen.width*.076f,Screen.height*.121f); } }
+    Vector2 CastCenter { get { return new Vector2(Screen.safeArea.xMax-Radius*1.41f,Screen.safeArea.yMin+Radius*1.58f); } }
+    Vector2 RollCenter { get { return CastCenter-new Vector2(Radius*1.95f,Radius*.33f); } }
+    Vector2 LotusCenter { get {return CastCenter+new Vector2(-1.77f,1.46f)*Radius;} }
+    Vector2 BrandCenter { get {return CastCenter+new Vector2(.031f,1.98f)*Radius;} }
+    void SkillButton(Vector2 p,int index,string name,float cooldown,bool inRange)
+    {
+        float r=Radius,y=Screen.height-p.y;
+        Badge(index,p.x,y,r*.694f,cooldown>0?.31f:inRange?1:.63f);
+        if(cooldown>0)
+            TextAt(p.x,y,1.5f*r,.296f*r,(Mathf.Ceil(cooldown*10)*.1f).ToString("0.0"),Color.white);
+        TextAt(p.x,y+.78f*r,r*1.95f,.19f*r,name,new Color(1,.85f,.62f));
+    }
+    Vector2 BaseCenter { get { return new Vector2(Screen.safeArea.xMin+Radius*1.65f,Screen.safeArea.yMin+Radius*1.6f); } }
+    void OnApplicationFocus(bool focused)
+    {
+        stickId=cameraId=castId=-1;
+        axis=Vector2.zero;
+        mouseLook=mouseAction=false;
+    }
+    void Update()
+    {
+        if(smokeTest) return;
+        if(frameRun!=null){frameRun.Step(this);return;}
+        UpdateScore();
+        if(Input.GetKeyDown(KeyCode.N))
+        {
+            feedback.Muted=!feedback.Muted;
+            PlayerPrefs.SetInt("GYH.EffectsOff",feedback.Muted?1:0);
+        }
+        if(StoryInput())return;
+        if(Input.GetKeyDown(KeyCode.V)) SetStyle((style+1)%4);
+        if(Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
+        if(Input.GetKeyDown(KeyCode.H) && fight.State==ActionState.Waiting)
+        {
+            inspectKeeper=!inspectKeeper;
+            portrait=false; keeperYaw=.31f; keeperZoom=0;
+        }
+        if(Input.GetKeyDown(KeyCode.C) && fight.State==ActionState.Waiting)
+        {
+            inspectKeeper=false;
+            portrait=!portrait;
+            portraitYaw=.18f;
+        }
+        if(Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
+        bool roll=Input.GetKeyDown(KeyCode.Space);
+        bool lotus=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
+        bool brand=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
+        float scale=3.8f/Mathf.Max(1,Screen.height);
+        for(int i=0;i<Input.touchCount;i++)
+        {
+            Touch t=Input.GetTouch(i);
+            if(t.phase==TouchPhase.Began)
+            {
+                if((t.position-LotusCenter).magnitude<Radius*.81f) lotus=true;
+                else if((t.position-BrandCenter).magnitude<Radius*.81f) brand=true;
+                else if((t.position-CastCenter).magnitude<Radius) castId=t.fingerId;
+                else if((t.position-RollCenter).magnitude<Radius) roll=true;
+                else if(t.position.x<Screen.width*.43f && stickId<0)
+                {
+                    stickId=t.fingerId;
+                    stickOrigin=t.position;
+                }
+                else if(cameraId<0) cameraId=t.fingerId;
+            }
+            bool up=t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled;
+            if(t.fingerId==castId && up) castId=-1;
+            if(t.fingerId==stickId)
+            {
+                axis=up ? Vector2.zero:Vector2.ClampMagnitude((t.position-stickOrigin)/Radius,1);
+                if(up) stickId=-1;
+            }
+            if(t.fingerId==cameraId)
+            {
+                if(up) cameraId=-1;
+                else if(t.phase==TouchPhase.Moved)
+                    motor.Look(t.deltaPosition.x*scale,-t.deltaPosition.y*scale,0);
+            }
+        }
+        Vector2 mouse=Input.mousePosition;
+        if(!blockMouse && Input.GetMouseButtonDown(0))
+        {
+            bool areaClick=(mouse-LotusCenter).magnitude<Radius*.81f;
+            bool markClick=(mouse-BrandCenter).magnitude<Radius*.81f;
+            bool rollClick=!areaClick && (mouse-RollCenter).magnitude<Radius;
+            mouseAction=areaClick || markClick || rollClick;
+            roll|=rollClick;
+            lotus|=areaClick;
+            brand|=markClick;
+        }
+        bool cast=Input.GetKey(KeyCode.J) || Input.GetKeyDown(KeyCode.J) || castId>=0
+                  || (!blockMouse && !mouseAction && (Input.GetMouseButtonDown(0) || Input.GetMouseButton(0)));
+        if(Input.GetMouseButtonDown(1)) { lastMouse=mouse; mouseLook=true; }
+        if(!Input.GetMouseButton(1)) mouseLook=false;
+        Vector2 drag=mouseLook?mouse-lastMouse:Vector2.zero;
+        lastMouse=mouse;
+        float dt=Mathf.Min(.1f,Time.deltaTime);
+        float orbit=drag.x*scale+(Key(KeyCode.E)-Key(KeyCode.Q))*dt*1.95f;
+        if(inspectKeeper)
+        {
+            keeperYaw+=orbit;
+            keeperZoom=Mathf.Clamp01(keeperZoom+Input.mouseScrollDelta.y*.16f);
+        }
+        else if(portrait) portraitYaw-=orbit;
+        else motor.Look(orbit,-drag.y*scale,Input.mouseScrollDelta.y*.45f);
+        Vector2 keys=new Vector2(Key(KeyCode.D,KeyCode.RightArrow)-Key(KeyCode.A,KeyCode.LeftArrow),
+                                 Key(KeyCode.W,KeyCode.UpArrow)-Key(KeyCode.S,KeyCode.DownArrow));
+        Vector2 move=stickId>=0 ? axis:keys;
+        if(cast || roll || lotus || brand || move.sqrMagnitude>.0025f) portrait=inspectKeeper=false;
+        int beforeXp=fight.Hero.Total;
+        bool walking=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+        if(village)fight.Explore(dt,move.x,move.y,walking,roll);
+        else fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
+        if(fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
+        if(!village && !fight.Finished && motor.Position.z< -10.25f)
+        {
+            Scene(true,true);
+            Tell("나루를 벗어나 전투가 끝났다.");
+            return;
+        }
+        guide.Pose(motor,fight);
+        Upload(playerMesh,guide);
+        Follow();
+    }
+    static int Key(KeyCode key,KeyCode alt=KeyCode.None)
+    {
+        return (Input.GetKey(key)||(alt!=KeyCode.None && Input.GetKey(alt))) ? 1:0;
+    }
+    void Follow()
+    {
+        ink.SetVector("_Lantern",World(guide.Lantern));
+        ink.SetVector("_Face",World(guide.Face));
+        ink.SetVector("_Hero",World(motor.Position));
+        ink.SetFloat("_Tuck",Mathf.Clamp01(Mathf.Sin(Mathf.PI*motor.Phase)*2.65f));
+        ink.SetVector("_Ghost",fight.Spirit==0 || (village && !inspectKeeper) ? new Vector3(100,0,100):World(fight.Ghost));
+        ink.SetFloat("_Clock",fight.Time);
+        ink.SetFloat("_Blink",guide.Blink);
+        ink.SetVector("_Expression",new Vector4(guide.Focus,guide.Smile,guide.Wince,guide.Gaze));
+        cam.transform.position=World(motor.Eye);
+        cam.transform.LookAt(World(motor.Target));
+        cam.fieldOfView=portrait?25:47;
+        drowned.Sync(fight,portrait || inspectKeeper);
+        if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper);
+        if(Talking){TalkCamera();return;}
+        if(inspectKeeper){KeeperCamera();return;}
+        if(portrait)cam.nearClipPlane=.07f;
+        else if(!smokeTest)cam.nearClipPlane=.4f;
+        if(portrait)
+        {
+            float angle=portraitYaw-motor.Facing;
+            cam.transform.position=World(guide.Face)+new Vector3(-Mathf.Sin(angle)*1.09f,.019f,Mathf.Cos(angle)*1.09f);
+            cam.transform.LookAt(World(guide.Face)-Vector3.up*.028f);
+        }
+    }
+    void Circle(Vector2 center,float r,Color tint)
+    {
+        GUI.color=tint;
+        GUI.DrawTexture(new Rect(center.x-r,Screen.height-center.y-r,2*r,2*r),disc);
+    }
+    void Fill(Rect rect,Color color)
+    {
+        GUI.color=color;
+        GUI.DrawTexture(rect,Texture2D.whiteTexture);
+    }
+    void TextAt(float x,float y,float width,float size,string text,Color color)
+    {
+        label.fontSize=Mathf.Max(11,Mathf.RoundToInt(size));
+        Rect box=new Rect(x-width*.5f,y-size,width,size*2);
+        GUI.color=Color.white;
+        label.normal.textColor=Color.black;
+        GUI.Label(new Rect(box.x+1,box.y+2,box.width,box.height),text,label);
+        label.normal.textColor=color;
+        GUI.Label(box,text,label);
+    }
+    void Bar(float x,float y,float width,float r,float amount,Color color)
+    {
+        Fill(new Rect(x-4,y-4,width+8,.14f*r+8),new Color(.06f,.04f,.03f,.89f));
+        Fill(new Rect(x-2,y-2,width+4,.14f*r+4),new Color(.83f,.66f,.38f));
+        Fill(new Rect(x,y,width,.14f*r),new Color(.07f,.05f,.09f));
+        Fill(new Rect(x,y,width*amount,.14f*r),color);
+        Fill(new Rect(x,y,width*amount,.04f*r),new Color(1,1,1,.27f));
+        for(int s=-1;s<=1;s+=2)
+        {
+            var old=GUI.matrix;
+            Vector2 point=new Vector2(s==1?x+width+3:x-3,y+r*.07f);
+            GUIUtility.RotateAroundPivot(45,point);
+            Fill(new Rect(point.x-r*.06f,point.y-r*.06f,r*.12f,r*.12f),new Color(.92f,.69f,.35f));
+            Fill(new Rect(point.x-r*.034f,point.y-r*.034f,r*.068f,r*.068f),new Color(.19f,.06f,.04f));
+            GUI.matrix=old;
+        }
+    }
+    void GrowthHud(float left,float top,float r,float w,Color gold)
+    {
+        HeroProgress hero=fight.Hero;
+        float x=left+.91f*r,y=top+.49f*r,width=.15f*w;
+        float ratio=hero.Current/(float)hero.Required;
+        Color honey=new Color(1,.68f,.19f);
+        Fill(new Rect(x-1,y-1,width+2,.069f*r+2),new Color(.58f,.43f,.22f));
+        Fill(new Rect(x,y,width,.069f*r),new Color(.075f,.05f,.085f));
+        if(ratio>0)
+        {
+            Fill(new Rect(x,y,width*ratio,.069f*r),honey);
+            Fill(new Rect(x,y,width*ratio,.024f*r),gold);
+        }
+        TextAt(left+.42f*r,top+.88f*r,r*.94f,.205f*r,"Lv. "+hero.Level,gold);
+        TextAt(x+width*.5f,top+.77f*r,width+.22f*r,.171f*r,"경험치  "+hero.Current+" / "+hero.Required,gold);
+        if(fight.Finished)return;
+        float age=fight.Time-fight.AwardTime;
+        if(fight.LastAward>0 && age<1.45f)
+            TextAt(x+width*.5f,top+(1.25f-.14f*age)*r,width+.3f*r,.236f*r,"경험치  +"+fight.LastAward,gold);
+        if(hero.Level>fight.StartingLevel && fight.Time-fight.LevelUpTime<2.1f)
+        {
+            float mid=w*.5f, line=top+1.51f*r;
+            Fill(new Rect(mid-2.12f*r,line-.31f*r,4.24f*r,.62f*r),new Color(.055f,.036f,.06f,.78f));
+            Fill(new Rect(mid-2.12f*r,line-.31f*r,4.24f*r,1),gold);
+            Fill(new Rect(mid-2.12f*r,line+.31f*r,4.24f*r,1),gold);
+            TextAt(mid,line,4.24f*r,.257f*r,"레벨 업   Lv. "+hero.Level+"     최대 체력 +"+HeroProgress.HealthPerLevel,gold);
+        }
+    }
+    void OnGUI()
+    {
+        if(Event.current.type!=EventType.Repaint || page!=Page.Play) return;
+        float r=Radius;
+        Color gold=new Color(1,.82f,.5f,.92f),blue=new Color(.03f,.075f,.135f,.78f);
+        if(label==null) label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,font=korean};
+        float mid=Screen.width*.5f, top=Screen.height-Screen.safeArea.yMax+.45f*r, left=Screen.safeArea.xMin+.4f*r;
+        float w=Screen.width;
+        if(inspectKeeper)
+        {
+            TextAt(mid,Screen.height-.48f*r,w,.2f*r,"나루지기     Q / E 회전     휠 확대     H 돌아가기",Color.white);
+            return;
+        }
+        if(portrait)
+        {
+            TextAt(mid,Screen.height-1.02f*r,w,.36f*r,HeroName,gold);
+            TextAt(mid,Screen.height-.48f*r,w,.19f*r,(style==0?"애니메이션풍":guide.Sculpted?"입체 얼굴":guide.Webtoon?"웹툰풍":"기존 얼굴")+"     V 얼굴 전환     Q / E 회전     C 돌아가기",Color.white);
+            return;
+        }
+        if(fight.Hurt>.1f) Fill(new Rect(0,0,w,Screen.height),new Color(.95f,.05f,.02f,fight.Hurt*.44f));
+        TextAt(left+r*1.05f+w*.07f,top,w*.2f,.21f*r,HeroName+"    "+fight.Health+" / "+fight.Hero.MaxHealth,Color.white);
+        Bar(left+.91f*r,top+.24f*r,w*.15f,r,fight.Health/(float)fight.Hero.MaxHealth,new Color(.83f,.16f,.13f));
+        Badge(0,left+.42f*r,top+.22f*r,.57f*r);
+        GrowthHud(left,top,r,w,gold);
+        if(village)
+        {
+            if(Application.isMobilePlatform || stickId>=0)
+            {
+                Vector2 origin=stickId<0?BaseCenter:stickOrigin;
+                Circle(origin,r,blue);
+                Circle(origin+axis*(r*.66f),r*.33f,gold);
+            }
+            return;
+        }
+        TextAt(mid,top,w*.38f,.32f*r,"나루지기",gold);
+        Bar(mid-w*.165f,top+.27f*r,w*.33f,r,fight.Spirit/(float)Encounter.MaxSpirit,new Color(.16f,.83f,.81f));
+        if(fight.Finished)
+        {
+            Fill(new Rect(0,0,w,Screen.height),new Color(.01f,.025f,.07f,.55f));
+            TextAt(mid,Screen.height*.34f,w,.54f*r,fight.Health>0?"나루지기 제압":"등불이 꺼졌다",gold);
+            TextAt(mid,Screen.height*.42f,w,.216f*r,"부적 명중  "+fight.Hits+"     ·     회피 성공  "+fight.Dodges,Color.white);
+            HeroProgress hero=fight.Hero;
+            string rank=hero.Level>fight.StartingLevel?"레벨 업   Lv. "+fight.StartingLevel+" → "+hero.Level:"Lv. "+hero.Level;
+            TextAt(mid,Screen.height*.51f,w,.34f*r,rank+"      경험치  +"+fight.Earned,gold);
+            int defeated=fight.Mobs.Length-fight.Alive;
+            string rewards="물귀 "+defeated+"마리   +"+(defeated*HeroProgress.DrownedXp);
+            if(fight.Spirit==0) rewards+="      ·      나루지기   +"+HeroProgress.KeeperXp;
+            TextAt(mid,Screen.height*.575f,w,.211f*r,rewards,Color.white);
+            TextAt(mid,Screen.height*.63f,w,.216f*r,"경험치  "+hero.Current+" / "+hero.Required+"      최대 체력  "+hero.MaxHealth,gold);
+            TextAt(mid,Screen.height*.73f,w,.21f*r,"클릭 / Enter   주막으로 돌아가기     ·     R   다시 도전",gold);
+            if(fight.Health>0 && canvas)
+            {
+                canvas.Layout(Screen.width,Screen.height);
+                float sy=canvas.y0+canvas.scale*interact.y;
+                Fill(new Rect(mid-165*canvas.scale,sy,330*canvas.scale,60*canvas.scale),blue);
+                TextAt(mid,sy+30*canvas.scale,330*canvas.scale,.218f*r,"F   이 자리에서 계속 탐색",gold);
+            }
+            return;
+        }
+        string message=fight.State==ActionState.Waiting ? "금련진으로 가까운 물귀를 함께 맞혀 보세요" :
+            fight.State==ActionState.Warning ? "물결이 밀려옵니다   ·   "+fight.Remaining.ToString("0.0")+"초" :
+            fight.Hurt>0?"피격   −"+fight.LastHurt:fight.Dodge>0?"회피 성공":fight.State==ActionState.Recovery?"반격 기회":"";
+        if(fight.OutOfReach>0 && fight.State!=ActionState.Warning)message="금련진   ·   4m 안으로 다가가세요";
+        if(fight.LotusAge<1.25f && fight.State!=ActionState.Warning && fight.Hurt<=0)
+            message="금련진   ·   "+fight.LotusHits+"명 적중";
+        if(fight.Alive>0) TextAt(mid-.21f*w,top+.26f*r,.09f*w,.19f*r,"물귀  "+fight.Alive+" / "+fight.Mobs.Length,gold);
+        if(fight.BurnsLeft>0) TextAt(mid+.23f*w,top+.26f*r,.13f*w,.218f*r,"홍염부  "+fight.BurnsLeft+"회",new Color(1,.47f,.29f));
+        if(message!="") TextAt(mid,top+r*.79f,w,.245f*r,message,gold);
+        Vector2 stick=stickId<0 ? BaseCenter:stickOrigin;
+        if(Application.isMobilePlatform || stickId>=0)
+        {
+            Circle(stick,r,new Color(1,1,1,.28f));
+            Circle(stick,r*.96f,blue);
+            Circle(stick+axis*(r*.66f),r*.33f,gold);
+        }
+        Vector2 button=RollCenter;
+        Badge(1,button.x,Screen.height-button.y,.76f*r,motor.Cooldown>0?.35f:1);
+        if(motor.Cooldown>0) TextAt(button.x,Screen.height-button.y,r*2,.3f*r,motor.Cooldown.ToString("0.0"),gold);
+        SkillButton(LotusCenter,3,Application.isMobilePlatform?"금련진":"1  금련진",fight.LotusCooldown,fight.LotusReady);
+        SkillButton(BrandCenter,4,Application.isMobilePlatform?"홍염부":"2  홍염부",fight.BrandCooldown,true);
+        Badge(2,CastCenter.x,Screen.height-CastCenter.y,.93f*r,1-.47f*fight.CastDelay/Encounter.CastPeriod);
+        TextAt(button.x,Screen.height-button.y+.84f*r,r*2,.19f*r,"구르기",gold);
+        TextAt(CastCenter.x,Screen.height-CastCenter.y+1.01f*r,r*2,.19f*r,"부적",gold);
+        if(!Application.isMobilePlatform)
+        {
+            TextAt(mid-r,Screen.height-.37f*r,w*.73f,.19f*r,"WASD 이동    좌클릭 / J 부적    Space 구르기    우클릭 시점    "+(fight.State==ActionState.Waiting?"C "+HeroName+"    H 나루지기":"R 다시 시작")+(quiet?"    M 음악 켜기":"    M 음악 끄기")+(feedback!=null && feedback.Muted?"    N 효과음 켜기":"    N 효과음 끄기"),Color.white);
+        }
+        GUI.color=Color.white;
+    }
+    void OnDestroy()
+    {
+        if(mirror) mirror.targetTexture=null;
+        if(reflection) { reflection.Release(); Destroy(reflection); }
+        foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
+        Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
+        Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
+    }
+}
+

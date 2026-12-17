@@ -1,0 +1,224 @@
+using System;
+
+namespace GYH
+{
+    public enum ActionState { Waiting, Pursuit, Warning, Impact, Recovery, Cleared, Fallen, Skirmish }
+
+    // Simulation in deck coordinates. Timing and hit tests are identical on desktop and touch.
+    public sealed partial class Encounter
+    {
+        public const int MaxSpirit=120;
+        public const float CastPeriod=.48f, WarningTime=1.1f, Radius=2.65f;
+        public readonly Movement Player=new Movement();
+        public int Health, Spirit=MaxSpirit;
+        public V Ghost=new V(1.55f,0,4.8f), Center;
+        public ActionState State=ActionState.Waiting;
+        public float Remaining, CastDelay, Hurt, Flash, Dodge, Time;
+        public int Hits, Dodges, Casts;
+        public bool Finished { get { return State==ActionState.Cleared || State==ActionState.Fallen; } }
+        public float Stance;
+        public const float Windup=.134f;
+        public struct Charm { public int Target; public V Point, Direction; public bool Live; public float Windup; }
+        public readonly Charm[] Charms=new Charm[2];
+
+        // Skills use independent clocks. The real-time budget includes the brief
+        // impact pause, while projectiles and the warning telegraph run in battle time.
+        public const float SkillCooldown=7f, LotusRadius=4f, BurnPeriod=1f;
+        public const int LotusDamage=24, BurnDamage=4, BurnCount=5;
+        double lotusLeft,brandLeft;
+        public float LotusCooldown {get {return (float)lotusLeft;}}
+        public float BrandCooldown {get {return (float)brandLeft;}}
+        public float OutOfReach;
+        public float LotusAge=10, BrandAge=10, HitAge=10, BurnAge=10;
+        public V LotusCenter;
+        public int LotusCasts, BrandCasts, BurnTicks, BurnsLeft;
+        public int OarBeats, Waves, Rolls;
+        float burnNext;
+        public float SkillAge {get {return Math.Min(LotusAge,BrandAge);}}
+        public bool InLotus(V target)
+        {
+            V d=target-Player.Position;
+            return d.x*d.x+d.z*d.z<=LotusRadius*LotusRadius;
+        }
+        static float Cool(float value,float dt)
+        {
+            return value<=dt+.00001f?0:value-dt;
+        }
+        void Skills(float dt,bool lotus,bool brand)
+        {
+            bool ready=!Player.Rolling && Hurt<.24f;
+            if(ready && lotus && LotusCooldown<=0)
+            {
+                if(!LotusReady) OutOfReach=1.1f;
+                else
+                {
+                    OutOfReach=0;
+                    lotusLeft=SkillCooldown;
+                    LotusAge=0;
+                    LotusCasts++;
+                    Lotus();
+                }
+            }
+            if(ready && brand && BrandCooldown<=0 && !Finished)
+            {
+                brandLeft=SkillCooldown;
+                BrandAge=0;
+                BrandCasts++;
+                BrandTarget=Nearest();
+                BurnsLeft=BurnCount;
+                burnNext=.2f;
+            }
+            lotusLeft=lotusLeft<=dt+.000001?0:lotusLeft-dt;
+            brandLeft=brandLeft<=dt+.000001?0:brandLeft-dt;
+            OutOfReach=Cool(OutOfReach,dt);
+        }
+
+        void Enter(ActionState next,float duration)
+        {
+            if(next==ActionState.Warning) OarBeats++;
+            if(next==ActionState.Impact) Waves++;
+            if(next==ActionState.Cleared || next==ActionState.Fallen) BurnsLeft=0;
+            State=next;
+            Remaining=duration;
+        }
+        // Exploration runs the same motor and animation clock without aggro.
+        public void Explore(float dt,float x,float z,bool walk,bool roll)
+        {
+            awardedThisTick=false;
+            Time+=dt;
+            if(roll && Player.Cooldown<=0) Rolls++;
+            Player.OpenField=true;
+            Player.Tick(dt,x,z,walk,roll);
+        }
+        public void Tick(float dt,float x,float z,bool walk,bool roll,bool cast,
+                         bool lotus=false,bool brand=false,float paused=0)
+        {
+            if(Finished || dt<=0)return;
+            awardedThisTick=false;
+            Skills(dt,lotus && !roll,brand && !roll);
+            // Keep short button presses responsive even on a hit-stop frame.
+            dt=Math.Max(.0001f,dt-paused);
+            // Substeps keep short invulnerability windows and projectile impacts frame independent.
+            while(dt>0 && !Finished)
+            {
+                float step=Math.Min(dt,1f/120);
+                dt-=step;
+                Time+=step;
+                LotusAge+=step; BrandAge+=step; HitAge+=step; BurnAge+=step;
+                if(BurnsLeft>0)
+                {
+                    burnNext-=step;
+                    if(burnNext<=.00001f)
+                    {
+                        burnNext+=BurnPeriod;
+                        BurnsLeft--;
+                        BurnTicks++;
+                        BurnAge=0;
+                        Damage(BrandTarget,BurnDamage,.088f);
+                        if(Finished)return;
+                    }
+                }
+                if(roll && Player.Cooldown<=0) Rolls++;
+                bool aiming=cast || CastDelay>.09f || SkillAge<.38f;
+                int target=aiming?Nearest():-1;
+                V? aim=aiming ? (V?)(Ground(target)-Player.Position):null;
+                Player.Tick(step,x,z,walk,roll,aim);
+                roll=false;
+                Hurt=Math.Max(0,Hurt-step);
+                Flash=Math.Max(0,Flash-step);
+                Dodge=Math.Max(0,Dodge-step);
+                CastDelay=Math.Max(0,CastDelay-step);
+                Stance+=((cast || CastDelay>.085f || SkillAge<.38f ? 1:0)-Stance)*step*(cast?15:6);
+                Remaining=Math.Max(0,Remaining-step);
+                V toGhost=Ghost-Player.Position;
+                if(State==ActionState.Waiting)
+                {
+                    if(!cast && SkillAge>1 && toGhost.Length>6 && (Alive==0 || (Ground(Nearest())-Player.Position).Length>2.32f))continue;
+                    Enter(ActionState.Skirmish,0);
+                }
+                if(State==ActionState.Skirmish && Spirit>0 &&
+                    (Alive==0 || toGhost.Length<=5 || Spirit<MaxSpirit || (aiming && target<0)))
+                    Enter(ActionState.Pursuit,0);
+                if(Mobs.Length>0) TickMobs(step);
+                if(Finished)return;
+                if(cast && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                {
+                    for(int i=0;i<Charms.Length;i++)
+                    {
+                        if(Charms[i].Live) continue;
+                        CastDelay=CastPeriod;
+                        Casts++;
+                        Charms[i]=new Charm{Live=true,Target=target,Windup=Windup,Point=Player.Position+new V(0,1.32f,0),Direction=(Ground(target)-Player.Position).Unit};
+                        break;
+                    }
+                }
+                for(int i=0;i<Charms.Length;i++)
+                {
+                    if(!Charms[i].Live) continue;
+                    if(Charms[i].Windup>0)
+                    {
+                        Charms[i].Windup=Math.Max(0,Charms[i].Windup-step);
+                        Charms[i].Point=Player.Position+new V(.237f,1.458f,.86f).Turn(Player.Facing);
+                        if(Charms[i].Windup>0 && !Player.Rolling) continue;
+                        Charms[i].Windup=0;
+                    }
+                    if(!Lives(Charms[i].Target))Charms[i].Target=Nearest();
+                    V delta=AimPoint(Charms[i].Target)-Charms[i].Point;
+                    if(delta.Length<=.42f+step*16)
+                    {
+                        Charms[i].Live=false;
+                        HitAge=0;
+                        Hits++;
+                        HitTarget=Charms[i].Target;
+                        Damage(HitTarget,8,.2f);
+                        if(Finished)return;
+                    }
+                    else
+                    {
+                        Charms[i].Direction=delta.Unit;
+                        Charms[i].Point+=delta.Unit*(step*16);
+                    }
+                }
+
+                switch(State)
+                {
+                    case ActionState.Pursuit:
+                        // A floating spirit can cross crates. Commit the strike to a fixed point.
+                        if(toGhost.Length>2.4f)
+                            Ghost=Ghost-toGhost.Unit*(step*3.15f);
+                        else
+                        {
+                            Center=Player.Position;
+                            Enter(ActionState.Warning,WarningTime);
+                        }
+                        break;
+                    case ActionState.Warning:
+                        // The three knocks align with the oar movement and warn without a HUD.
+                        if(Remaining<=.76f && Remaining+step>.76f) OarBeats++;
+                        if(Remaining<=.42f && Remaining+step>.42f) OarBeats++;
+                        if(Remaining>0) break;
+                        Enter(ActionState.Impact,.29f);
+                        if((Player.Position-Center).Length>Radius || Player.Evading)
+                        {
+                            Dodge=.55f;
+                            Dodges++;
+                        }
+                        else
+                        {
+                            Hurt=.43f;
+                            LastHurt=35;
+                            Health=Math.Max(0,Health-LastHurt);
+                            if(Health==0) Enter(ActionState.Fallen,0);
+                        }
+                        break;
+                    case ActionState.Impact:
+                        if(Remaining<=0) Enter(ActionState.Recovery,.7f);
+                        break;
+                    case ActionState.Recovery:
+                        if(Remaining<=0) Enter(ActionState.Pursuit,0);
+                        break;
+                }
+            }
+        }
+    }
+}

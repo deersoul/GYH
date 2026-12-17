@@ -1,0 +1,352 @@
+Shader "GYH/GuideSkin"
+{
+    Properties { _Portrait ("Guide colour",2D)="white"{} }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" }
+        Pass
+        {
+            Cull Off
+            CGPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            sampler2D _Portrait;
+            float3 _Lantern, _HeadOrigin, _Front, _Up;
+            float3 _Collar, _CollarUp, _CollarFront;
+            float _MirrorPass, _Illustrated, _Hostess, _Speech;
+            float2 _Gaze;
+            // Three batches of 32 tapered fibres with 28 contact planes each.
+            float4 _Locks0[896], _Locks1[896], _Locks2[896];
+            struct App { float4 vertex:POSITION; float3 normal:NORMAL; float3 uv:TEXCOORD0; };
+            struct Data { float4 pos:SV_POSITION; float3 world:TEXCOORD0; float3 normal:TEXCOORD1; float3 uv:TEXCOORD2; };
+            float2 rotate2(float2 p,float a)
+            {
+                return p*cos(a)+float2(-p.y,p.x)*sin(a);
+            }
+            float sq(float x){ return x*x; }
+            Data vert(App i)
+            {
+                Data o;
+                float3 p=i.vertex.xyz;
+                float3 n=i.normal;
+                if((i.uv.z>.5 && i.uv.z<2.5) || i.uv.z==9)
+                {
+                    float3 pivot=float3(sign(p.x)*.026,.0004,.0555);
+                    p-=pivot;
+                    p.zx=rotate2(p.zx,_Gaze.x);
+                    p.zy=rotate2(p.zy,_Gaze.y);
+                    n.zx=rotate2(n.zx,_Gaze.x);
+                    n.zy=rotate2(n.zy,_Gaze.y);
+                    p+=pivot;
+                }
+                // Apply the same smooth deformation to lids, lashes and eye caps
+                // after gaze and facial animation so they still meet during a blink.
+                if(_Illustrated>.5 && (i.uv.z<=4 || i.uv.z==8 || i.uv.z==9))
+                {
+                    float3 m=p*1000;
+                    float a=abs(m.x);
+                    float front=smoothstep(24,66,m.z);
+                    float eye=front*smoothstep(1,15,a)*(1-smoothstep(51,73,a))
+                         *(1-smoothstep(9,32,abs(m.y)));
+                    // Almond aperture and a longer side plane at the outer canthus.
+                    m.x+=sign(m.x)*.068*(a-34)*eye;
+                    m.y+=(.148*m.y-.86-.061*(a-34))*eye;
+                    m.z+=(3.1-.17*(a-30))*eye;
+                    // A continuous ogee from the brow to the lit tip and upper lip.
+                    float tip=front*exp(-sq(m.x/10)-sq((m.y+38)/9));
+                    float alar=front*exp(-sq(m.x/16)-sq((m.y+43)/10));
+                    m.z+=3.3*tip-4.0*alar-1.8*front*exp(-sq(m.x/13)-sq((m.y+16)/19));
+                    m.y+=1.52*tip;
+                    float lip=front*exp(-sq(m.x/29)-sq((m.y+70)/13));
+                    m.z+=2.15*lip-2.65*front*exp(-sq(m.x/21)-sq((m.y+83)/6));
+                    m.x*=1-.21*lip;
+                    m.y+=3.6*lip;
+                    if(_Hostess>.5)
+                        m.y-=_Speech*3.8*smoothstep(62,80,-m.y)*front*exp(-sq(m.x/31));
+                    float jaw=smoothstep(34,91,-m.y)*smoothstep(0,48,m.z);
+                    m.x*=1-lerp(.058,.015,_Hostess)*jaw;
+                    m.z-=2.1*front*exp(-sq(m.x/28)-sq((m.y+96)/13));
+                    m.y+=2.2*jaw;
+                    p=m*.001;
+                }
+                if(i.uv.z>=11)
+                {
+                    int index=(int)(i.uv.z-11)*28+(int)round(i.uv.y*27);
+                    int row=index<896?index:(index<1792?index-896:index-1792);
+                    p+=index<896?_Locks0[row].xyz:(index<1792?_Locks1[row].xyz:_Locks2[row].xyz);
+                }
+                o.world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
+                o.normal=UnityObjectToWorldNormal(n);
+                if(i.uv.z==0 && p.y<-.063 && _Hostess<.5)
+                {
+                    // Dual attachment: anchor the lower loops at the jacket, preserving the jaw.
+                    float throat=smoothstep(-.03,.052,p.z);
+                    float w=smoothstep(.066+.039*throat,.163,-p.y);
+                    if(_Illustrated>.5)
+                        w*=1-smoothstep(.014,.057,p.z)*(1-smoothstep(.11,.157,-p.y));
+                    float3 right=cross(_CollarUp,_CollarFront);
+                    float3 rest=_Collar+right*p.x+_CollarUp*(p.y+.168)+_CollarFront*(p.z+.016);
+                    o.world=lerp(o.world,rest,w);
+                    o.normal=normalize(lerp(o.normal,right*n.x+_CollarUp*n.y+_CollarFront*n.z,w));
+                }
+                float3 rp=o.world;
+                if(_MirrorPass>.5) rp.y=-rp.y;
+                o.pos=UnityWorldToClipPos(rp);
+                o.uv=i.uv;
+                if(i.uv.z>=11) o.uv.z=_Illustrated>.5?11:7;
+                return o;
+            }
+            // Colour shapes follow the rest UVs through the smile, focus and
+            // wince poses. Lighting follows the head, including the mobile lantern.
+            float3 paintedSkin(float2 uv,float3 local,float rim,float sky,float warm)
+            {
+                float x=abs(uv.x-.5)*200, y=(uv.y-.602)*197;
+                if(_Hostess>.5)
+                {
+                    rim*=.22+.78*smoothstep(39,70,x);
+                    sky=lerp(.21,sky,.41);
+                    warm=lerp(.24,warm,.58);
+                }
+                float front=smoothstep(24,66,local.z);
+                // Follow the turn from chin to hyoid in the animated head space.
+                float jaw=smoothstep(-16,14,-(y+.365*local.z)-80);
+                jaw*=1-.29*smoothstep(116,153,-y);
+                float neck=1-smoothstep(-155,-88,y);
+                // Diffuse contact shadow curving back from the chin to the ear.
+                float arc=exp(-sq((y+79+.31*local.z)/15))*smoothstep(-33,39,local.z);
+                jaw=max(jaw,.58*arc*(1-smoothstep(52,82,local.z)));
+                float side=smoothstep(49,83,x)*smoothstep(-86,-32,y);
+                float shadow=max(jaw*.78,side*.54+.45*smoothstep(46,83,y));
+                float shade=smoothstep(-.35,.24,sky+.45*front);
+                float3 skin=lerp(float3(.695,.42,.343),float3(1,.822,.666),.42+.43*shade+.14*sky);
+                skin-=float3(.194,.195,.171)*saturate(shadow+neck*.2);
+                skin+=warm*float3(.27,.143,.024);
+                float blush=exp(-sq((x-47)/21)-sq((y+22)/14))*front;
+                skin+=float3(.087,-.103,-.041)*blush;
+                skin-=float3(.108,.175,.164)*exp(-sq((x-35)/24)-sq((y-6)/10))*front;
+                // One tapered brushstroke per brow.
+                float t=saturate((x-12)/47);
+                float browY=17.7+.4*t+4.88*sin(3.08*t)+_Hostess*(3.6-7*t);
+                float w=(2.5-1.76*t)*smoothstep(0,.13,t)*(1-smoothstep(.86,1,t));
+                float brow=1-smoothstep(-.24,.48,abs(y-browY)-w);
+                skin=lerp(skin,float3(.21,.126,.11),front*brow*smoothstep(0,.29,w));
+                // Small triangular nose shadow and a single stroke for the lips.
+                float tip=exp(-sq((x-2)/4.7)-sq((y+44-.32*x)/1.8));
+                skin-=float3(.211,.281,.209)*tip*front;
+                skin+=float3(.077,.101,.086)*exp(-sq(x/2.65)-sq((y+37.5)/2.9))*front;
+                float lipY=y+70-1.9*sq(x/24)-.38*cos(x*.33);
+                float rose=exp(-sq(x/17.8)-sq(lipY/5.08));
+                skin=lerp(skin,float3(.886,.259,.184),rose*front*.91);
+                float lipStroke=(1-smoothstep(.45,1.29,abs(lipY)))*(1-smoothstep(19,24,x));
+                skin=lerp(skin,float3(.34,.063,.064),lipStroke*front);
+                skin+=.145*front*exp(-sq((x-2)/5)-sq((lipY+3.2)/.8));
+                float border=smoothstep(.56,.99,rim)*smoothstep(-115,-67,y)*(1-neck)*lerp(.13,1,smoothstep(15,32,x));
+                float bridge=exp(-sq((uv.x-.536)/.024)-sq((y+29)/17))*front;
+                skin-=float3(.081,.106,.093)*bridge;
+                skin-=float3(.099,.121,.101)*smoothstep(51,77,x+.34*max(y,0))*front;
+                skin-=float3(.049,.066,.072)*smoothstep(30,64,y);
+                skin+=float3(.06,.058,.055)*neck;
+                skin=lerp(skin,skin*float3(.63,.43,.51),.65*border);
+                // Avoid the threshold for broad-area lantern bloom on the cheeks.
+                float haze=exp(-sq((x-41)/28)-sq((y+12)/7))*front;
+                float fireLight=smoothstep(.29,.98,rim)*front*(1-smoothstep(34,70,x));
+                float noseEdge=exp(-sq((x-4)/4.8)-sq((y+34)/10))*front;
+                float lid=exp(-sq((x-38)/26)-sq((y-8)/9))*front;
+                skin+=float3(.088,.071,.059)*haze-float3(.15,.148,.129)*lid;
+                skin+=float3(.117,.085,.06)*noseEdge;
+                float softLight=exp(-sq((x-24)/23)-sq((y+24)/37))*front;
+                skin+=float3(.087,.055,.042)*softLight;
+                skin-=float3(.082,.091,.094)*smoothstep(37,84,x)*front;
+                skin*=float3(.862,.874,.92);
+                skin+=float3(.194,.156,.083)*fireLight;
+                skin+=float3(.128,.127,.081)*smoothstep(.53,.97,rim)*smoothstep(17,78,local.z)*smoothstep(-123,-101,y);
+                skin-=float3(.056,.104,.073)*front*exp(-sq((x-8.8)/3.6)-sq((y+45)/1.6));
+                skin-=float3(.084,.077,.066)*exp(-sq((y+81)/3)-sq(x/12))*front;
+                if(_Hostess>.5)
+                {
+                    float mouth=sqrt(saturate(1-sq(x/16)))*_Speech;
+                    float aperture=(1-smoothstep(.25,1.04,abs(lipY)-mouth*3.55))*(1-smoothstep(14,17,x));
+                    skin=lerp(skin,float3(.228,.058,.051),aperture*front);
+                    float slope=exp(-sq((x-6)/5.1)-sq((y+23)/18))*smoothstep(.5,.53,uv.x);
+                    skin-=float3(.103,.11,.095)*slope*front;
+                    skin+=float3(.087,.059,.041)*front*exp(-sq((x-1)/3)-sq((y+32)/10));
+                    float fold=exp(-sq((x-21+.42*(y+56))/2.8)-sq((y+57)/14));
+                    float lidCrease=exp(-sq((y+12-.009*sq(x-35))/1.85)-sq((x-38)/14));
+                    float fan=exp(-sq((y+5+.35*(x-55))/1.15)-sq((x-58)/6));
+                    skin-=front*float3(.102,.113,.097)*(fold*.74+lidCrease+.78*fan);
+                    skin*=float3(.958,.923,.915);
+                    skin-=float3(.064,.021,.016)*rose*front;
+                }
+                float excess=max(0,skin.r-.765);
+                return skin*(1-excess*excess/((.058+excess)*max(.01,skin.r)));
+            }
+            float3 paintedEye(float2 uv,float3 local,float3 view,int kind)
+            {
+                float3 white=lerp(float3(.819,.731,.652),float3(.495,.342,.282),smoothstep(-4,6,local.y));
+                if(kind==1) return white;
+                float2 q=(uv-.5)*2.27;
+                q.x*=sign(local.x);
+                q.y+=.057;
+                float r=length(q);
+                float3 ink=float3(.114,.057,.05);
+                float3 iris=lerp(float3(.486,.222,.08),float3(.212,.087,.048),smoothstep(-.76,.17,q.y));
+                iris+=float3(.142,.124,.049)*exp(-sq((r-.71)/.14))*(1-smoothstep(-.62,.1,q.y));
+                iris=lerp(ink,iris,smoothstep(.47,.535,r)*(1-smoothstep(.835,.96,r)));
+                float2 glint=q-float2(-.31,.238)-float2(dot(view,cross(_Up,_Front)),dot(view,_Up))*.12;
+                iris=lerp(iris,float3(1,.992,.942),1-smoothstep(.072,.139,length(glint)));
+                iris+=.53*(1-smoothstep(.044,.105,length(glint-float2(.41,-.102))));
+                return lerp(iris,white,smoothstep(.965,1.035,r));
+            }
+            float4 frag(Data i):SV_Target
+            {
+                float3 p=i.world;
+                float3 n=normalize(i.normal);
+                float3 view=normalize(_WorldSpaceCameraPos-p);
+                float3 delta=p-_HeadOrigin;
+                float3 local=float3(dot(delta,cross(_Up,_Front)),dot(delta,_Up),dot(delta,_Front))*(1000/(1+.22*_Hostess));
+                float ax=abs(local.x);
+                float2 uv=i.uv.xy;
+                int kind=(int)(i.uv.z+.5);
+                float3 moon=normalize(float3(-.52,.74,.55));
+                float sky=dot(n,moon);
+                float band=smoothstep(-.31,.18,sky);
+                float3 lamp=_Lantern-p;
+                float warm=saturate(.56+.44*dot(n,normalize(lamp)))/(1+dot(lamp,lamp)*2);
+                float rim=1-smoothstep(.08,.52,abs(dot(n,view)));
+                float3 light=float3(.676,.632,.691)+float3(.112,.122,.131)*band
+                    +float3(.051,.052,.052)*sky+float3(.147,.078,.04)*warm;
+                if(_Illustrated>.5)
+                {
+                    if(kind==10 && uv.x>1.5)
+                    {
+                        float vein=abs(uv.x-2.5);
+                        float3 metal=lerp(float3(.44,.21,.047),float3(.967,.729,.326),saturate(.34+.4*sky+.29*uv.y+.44*rim));
+                        return float4(metal*(.86+.19*smoothstep(.012,.106,vein)),1);
+                    }
+                    if(kind==0) return float4(paintedSkin(uv,local,rim,sky,warm),1);
+                    if(kind==1 || kind==2 || kind==9) return float4(paintedEye(uv,local,view,kind),1);
+                    if(kind==3) return float4(.128,.054,.037,1);
+                    if(kind==4) return float4(.536,.275,.193,1);
+                    if(kind==8) return float4(.413,.133,.149,1);
+                }
+                if(kind==0)
+                {
+                    float dx=abs(uv.x-.5);
+                    float3 tex=tex2D(_Portrait,clamp(uv,.02,.98)).rgb;
+                    float3 base=float3(.995,.826,.726);
+                    // Sample the drawing only on the front. Remove the two painted eyes
+                    // so that the anatomical socket, moving lids and eyeballs remain visible.
+                    // Keep the illustrated jaw outline and the ears off the turning cheek.
+                    float cut=min(.346,.045+.79*uv.y);
+                    float fade=1-smoothstep(cut-.09,cut,dx);
+                    float aperture=(1-smoothstep(.058,.078,abs(uv.y-.596)))*smoothstep(.025,.075,dx);
+                    float3 tint=lerp(base,tex,fade*smoothstep(24,66,local.z)*(1-aperture)
+                        *smoothstep(.017,.124,uv.y)*(1-smoothstep(.88,.974,uv.y)));
+                    float socket=exp(-sq((ax-34)/23)-sq(local.y/12))*smoothstep(44,70,local.z);
+                    float blush=exp(-sq((ax-46)/25)-sq((local.y+26)/17))*smoothstep(20,67,local.z);
+                    tint*=1-float3(.074,.133,.13)*socket-float3(.012,.032,.018)*blush;
+                    float occlusion=1-.18*smoothstep(56,92,local.y)-.11*(1-smoothstep(-112,-80,local.y))+.017*smoothstep(0,50,local.z)+.028*smoothstep(-35,20,local.y)
+                        -.12*smoothstep(63,85,ax);
+                    // Skin and throat share the same lighting, including the shadow beneath the chin.
+                    float height=(uv.y-.602)*197;
+                    float neck=(1-smoothstep(-136,-95,height))*(1-smoothstep(30,62,local.z));
+                    float below=-(height+.405*local.z)-78;
+                    float underJaw=smoothstep(-8,13,below)*(1-smoothstep(29,82,below));
+                    occlusion=lerp(occlusion,.94-.1*(1-smoothstep(-186,-154,height)),neck);
+                    tint*=1-float3(.168,.204,.195)*underJaw;
+                    float3 softNeck=lerp(light,float3(.786,.736,.735)+warm*float3(.114,.076,.051),.42);
+                    light=lerp(light,softNeck,smoothstep(-6,10,below));
+                    float3 colour=tint*light*occlusion;
+                    colour+=float3(.031,.027,.024)*pow(saturate(dot(n,normalize(view+moon))),32);
+                    float throat=(1-smoothstep(-.85,-.18,dot(n,_Up)))*(1-smoothstep(-88,-57,local.y));
+                    colour*=1-throat*float3(.047,.068,.065);
+                    colour=lerp(colour,colour*float3(.69,.57,.62),rim*.28*(1-smoothstep(0,14,below)));
+                    float peak=max(colour.r,max(colour.g,colour.b));
+                    float e=max(0,peak-.74);
+                    return float4(colour*(1-e*e/((e+.108)*max(.01,peak))),1);
+                }
+                if(kind==1 || kind==2 || kind==9)
+                {
+                    float shade=.588+.223*(1-smoothstep(-4,6,local.y))-.216*smoothstep(8,18,abs(ax-34));
+                    float3 white=float3(1,.857,.806)*shade;
+                    if(kind==1) return float4(white,1);
+                    float2 q=(uv-.5)*2.27;
+                    q.x*=sign(local.x);
+                    float r=length(q);
+                    float a=atan2(q.y,q.x);
+                    float threads=sin(43*a+4*r)*sin(67*a-3*r);
+                    float depth=(.8+.2*threads)*smoothstep(.74,-.85,q.y);
+                    float3 iris=lerp(float3(.19,.104,.087),float3(.70,.373,.188),depth);
+                    iris+=float3(.22,.132,.052)*exp(-sq((r-.69)*6))*smoothstep(.2,-.81,q.y);
+                    iris=lerp(iris,float3(.194,.1,.076),smoothstep(.82,.99,r));
+                    iris=lerp(float3(.146,.068,.064),iris,smoothstep(.39,.485,r));
+                    float2 glint=q-float2(-.245,.265)-float2(dot(view,cross(_Up,_Front)),dot(view,_Up))*.18;
+                    iris+=float3(1,.94,.81)*(1-smoothstep(.087,.175,length(glint)));
+                    iris+=.56*(1-smoothstep(.027,.076,length(glint-float2(.284,-.125))));
+                    return float4(lerp(iris,white,smoothstep(.956,1.04,r)),1);
+                }
+                if(kind==3) return float4(.141,.061,.061,1);
+                if(kind==4) return float4(.49,.263,.23,1);
+                if(kind==5) return float4(float3(.96,.698,.607)*light*(.71+.22*uv.y),1);
+                if(kind==8) return float4(.466,.167,.153,1);
+                if(dot(n,view)<0) n=-n;
+                // Local fibre direction is the longitudinal UV derivative, independent
+                // of camera rotation. Suppress sub-pixel threads instead of aliasing them.
+                float3 tangent=ddx(p)*ddy(uv.x)-ddy(p)*ddx(uv.x);
+                tangent-=n*dot(tangent,n);
+                tangent*=rsqrt(max(1e-20,dot(tangent,tangent)));
+                float u=uv.x, v=uv.y;
+                float along=u*6.2+.135*sin(v*12+u*6);
+                float fade=1-smoothstep(.28,.85,fwidth(along));
+                float fibre=.5+fade*(.31*sin(along*6.283)+.18*sin(along*11.78+v*4));
+                float ridge=sin(3.14159*saturate(u));
+                float3 h=normalize(view+moon);
+                float t=abs(dot(tangent,h));
+                float reflection=exp2(-49*sq(t-.12-.11*(fibre-.5)));
+                float scatter=exp2(-16*sq(t-.31));
+                float body=saturate(dot(n,moon)*.48+.53);
+                float3 hair=float3(.052,.039,.063)+float3(.059,.045,.065)*(.24+.76*body);
+                hair*=.79+.24*ridge+.23*fibre;
+                hair+=float3(.169,.16,.218)*(reflection*.75+scatter*.27)
+                    *(.23+.77*fibre)*(.34+.66*body);
+                hair+=float3(.045,.056,.087)*rim*(.4+.6*body);
+                hair+=float3(.174,.077,.018)*warm*(.6+.55*ridge);
+                if(kind==7)
+                {
+                    hair=lerp(hair,float3(.116,.076,.082),.28);
+                    hair+=float3(.059,.061,.094)*reflection;
+                }
+                if(_Illustrated>.5)
+                {
+                    // Low-contrast ink between locks, with a ribbon of light
+                    // across the sweep rather than highlights on every fibre.
+                    float crown=saturate((local.y+15)*.007);
+                    float3 dye=lerp(float3(.034,.027,.04),float3(.095,.076,.079),.51*body+.49*crown);
+                    float curve=local.y-.0031*sq(ax)+.13*local.z;
+                    float sheen=exp(-sq((curve-61)/16));
+                    float glimmer=smoothstep(.47,.81,sheen+.13*ridge+.07*fibre);
+                    float wave=.44*sheen+.29*glimmer+.27*reflection;
+                    hair=dye*(.78+.22*ridge+.078*fibre);
+                    hair+=float3(.102,.117,.148)*wave*(.29+.52*ridge+.19*fibre);
+                    hair+=float3(.057,.062,.099)*rim*(.42+.58*body);
+                    hair+=float3(.235,.117,.044)*warm;
+                    if(kind==11)
+                    {
+                        float sweep=exp(-sq((local.y+18-.26*(local.z-40))/10));
+                        hair=lerp(float3(.065,.047,.043)+float3(.056,.043,.043)*sweep,hair,smoothstep(8,42,local.y));
+                        hair+=float3(.062,.028,.017)*warm;
+                    }
+                    if(_Hostess>.5 && kind==7) hair+=float3(.089,.081,.079)*smoothstep(28,83,ax);
+                    if(kind==10) hair+=float3(.033,.024,.016)*ridge;
+                }
+                else if(kind==10) discard;
+                return float4(hair,1);
+            }
+            ENDCG
+        }
+    }
+}
+
+

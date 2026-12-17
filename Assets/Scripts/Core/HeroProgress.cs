@@ -1,0 +1,64 @@
+using System;
+
+namespace GYH
+{
+    // Level, HP and the remainder are derived from lifetime XP.
+    public sealed class HeroProgress
+    {
+        public const int DrownedXp=25, KeeperXp=100, HealthPerLevel=5;
+        public int Total {get; private set;}
+        public int Level {get; private set;}
+        public int Current {get; private set;}
+        public int Required {get {return 100+50*(Level-1);}}
+        public int MaxHealth {get {return 100+HealthPerLevel*(Level-1);}}
+
+        public HeroProgress(int total=0)
+        {
+            Level=1;
+            Gain(total);
+        }
+        internal void Gain(int amount)
+        {
+            if(amount<=0)return;
+            int added=Math.Min(amount,int.MaxValue-Total);
+            Total+=added;
+            Current+=added;
+            while(Current>=Required)
+            {
+                Current-=Required;
+                Level++;
+            }
+        }
+    }
+
+    public sealed partial class Encounter
+    {
+        public readonly HeroProgress Hero;
+        public readonly int StartingLevel;
+        public int Earned {get;private set;}
+        public int LastAward {get;private set;}
+        public float AwardTime {get;private set;}
+        public float LevelUpTime {get;private set;}
+        bool awardedThisTick;
+
+        void RewardKill(int id)
+        {
+            GrantExperience(id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
+        }
+        internal void GrantExperience(int amount)
+        {
+            int before=Hero.Total, hp=Hero.MaxHealth;
+            Hero.Gain(amount);
+            int award=Hero.Total-before;
+            Earned+=award;
+            LastAward=(awardedThisTick?LastAward:0)+award;
+            awardedThisTick=true;
+            AwardTime=Time;
+            if(Hero.MaxHealth>hp)
+            {
+                Health+=Hero.MaxHealth-hp;
+                LevelUpTime=Time;
+            }
+        }
+    }
+}
