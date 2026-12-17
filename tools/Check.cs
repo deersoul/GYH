@@ -397,7 +397,10 @@ static class Check
             var tiger=Encounter.Forest(580,FerryQuests.Tracks,100);
             var skin=new WhiteTiger();
             skin.Pose(tiger);
-            int count=skin.Count;
+            int count=skin.Count, indices=skin.IndexCount;
+            Require(indices%3==0 && indices>count,"indexed tiger surface");
+            for(int q=0;q<indices;q++)
+                Require(skin.Indices[q]>=0 && skin.Indices[q]<count,"tiger index range");
             bool jumped=false,enraged=false;
             for(int i=0;i<40*hz && !tiger.Finished;i++)
             {
@@ -406,7 +409,17 @@ static class Check
                 if(tiger.TigerLeap>.8f)jumped=true;
                 Require((tiger.Player.Position-Encounter.Den).Length<12.5f,"left forest during dodge");
                 if(tiger.Enraged && tiger.State==ActionState.Mimic)enraged=true;
-                if(i%8==0){skin.Pose(tiger);Require(skin.Count==count && count<65536,"tiger mesh topology");}
+                if(i%8==0)
+                {
+                    skin.Pose(tiger);
+                    Require(skin.Count==count && skin.IndexCount==indices && count<65536,"tiger mesh topology");
+                    for(int k=0;k<count;k+=19)
+                    {
+                        V p=skin.Points[k],n=skin.Normals[k];
+                        Require(Math.Abs(p.x)<3 && Math.Abs(p.y-1.4f)<3 && Math.Abs(p.z)<4.5f &&
+                            V.Dot(n,n)<=1.001f,"invalid tiger position or normal");
+                    }
+                }
             }
             Require(tiger.State==ActionState.Cleared && tiger.Dodges>0 && jumped && enraged &&
                 tiger.Earned==HeroProgress.TigerXp && tiger.Spirit==0,"tiger victory");

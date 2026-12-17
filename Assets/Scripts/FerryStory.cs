@@ -28,10 +28,8 @@ public sealed partial class FerryGame
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
     int levelBeforeClaim;
-    int introIndex;
     float pageTime,noticeTime;
     string notice;
-    Texture2D[] art;
     GameObject hostess,knot,lantern;
     GuideHead hostHead,sisterHead;
     InnkeeperBody sisterBody;
@@ -134,16 +132,15 @@ public sealed partial class FerryGame
         bool lit=fight.LanternLit;
         Color c=lit?jade:amber;
         Rect r=sightButton;
-        s.Round(r,15,c);
-        s.Round(Inset(r,2),13,inkBlue);
-        s.Image(lit?blueLamp:warmLamp,new Rect(r.x+1,r.y,64,64),Color.white,Color.white);
-        s.Text(r.x+114,r.center.y,18,(Application.isMobilePlatform?"":"L  ")+(lit?"등불 끄기":"등불 켜기"),c,true);
+        s.Round(r,12,c);
+        s.Round(Inset(r,1.5f),11,inkBlue);
+        s.Image(lit?blueLamp:warmLamp,new Rect(r.x+2,r.y+1,52,52),Color.white,Color.white);
+        s.Text(r.x+96,r.center.y,16,(Application.isMobilePlatform?"":"L  ")+(lit?"등불 끄기":"등불 켜기"),c,true);
     }
     void SetupStory()
     {
         potionIcon=Flask(); warmLamp=LanternIcon(false); blueLamp=LanternIcon(true);
-        art=new[]{Resources.Load<Texture2D>("Prologue/River"),Resources.Load<Texture2D>("Prologue/Host"),Resources.Load<Texture2D>("Prologue/Soha")};
-        foreach(var picture in art)if(!picture)throw new System.Exception("Missing prologue art");
+        LoadOpening();
         hostMesh=MakeMesh("Inn hostess",new InnProps(Landmark.Inn),false);
         ropeMesh=MakeMesh("Seven knots",new InnProps(Landmark.Rope),false);
         lampMesh=MakeMesh("Lost light",new InnProps(Landmark.Lantern),false);
@@ -359,7 +356,7 @@ public sealed partial class FerryGame
     }
 
     static readonly Rect primary=new Rect(620,342,511,72),secondary=new Rect(620,431,511,72),
-        leave=new Rect(623,524,238,54),skip=new Rect(1058,614,165,47),
+        leave=new Rect(623,524,238,54),
         interact=new Rect(475,567,330,60);
     bool Pressed(Rect area)
     {
@@ -380,17 +377,7 @@ public sealed partial class FerryGame
         bool enter=Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
         bool one=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool two=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
-        if(page==Page.Intro)
-        {
-            if(esc || Pressed(skip)){Open(Page.Play);return true;}
-            if(pageTime>=6.6f || enter || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0) ||
-                (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))
-            {
-                introIndex++;
-                Open(introIndex==3?Page.Play:Page.Intro);
-            }
-            return true;
-        }
+        if(page==Page.Intro){OpeningInput(enter,esc);return true;}
         if(page!=Page.Play)
         {
             int choice=ReleaseChoice(page==Page.Menu);
@@ -425,7 +412,7 @@ public sealed partial class FerryGame
         }
         if(village && !portrait && !inspectKeeper)
         {
-            if(Input.GetKeyDown(KeyCode.I)){introIndex=0;Open(Page.Intro);return true;}
+            if(Input.GetKeyDown(KeyCode.I)){StartOpening(true);return true;}
             if(!motor.Rolling && (f || Pressed(interact)) &&
                 (quests.Nearby(motor.Position)!=Landmark.None || CloseSoul()>=0 || quests.AtShoes(fight)))
             {Interact();return true;}
@@ -441,10 +428,6 @@ public sealed partial class FerryGame
     }
     static readonly Color amber=new Color(1,.81f,.51f),paper=new Color(1,.952f,.843f),
         inkBlue=new Color(.024f,.055f,.083f,.91f),jade=new Color(.56f,.914f,.85f);
-    static readonly string[] headings={"귀야행","일곱 번째 매듭","등을 든 퇴마사"};
-    static readonly string[] linesA={"큰물이 마을을 삼킨 뒤로, 밤마다","“그날 강을 건넌 사람은 여섯이었어요.”","윤소하가 등불을 들면 물 아래 잠긴"};
-    static readonly string[] linesB={"사공 없는 배가 나루로 돌아왔다.","“그런데 제가 묶은 매듭은 일곱이었지요.”","옛 마을이 모습을 드러낸다."};
-    static readonly string[] linesC={"노가 선착장을 세 번 두드렸다.","주모는 젖은 밧줄을 좀처럼 놓지 못했다.","오늘 밤, 소하는 그 배를 기다린다."};
     internal bool ShowStory {get {return canvas && !portrait && !inspectKeeper && !fight.Finished;}}
     void Button(StoryCanvas s,Rect area,string title,Color c)
     {
@@ -537,33 +520,6 @@ public sealed partial class FerryGame
             s.Triangle(a,b,a+Vector2.right*5,inkTone);
             s.Triangle(a+Vector2.right*5,b,b+Vector2.right*5,inkTone);
         }
-    }
-    void PrintArt(StoryCanvas s,int index)
-    {
-        var full=new Rect(-s.x0/s.scale,-s.y0/s.scale,1280+2*s.x0/s.scale,720+2*s.y0/s.scale);
-        s.Box(full,Color.black);
-        s.Image(art[index],new Rect(0,0,1280,720),Color.white,Color.white);
-        s.Image(Texture2D.whiteTexture,new Rect(0,0,885,720),new Color(.012f,.033f,.066f,.95f),new Color(.012f,.033f,.066f,0));
-    }
-    void IntroArt(StoryCanvas s)
-    {
-        int i=introIndex;
-        PrintArt(s,i);
-        s.Text(86,153,18,"첫 번째 이야기     /     한밤의 나루",amber);
-        s.Text(80,239,i==0?83:54,headings[i],paper,false,true);
-        s.Box(new Rect(86,313,74,2),amber);
-        s.Text(86,374,25,linesA[i],paper,false,true);
-        s.Text(86,419,25,linesB[i],paper,false,true);
-        s.Text(86,489,22,linesC[i],amber,false,true);
-        for(int j=0;j<3;j++)
-        {
-            s.Box(new Rect(86+63*j,632,55,3),new Color(1,1,1,.3f));
-            s.Box(new Rect(86+63*j,632,55*Mathf.Clamp01(i-j+pageTime/6.6f),3),amber);
-        }
-        s.Text(292,632,16,"Space   다음 장면",paper);
-        float fade=Mathf.Max(1-pageTime/.52f,(pageTime-6.12f)/.48f);
-        if(fade>0)s.Box(new Rect(0,0,1280,720),new Color(0,0,0,Mathf.Clamp01(fade)));
-        Button(s,skip,"Esc   건너뛰기",paper);
     }
     string Goal(bool main)
     {
@@ -775,16 +731,16 @@ public sealed partial class FerryGame
         else
         {
             pt.x=Mathf.Clamp(pt.x,263,1017);
-            if(village && pt.y<321 && pt.x>792)pt.x=792;
+            if(village && pt.y<236 && pt.x>845)pt.x=845;
             if(Mathf.Abs(pt.x-539)<100 && pt.y>280)pt.y=264;
         }
         if(pt.x>sightButton.x-85 && pt.y>sightButton.y-24 && pt.y<sightButton.yMax+24)
             pt.x=sightButton.x-88;
         string dir=side?(delta.x>0?"  >":"<  "):"";
         string caption=name+"  "+(position-motor.Position).Length.ToString("0.0")+"m";
-        s.Box(new Rect(pt.x-81,pt.y-18,162,35),inkBlue);
-        s.Text(pt.x,pt.y,16,delta.x>0?caption+dir:dir+caption,color,true);
-        s.Box(new Rect(pt.x-11,pt.y+18,22,2),color);
+        string label=delta.x>0?caption+dir:dir+caption;
+        s.Text(pt.x+1,pt.y+1.5f,16,label,new Color(.008f,.011f,.021f,.98f),true);
+        s.Text(pt.x,pt.y,16,label,color,true);
     }
     internal void DrawStory(StoryCanvas s)
     {

@@ -78,7 +78,19 @@ def setup():
 
 names=['Porcelain','Sclera','Chestnut','Ink','Crease','Helix','Raven','Flyaway','Vermilion','Pupil','Fringe']
 
+def soha_contour(x,y,z):
+    # Preserve the eye socket, mouth, and collar attachments on every shape key.
+    lateral=smooth((abs(x)-22)/42)
+    jaw=smooth((-y-5)/54)*(1-smooth((-y-72)/39))
+    x*=1-.085*jaw*lateral*smooth((z+62)/60)
+    y-=2.1*bell(x/33,(y+101)/13)*smooth((z-46)/24)
+    return x,y,z
+
 def part(name,slot,verts,faces,uv,shapes=None):
+    if slot==0 and resource.stem=='GuideHead':
+        verts=[soha_contour(*p) for p in verts]
+        if shapes:
+            shapes={key:[soha_contour(*p) for p in ps] for key,ps in shapes.items()}
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata([to_blender(v) for v in verts],[],faces)
     mesh.update()
@@ -383,7 +395,29 @@ def lips():
         return expression(x,y,z+.28,key)
     grid('Lip seam',8,64,2,seam,('Smile','Wince','Focus'))
 
+def soha_ear(s):
+    # A single continuous surface folds over the helix and back into the temple.
+    # d is anterior, h is superior. The bowl is recessed behind two curved ridges.
+    def pinna(u,v,key):
+        a=2*pi*u
+        r=.002+.998*v
+        d,h=r*sin(a),r*cos(a)
+        y=-15+32.5*h
+        z=-8+17.2*d*(1+.22*h)-4*h+2.3*bell((h+.73)/.32)
+        rim=6.9*bell((r-.824)/.125)*smooth((h+.92)/.52)
+        ridge=5.8*bell((d+.405-.54*h*h)/.163)*bell((h-.018)/.58)
+        fork=3.7*bell((h-.386+.41*d)/.128,(d+.053)/.35)
+        hollow=3.5*bell((d-.035)/.29,(h+.06)/.29)
+        tragus=5.7*bell((d-.47)/.168,(h+.14)/.192)
+        lower=7.7*bell((h+.733)/.286,(d-.06)/.54)
+        x=83.6-3.2*d+rim+ridge+fork+tragus+lower-hollow
+        x-=16*smooth((r-.88)/.12)
+        return s*x,y,z
+    grid('Pinna'+str(s),5,68,40,pinna,flip=s>0)
+
 def ear(s):
+    if resource.stem=='GuideHead':
+        return soha_ear(s)
     def bowl(u,v,key):
         a=2*pi*u
         r=.01+.99*v

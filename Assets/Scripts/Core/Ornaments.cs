@@ -48,15 +48,16 @@ namespace GYH
             material=Fabric.Metal;
             for(int s=-1;s<=1;s+=2)
             {
-                V stud=a.head+Bend(new V(s*.098f,-.042f,-.011f),tilt).Turn(yaw);
+                V pin=Sculpted?new V(s*.091f,-.040f,-.003f):new V(s*.098f,-.042f,-.011f);
+                V stud=a.head+Bend(pin,tilt).Turn(yaw);
                 V target=stud+new V(s*.007f,-.038f,.006f);
                 V p=earrings[(s+1)/2].Swing(this,target,235,10,.13f,.027f);
                 V d=p-stud;
                 d.x=s*Math.Max(.005f,d.x*s);
                 p=stud+d.Unit*.04f;
-                Oval(stud,.0048f,.0048f,.0048f,Gold,6,4);
+                Oval(stud,.0038f,.0038f,.0038f,Gold,12,7);
                 Tube(stud,p,.0024f,.0016f,Gold,6);
-                Oval(p,.0065f,.012f,.0065f,0x81d2c8,9,6);
+                Oval(p,.0062f,.0115f,.0062f,0x81d2c8,16,10);
             }
             EndDetail(Detail.Earrings);
         }

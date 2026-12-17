@@ -216,7 +216,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(!benchmark && !reel)
         {
             SetupStory();
-            if(!smokeTest){Scene(true);Open(Page.Intro);}
+            if(!smokeTest){Scene(true);StartOpening();}
         }
     }
 
@@ -245,6 +245,7 @@ public sealed partial class FerryGame : MonoBehaviour
     float previewClock;
     void LateUpdate()
     {
+        if(page==Page.Intro && opening!=Opening.FadeIn)return;
         if(hostHead)
         {
             float dt=smokeTest?1f/24:Time.deltaTime;
@@ -322,6 +323,29 @@ public sealed partial class FerryGame : MonoBehaviour
             cam.transform.SetPositionAndRotation(pos,rotation);
             cam.fieldOfView=fov;
         }
+    }
+    void InspectTiger()
+    {
+        bool old=portrait;
+        portrait=true;
+        var view=cam.transform;
+        var p=view.position;
+        var rot=view.rotation;
+        float fov=cam.fieldOfView;
+        try
+        {
+            var target=tiger.Head;
+            var basis=tiger.transform;
+            view.position=target+basis.forward*3.24f+basis.right*.62f+Vector3.up*.26f;
+            view.LookAt(target-Vector3.up*.053f);
+            cam.fieldOfView=29;
+            CaptureScene("tiger-face");
+            view.position=target+basis.forward*3.31f+basis.right*4.46f+Vector3.up*.86f;
+            view.LookAt(basis.position+Vector3.up*1.07f);
+            cam.fieldOfView=30;
+            CaptureScene("tiger-coat");
+        }
+        finally{view.SetPositionAndRotation(p,rot);cam.fieldOfView=fov;portrait=old;}
     }
     void CaptureScene(string name,bool reel=false)
     {
@@ -497,16 +521,35 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH hero font ready "+HeroName);
         score.timeSamples=score.clip.samples-score.clip.frequency/3;
         Scene(true);
-        for(int i=0;i<3;i++)
-        {
-            introIndex=i;
-            Open(Page.Intro);
-            pageTime=3;
-            yield return end;
-            CaptureScene("intro"+i);
-        }
-        Open(Page.Play);
+        StartOpening();
         yield return end;
+        CaptureScene("title");
+        StepOpening(false,true,false);
+        yield return end;
+        CaptureScene("credits");
+        StepOpening(false,false,true);
+        StepOpening(true,false,false);
+        pageTime=2.4f;StepOpening(false,false,false);
+        if(letters<=0 || letters>=LastLetter || opening!=Opening.Crossing)
+        {Debug.LogError("GYH typewriter failed");Application.Quit(34);yield break;}
+        yield return end;
+        CaptureScene("typing");
+        StepOpening(true,false,false);
+        yield return end;
+        CaptureScene("crossing");
+        StepOpening(true,false,false);
+        pageTime=FadeSeconds*.5f;
+        yield return end;
+        CaptureScene("fade-out");
+        pageTime=FadeSeconds;StepOpening(false,false,false);
+        pageTime=FadeSeconds*.5f;
+        yield return end;
+        CaptureScene("fade-in");
+        pageTime=FadeSeconds;StepOpening(false,false,false);
+        yield return end;
+        if(page!=Page.Play || !village || (motor.Position-FerryQuests.Arrival).Length>.01f || cam.cullingMask==0)
+        {Debug.LogError("GYH inn startup failed");Application.Quit(33);yield break;}
+        Debug.Log("GYH title: credits, story, typewriter, fade and arrival passed");
         if(!hostBody.CheckDrape()) { Debug.LogError("GYH drape failed");Application.Quit(17);yield break; }
         Debug.Log("GYH drape: 6 rates and distance reset passed");
         Debug.Log("GYH fringe: 16 strands and capsule contacts passed");
@@ -802,6 +845,9 @@ public sealed partial class FerryGame : MonoBehaviour
         Interact();
         bool sawCall=false,sawLeap=false;
         if(!fight.Tiger){Debug.LogError("GYH hunt start failed");Application.Quit(22);yield break;}
+        RefreshHero();
+        yield return end;
+        InspectTiger();
         for(int i=0;i<1800 && !fight.Finished;i++)
         {
             bool evade=fight.State==ActionState.Warning && fight.Remaining<=.21f;
@@ -1464,6 +1510,7 @@ public sealed partial class FerryGame : MonoBehaviour
         foreach(var icon in badges) if(icon) { icon.Release(); Destroy(icon); }
         Destroy(hostMesh); Destroy(ropeMesh); Destroy(lampMesh);
         Destroy(trailMesh); Destroy(shrineMesh); Destroy(trackMesh);
+        Destroy(keyTap);
         Destroy(warmLamp); Destroy(blueLamp); Destroy(potionIcon);
         Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);

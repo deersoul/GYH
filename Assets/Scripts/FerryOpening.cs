@@ -1,0 +1,205 @@
+using UnityEngine;
+
+public sealed partial class FerryGame
+{
+    enum Opening { Title, Credits, Crossing, FadeOut, FadeIn }
+    Opening opening;
+    Texture2D cover,crossing;
+    AudioClip keyTap;
+    AudioSource typing;
+    int cameraLayers,letters;
+    const float FadeSeconds=.72f;
+    static readonly Rect startGame=new Rect(110,386,342,70),
+        information=new Rect(110,474,342,60),dismiss=new Rect(500,469,280,57);
+    static readonly string[] narration={
+        "큰물이 지나간 뒤, 밤마다 빈 배가 나루로 돌아왔다.",
+        "그날 배에 탄 사람은 여섯이었다.",
+        "그런데 나룻줄엔 매듭이 일곱 개나 남아 있었다.",
+        "일곱 번째 매듭은 누구의 것일까?",
+        "소하는 그날 밤을 기억하는 주모를 찾아갔다."
+    };
+    static int LastLetter
+    {
+        get {int total=0;foreach(string line in narration)total+=line.Length;return total;}
+    }
+    void LoadOpening()
+    {
+        cover=Resources.Load<Texture2D>("Prologue/Soha");
+        crossing=Resources.Load<Texture2D>("Prologue/Crossing");
+        if(!cover || !crossing)throw new System.Exception("Missing opening illustration");
+        cameraLayers=cam.cullingMask;
+        typing=gameObject.AddComponent<AudioSource>();
+        typing.playOnAwake=false;
+        var samples=new float[1000];
+        var random=new System.Random(37);
+        for(int i=0;i<samples.Length;i++)
+        {
+            float t=i/24000f;
+            samples[i]=Mathf.Min(1,t*3100)*Mathf.Exp(-164*t)*(.29f*Mathf.Sin(5700*t)+
+                .16f*Mathf.Sin(9780*t)+.33f*((float)random.NextDouble()-.5f));
+        }
+        keyTap=AudioClip.Create("Letter",samples.Length,1,24000,false);
+        keyTap.SetData(samples,0);
+    }
+    void StartOpening(bool replay=false)
+    {
+        Open(Page.Intro);
+        ChangeOpening(replay?Opening.Crossing:Opening.Title);
+    }
+    void ChangeOpening(Opening state)
+    {
+        opening=state;pageTime=0;letters=0;
+        cam.cullingMask=state==Opening.FadeIn?cameraLayers:0;
+    }
+    void StepOpening(bool advance,bool info,bool back)
+    {
+        if(opening==Opening.Title)
+        {
+            if(info)ChangeOpening(Opening.Credits);
+            else if(advance)ChangeOpening(Opening.Crossing);
+            else if(back)Application.Quit();
+            return;
+        }
+        if(opening==Opening.Credits)
+        {
+            if(back || advance)ChangeOpening(Opening.Title);
+            return;
+        }
+        if(opening==Opening.Crossing)
+        {
+            if(advance || back)
+            {
+                if(letters<LastLetter)letters=LastLetter;
+                else ChangeOpening(Opening.FadeOut);
+                return;
+            }
+            int previous=letters,shown=0;
+            float time=pageTime-.28f;
+            foreach(string line in narration)
+            {
+                shown+=Mathf.Clamp(Mathf.FloorToInt(time/.053f),0,line.Length);
+                time-=.053f*line.Length+.36f;
+            }
+            letters=Mathf.Max(letters,shown);
+            if(letters>previous && !feedback.Muted)
+            {
+                typing.pitch=.92f+.17f*Mathf.Repeat(letters*.38197f,1);
+                typing.PlayOneShot(keyTap,.134f);
+            }
+            return;
+        }
+        if(pageTime<FadeSeconds)return;
+        if(opening==Opening.FadeOut)
+        {
+            ChangeOpening(Opening.FadeIn);
+            RefreshHero();
+        }
+        else Open(Page.Play);
+    }
+    void OpeningInput(bool enter,bool esc)
+    {
+        bool key=enter || Input.GetKeyDown(KeyCode.Space);
+        bool advance=key || (opening==Opening.Title?Pressed(startGame):
+            opening==Opening.Credits?Pressed(dismiss):
+            Input.GetMouseButtonDown(0) || (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began));
+        StepOpening(advance,opening==Opening.Title && Pressed(information),esc);
+    }
+    static void Diamond(StoryCanvas s,float x,float y,float radius,Color tone)
+    {
+        var a=new Vector2(x-radius,y);var b=new Vector2(x+radius,y);
+        s.Triangle(a,b,new Vector2(x,y-radius),tone);
+        s.Triangle(a,b,new Vector2(x,y+radius),tone);
+    }
+    void FrontButton(StoryCanvas s,Rect r,string text,bool primary)
+    {
+        bool hover=!Application.isMobilePlatform && r.Contains(s.Local(Input.mousePosition));
+        Color light=hover?paper:new Color(.99f,.817f,.526f);
+        Color lacquer=new Color(.027f,.064f,.084f,.95f);
+        Color gold=new Color(.743f,.455f,.193f);
+        s.Round(r,9,light,gold);
+        s.Round(Inset(r,1.6f),8,lacquer);
+        if(primary)
+        {
+            s.Round(Inset(r,4),6,light,new Color(.888f,.638f,.332f));
+            s.Round(Inset(r,7),5,gold);
+            s.Round(Inset(r,8),4,light,new Color(.902f,.663f,.409f));
+        }
+        float x=r.center.x,y=r.center.y;
+        for(int j=-1;j<=1;j+=2)
+        {
+            Diamond(s,x+j*119,y,5,primary?gold:amber);
+            Diamond(s,x+j*119,y,2,primary?paper:lacquer);
+        }
+        s.Text(x,y-1,primary?28:22,text,primary?lacquer:light,true,true);
+    }
+    static Rect CoverRect(StoryCanvas s)
+    {
+        float w=1280+2*s.x0/s.scale,h=720+2*s.y0/s.scale;
+        float k=Mathf.Max(w/1280,h/720);
+        return new Rect(640-640*k,360-360*k,1280*k,720*k);
+    }
+    void IntroArt(StoryCanvas s)
+    {
+        Rect full=CoverRect(s);
+        if(opening==Opening.Title || opening==Opening.Credits)
+        {
+            s.Image(cover,full,Color.white,Color.white);
+            if(opening==Opening.Credits)
+            {
+                s.Box(full,new Color(.003f,.015f,.03f,.61f));
+                Rect modal=new Rect(307,151,666,418);
+                s.Round(modal,19,amber);
+                s.Round(Inset(modal,2),18,new Color(.025f,.065f,.086f,.994f));
+                s.Text(640,217,34,"개발자 정보",amber,true,true);
+                s.Box(new Rect(374,263,532,1),new Color(1,.79f,.44f,.43f));
+                s.Text(395,306,19,"개발",amber);
+                s.Text(500,306,23,"deersoul",paper);
+                s.Text(395,359,19,"이메일",amber);
+                s.Text(500,359,21,"deersoul6662@naver.com",paper);
+                s.Text(395,412,19,"블로그",amber);
+                s.Text(500,412,20,"https://blog.naver.com/deersoul6662",paper);
+                FrontButton(s,dismiss,"돌아가기",false);
+                return;
+            }
+            s.Text(284,239,117,"귀야행",new Color(.02f,.033f,.05f,.9f),true,true);
+            s.Text(281,234,117,"귀야행",new Color(.72f,.454f,.173f),true,true);
+            s.Text(281,232,117,"귀야행",new Color(1,.912f,.732f),true,true);
+            for(int j=-1;j<=1;j+=2)
+            {
+                s.Box(new Rect(j<0?133:301,328,128,1.4f),amber);
+                Diamond(s,281+15*j,329,3.4f,amber);
+            }
+            Diamond(s,281,329,9,amber);
+            Diamond(s,281,329,5,new Color(.68f,.124f,.065f));
+            FrontButton(s,startGame,"시작하기",true);
+            FrontButton(s,information,"개발자 정보",false);
+            Vector2 corner=s.Local(new Vector2(Screen.safeArea.xMax,Screen.safeArea.yMin));
+            s.Text(corner.x-53,corner.y-25,15,Application.version,paper,true);
+            return;
+        }
+        if(opening!=Opening.FadeIn)
+        {
+            s.Image(crossing,full,Color.white,Color.white);
+            s.Image(Texture2D.whiteTexture,new Rect(full.x,full.y,837-full.x,full.height),
+                new Color(.006f,.026f,.051f,.52f),new Color(.006f,.026f,.051f,0));
+            int rest=opening==Opening.FadeOut?LastLetter:letters;
+            for(int i=0;i<narration.Length && rest>0;i++)
+            {
+                string line=narration[i];
+                int count=Mathf.Min(rest,line.Length);
+                string text=count==line.Length?line:line.Substring(0,count);
+                float y=94+46*i+(i>=3?18:0);
+                s.Text(82,y+2,25,text,Color.black,false,true);
+                s.Text(81,y,25,text,i==3?amber:paper,false,true);
+                rest-=count;
+            }
+            if(letters==LastLetter)
+                s.Text(640,662,19,Application.isMobilePlatform?"화면을 눌러 계속":"클릭 또는 Space로 계속",paper,true);
+        }
+        if(opening==Opening.FadeIn || opening==Opening.FadeOut)
+        {
+            float f=Mathf.SmoothStep(0,1,pageTime/FadeSeconds);
+            s.Box(full,new Color(0,0,0,opening==Opening.FadeIn?1-f:f));
+        }
+    }
+}

@@ -14,11 +14,11 @@ public sealed partial class FerryGame
             top.x=(RollCenter.x+CastCenter.x)*.5f;
             top.y+=Radius*(explore?1.02f:.83f);
             Vector2 local=canvas.Local(top);
-            return new Vector2(local.x,local.y-76);
+            return new Vector2(local.x,local.y-66);
         }
     }
-    Rect sightButton {get {Vector2 p=UtilityAnchor;return new Rect(p.x-168,p.y,173,64);}}
-    Rect potion {get {Vector2 p=UtilityAnchor;return new Rect(p.x+15,p.y,153,64);}}
+    Rect sightButton {get {Vector2 p=UtilityAnchor;return new Rect(p.x-143,p.y,146,54);}}
+    Rect potion {get {Vector2 p=UtilityAnchor;return new Rect(p.x+12,p.y,131,54);}}
     void UsePotion()
     {
         int before=fight.Health;
@@ -92,13 +92,13 @@ public sealed partial class FerryGame
     {
         bool stocked=quests.Potions>0;
         Color gold=stocked?amber:muted;
-        float x=potion.x+34,y=potion.center.y;
-        s.Round(potion,15,gold);
-        s.Round(Inset(potion,2),13,inkBlue);
+        float x=potion.x+27,y=potion.center.y;
+        s.Round(potion,12,gold);
+        s.Round(Inset(potion,1.5f),11,inkBlue);
         Color tint=stocked?Color.white:new Color(.81f,.74f,.74f);
-        s.Image(potionIcon,new Rect(x-31,y-31,62,62),tint,tint);
-        s.Text(x+60,y-11,14,Application.isMobilePlatform?"체력 물약":"[3] 체력 물약",gold,true);
-        s.Text(x+60,y+11,21,quests.Potions+"개",stocked?paper:muted,true);
+        s.Image(potionIcon,new Rect(x-25,y-25,50,50),tint,tint);
+        s.Text(x+54,y-10,13,Application.isMobilePlatform?"체력 물약":"[3] 체력 물약",gold,true);
+        s.Text(x+54,y+9,18,quests.Potions+"개",stocked?paper:muted,true);
     }
     static int Priority(QuestStage stage)
     {
@@ -109,7 +109,7 @@ public sealed partial class FerryGame
     void DrawTracker(StoryCanvas s)
     {
         // Most layouts have room for three full rows even above combat skills.
-        float y=Mathf.Max(8,Mathf.Min(23,sightButton.y-235));
+        float y=Mathf.Max(8,Mathf.Min(20,sightButton.y-202));
         QuestStage main=quests.HuntUnlocked?quests.Hunt:quests.Stage(true);
         for(int rank=0;rank<4;rank++)
         {
@@ -131,22 +131,22 @@ public sealed partial class FerryGame
         if(done)accent=muted;
         Color state=ready?new Color(.58f,1,.59f):offer?muted:accent;
         Color dark=new Color(.027f,.063f,.09f,.976f);
-        float h=done?44:Mathf.Clamp((sightButton.y-30)/3,61,72);
-        Rect r=new Rect(879,y,374,h);
+        float h=done?37:Mathf.Clamp((sightButton.y-24)/3,53,61);
+        Rect r=new Rect(930,y,324,h);
         s.Round(r,11,new Color(accent.r,accent.g,accent.b,done?.28f:.82f));
         s.Round(Inset(r,1),10,Color.Lerp(dark,accent,done?.015f:.085f),dark);
-        s.Round(new Rect(889,y+11,4,h-22),2,accent);
-        s.Round(new Rect(904,y+10,48,25),6,new Color(accent.r,accent.g,accent.b,.166f));
-        s.Text(928,y+22,16,type,accent,true);
-        s.Text(963,y+22,19,title,done?muted:paper);
-        s.Round(new Rect(1153,y+10,87,25),12,done?inkBlue:state);
-        s.Text(1196,y+22,16,status,done?muted:dark,true);
+        s.Round(new Rect(939,y+9,3,h-18),2,accent);
+        s.Round(new Rect(950,y+8,43,21),6,new Color(accent.r,accent.g,accent.b,.166f));
+        s.Text(971,y+18,14,type,accent,true);
+        s.Text(1002,y+18,16,title,done?muted:paper);
+        s.Round(new Rect(1169,y+8,75,21),12,done?inkBlue:state);
+        s.Text(1206,y+18,14,status,done?muted:dark,true);
         if(!done)
         {
-            float line=y+h-17;
-            s.Triangle(new Vector2(908,line-6),new Vector2(915,line),new Vector2(908,line+6),accent);
-            s.Text(925,line,19,task,offer?muted:Color.white);
+            float line=y+h-15;
+            s.Triangle(new Vector2(953,line-5),new Vector2(959,line),new Vector2(953,line+5),accent);
+            s.Text(968,line,16,task,offer?muted:Color.white);
         }
-        return y+h+6;
+        return y+h+5;
     }
 }

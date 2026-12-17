@@ -1,6 +1,6 @@
 # 귀야행
 
-**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.5/GYH-0.1.0-preview.5-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.5)
+**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.6/GYH-0.1.0-preview.6-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.6)
 
 등불을 든 퇴마사 윤소하가 나루터에서 사라진 이름을 쫓는 조선풍 3D 액션 RPG입니다. 주막의 주모에게 의뢰를 받고, 강가를 탐색하며 물귀와 나루지기를 상대하세요.
 
@@ -8,7 +8,7 @@
 
 1. Android 8.0 이상을 사용하는 ARM64 기기에서 이 저장소에 접근할 수 있는 GitHub 계정으로 로그인합니다.
 2. 위 링크로 미리보기 APK를 내려받아 엽니다. 설치 권한이 필요하면 다운로드에 사용한 앱에만 잠시 허용하고 설치 후 해제하세요.
-3. 게임을 가로로 열고 서장을 읽어 보세요. 화면을 누르면 다음 장으로 넘어갑니다.
+3. 제목 화면에서 **시작하기**를 누르세요. 이야기가 나오는 도중에 화면을 누르면 남은 글이 바로 표시됩니다. 다 읽고 화면을 누르면 주막 앞에서 시작합니다. PC에서는 Enter 또는 Space로도 넘길 수 있습니다.
 
 이 APK는 테스트용 키로 서명한 미리보기입니다. Google Play 배포용 빌드와 서명이 다를 수 있습니다.
 

@@ -289,7 +289,18 @@ Shader "GYH/GuideSkin"
                 }
                 if(kind==3) return float4(.141,.061,.061,1);
                 if(kind==4) return float4(.49,.263,.23,1);
-                if(kind==5) return float4(float3(.96,.698,.607)*light*(.71+.22*uv.y),1);
+                if(kind==5)
+                {
+                    if(_Hostess>.5)return float4(float3(.96,.698,.607)*light*(.71+.22*uv.y),1);
+                    float2 q=float2(sin(6.283185*uv.x),cos(6.283185*uv.x))*uv.y;
+                    float bowl=exp(-sq((q.x-.034)/.364)-sq((q.y+.073)/.32));
+                    float curl=exp(-sq((uv.y-.824)/.137))*smoothstep(-.94,-.4,q.y);
+                    float fold=exp(-sq((q.x+.405-.54*q.y*q.y)/.15)-sq(q.y/.58));
+                    float3 ear=lerp(float3(.929,.658,.553),float3(.55,.255,.222),.83*bowl);
+                    ear+=float3(.086,.113,.104)*(curl+.66*fold);
+                    ear*=.91+.14*sky+.07*warm;
+                    return float4(ear,1);
+                }
                 if(kind==8) return float4(.466,.167,.153,1);
                 if(dot(n,view)<0) n=-n;
                 // Local fibre direction is the longitudinal UV derivative, independent
