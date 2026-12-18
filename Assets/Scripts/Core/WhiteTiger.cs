@@ -116,7 +116,7 @@ namespace GYH
 
         // The bridge runs into the cheekbones. Use the same depth function to
         // lay the almond-shaped eyes and eyelids directly on this surface.
-        static float Width(float y){return .552f*Root(1-Sq(y/.505f))*(1-.13f*Math.Max(0,-y));}
+        static float Width(float y){return .552f*Root(1-Sq(y/.505f))*(1-.37f*Math.Max(0,-y));}
         static float FaceZ(float x,float y)
         {
             float z=.473f*Root(1-Sq(y/.505f))*Root(1-Sq(x/Math.Max(.001f,Width(y))));
@@ -138,15 +138,15 @@ namespace GYH
                 }
             }
             End(64);
-            Oval(new V(0,-.19f,.456f),.143f,.247f,.148f,Pearl,Finish.Fur,20,12);
-            Oval(new V(0,-.289f,.401f),.291f,.131f,.22f,0x261224,Finish.Inside,22,10);
+            Oval(new V(0,-.19f,.456f),.163f,.259f,.166f,Pearl,Finish.Fur,20,12);
+            Oval(new V(0,-.289f,.401f),.271f,.11f,.215f,0x180f1d,Finish.Inside,22,10);
             for(int s=-1;s<=1;s+=2)
             {
                 V x=X*s;
                 // Rounded, dark-rimmed ears with the pale ocelli of a tiger.
-                V ear=x*.426f+Y*.361f-Z*.031f;
-                Oval(ear,.168f,.19f,.102f,Ink,Finish.Fur,20,12,s*.19f);
-                Oval(ear+Z*.031f,.149f,.154f,.091f,0x9b747a,Finish.Ear,18,10,s*.19f);
+                V ear=x*.435f+Y*.346f-Z*.075f;
+                Oval(ear,.16f,.181f,.102f,Ink,Finish.Fur,20,12,s*.32f);
+                Oval(ear+Z*.031f,.13f,.139f,.091f,0x9b747a,Finish.Ear,18,10,s*.32f);
                 Oval(ear-Z*.087f+Y*.025f,.096f,.065f,.022f,Snow);
                 for(int k=0;k<6;k++)
                 {
@@ -160,37 +160,37 @@ namespace GYH
                     for(int j=0;j<=8;j++)for(int i=0;i<=20;i++)
                     {
                         float u=(i-10)*.1f,v=(j-4)*.25f;
-                        float q=.228f+u*(layer==0?.136f:.095f);
-                        float width=Root(1-u*u*.994f);
-                        float y=.036f+.39f*(q-.228f)+width*v*(layer==0?.082f:.051f);
-                        float z=FaceZ(q,y)+.009f+layer*.009f+.039f*(1-u*u)*(1-v*v);
+                        float q=.225f+u*(layer==0?.125f:.094f);
+                        float width=Root(1-u*u*.999f)*(1-.28f*u*u);
+                        float y=.04f+.325f*(q-.225f)+.014f*u*u+width*v*(layer==0?.055f:.041f);
+                        float z=FaceZ(q,y)+.008f+layer*.012f+.026f*(1-u*u)*(1-v*v);
                         Point(new V(q*s,y,z),u,v*width,layer==0?Finish.Inside:Finish.Eye,Ink);
                     }
                     End(20,false);
                 }
-                V lip=x*.126f+Z*.513f-Y*.191f;
-                Oval(lip,.174f,.15f,.154f,Snow,Finish.Muzzle,24,14,s*.11f);
-                Arc(x*.008f+Z*.639f-Y*.29f,x*.137f+Z*.644f-Y*.376f,x*.283f+Z*.55f-Y*.254f,
-                    .014f,.009f,Ink,Finish.Inside);
+                V lip=x*.12f+Z*.499f-Y*.205f;
+                Oval(lip,.169f,.132f,.166f,Snow,Finish.Muzzle,24,14,s*.205f);
+                Arc(x*.008f+Z*.639f-Y*.29f,x*.137f+Z*.606f-Y*.37f,x*.266f+Z*.538f-Y*.26f,
+                    .01f,.006f,Ink,Finish.Inside);
                 Arc(x*.188f+Z*.583f-Y*.27f,x*.204f+Z*.645f-Y*.402f,
-                    x*.183f+Z*.586f-Y*.529f,.05f,.002f,Ivory,Finish.Fang,12,8);
+                    x*.173f+Z*.576f-Y*.502f,.046f,.002f,Ivory,Finish.Fang,12,8);
                 for(int k=0;k<3;k++)
                 {
                     V tooth=x*(.033f+k*.048f)+Z*.614f-Y*.304f;
-                    Arc(tooth,tooth-Y*.045f,tooth-Y*.071f-Z*.01f,.024f,.008f,Ivory,Finish.Fang);
+                    Arc(tooth,tooth-Y*.045f,tooth-Y*.056f-Z*.01f,.021f,.006f,Ivory,Finish.Fang);
                 }
                 for(int k=0;k<10;k++)
                 {
                     float dx=.041f+.022f*(k%4),dy=.042f-.035f*(k/4)-dx*.22f;
-                    V a=lip+x*dx+Y*dy+Z*(.154f*Root(1-Sq(dx/.174f)-Sq(dy/.15f)));
-                    Oval(a,.009f,.007f,.009f,0x453c46,Finish.Inside,6,4);
+                    V a=lip+x*dx+Y*dy+Z*(.166f*Root(1-Sq(dx/.169f)-Sq((dy-dx*.205f)/.132f)));
+                    Oval(a,.006f,.005f,.006f,0x453c46,Finish.Inside,6,4);
                     Arc(a,a+x*.221f+Y*(.093f-.017f*k)+Z*.08f,
-                        a+x*(.41f+.09f*Cos(k*2.2f))+Y*(.145f-.042f*k)-Z*(.05f+.087f*Cos(k)),.0046f,.0008f,Snow,Finish.Fang,4,6);
+                        a+x*(.41f+.09f*Cos(k*2.2f))+Y*(.145f-.042f*k)-Z*(.05f+.087f*Cos(k)),.0028f,.0004f,Pearl,Finish.Fang,4,6);
                 }
                 for(int k=0;k<4;k++)
                 {
                     V a=x*(.2f+.026f*k)+Y*.142f+Z*(.453f-.016f*k);
-                    Arc(a,a+x*.058f+Y*.146f,a+x*(.082f+.052f*k)+Y*(.226f-.026f*k)-Z*.14f,.005f,.0007f,Pearl,Finish.Fang,4,5);
+                    Arc(a,a+x*.058f+Y*.146f,a+x*(.082f+.052f*k)+Y*(.226f-.026f*k)-Z*.14f,.003f,.00045f,Pearl,Finish.Fang,4,5);
                 }
             }
             // Broad triangular nose, nostril folds, and philtrum.
@@ -202,7 +202,7 @@ namespace GYH
                 for(int k=0;k<=24;k++)
                 {
                     float x=ring[k].x*r*(.071f+.099f*v);
-                    Point(new V(x,-.189f+.139f*v+.24f*Math.Abs(x),.668f+.068f*r*ring[k].z-.19f*Math.Abs(x)),k/24f,v,Finish.Leather,0x442536);
+                    Point(new V(x,-.189f+.139f*v+.24f*Math.Abs(x),.668f+.068f*r*ring[k].z-.19f*Math.Abs(x)),k/24f,v,Finish.Leather,0x312333);
                 }
             }
             End(24);
@@ -216,9 +216,9 @@ namespace GYH
                     Grid();
                     for(int j=0;j<=12;j++)
                     {
-                        float v=j/12f,y=.139f+.223f*v-.042f*k;
-                        float width=Sin(Pi*v)*(.023f-.012f*k)+.0005f;
-                        float q=(.047f+.038f*k)*Sin(Pi*v)+k*.022f;
+                        float v=j/12f,y=.164f+.181f*v-.025f*k;
+                        float width=Sin(Pi*v)*(.011f-.006f*k)+.0005f;
+                        float q=(.029f+.026f*k)*Sin(Pi*v)+k*.014f*v;
                         for(int i=-1;i<=1;i+=2)
                         {
                             float x=q+i*width;
@@ -373,11 +373,11 @@ namespace GYH
                     float seed=i*2.4f+row*1.73f,flutter=Sin(t*4.3f+seed)*.038f;
                     float lower=Sat(.36f-n.y),side=1-Math.Abs(n.y);
                     V root=Mix(Head,chest,row*.295f)+n*(.397f+row*.047f)+Z*(.193f-.029f*row);
-                    float span=.168f+.093f*side+.068f*Cos(seed);
-                    V tip=root+n*span-Z*(.329f+.089f*row+.208f*jump+.121f*Cos(seed))
-                        +across*(.052f*Sin(seed))-Y*(.14f+.168f*side+flutter-.095f*lower-.088f*jump);
-                    V crest=Mix(root,tip,.53f)+n*(.124f+.044f*Sin(seed))+Z*.072f;
-                    Lock(root,crest,tip,across*(.093f+.021f*row),n*.038f,
+                    float span=.147f+.078f*side+.07f*Cos(seed);
+                    V tip=root+n*span-Z*(.421f+.102f*row+.21f*jump+.164f*Cos(seed))
+                        +across*(.052f*Sin(seed))-Y*(.105f+.21f*side+flutter-.095f*lower-.088f*jump);
+                    V crest=Mix(root,tip,.53f)+n*(.091f+.043f*Sin(seed))+Z*.072f;
+                    Lock(root,crest,tip,across*(.088f+.014f*row),n*.024f,
                         (i+3*row)%9==3?Slate:row==0?Snow:Pearl);
                 }
             }
@@ -389,9 +389,9 @@ namespace GYH
                     float u=j/13f;
                     V a=Head+x*(.357f-.151f*u)+Y*(.16f-.468f*u)+Z*(.225f+.093f*u);
                     V b=a+x*(.183f+.044f*Sin(3*j))+Z*.038f-Y*(.025f+.094f*u);
-                    V tip=a+x*(.302f+.085f*Sin(u*Pi)+.054f*Cos(j*4))-Z*(.141f+.147f*jump)
-                        -Y*(.102f+.303f*u+.028f*Sin(t*4+j*.6f));
-                    Lock(a,b,tip,Y*.065f+Z*.026f,Z*.029f,j==3 || j==7?0x344361:Snow);
+                    V tip=a+x*(.278f+.09f*Sin(u*Pi)+.063f*Cos(j*4))-Z*(.141f+.147f*jump)
+                        -Y*(.11f+.327f*u+.04f*Sin(t*4+j*.6f));
+                    Lock(a,b,tip,Y*.055f+Z*.026f,Z*.021f,j==3 || j==7?0x344361:Snow);
                 }
             }
         }

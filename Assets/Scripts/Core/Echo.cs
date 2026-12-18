@@ -78,7 +78,7 @@ namespace GYH
     public sealed partial class Encounter
     {
         public bool EchoFight {get;private set;}
-        public const int EchoHp=358,EchoKillXp=180;
+        public const int EchoHp=425,EchoKillXp=180;
         public bool Repeating {get {return EchoFight && Waves%2==1;}}
         public static Encounter EchoCourt(int xp,int health)
         {
@@ -111,12 +111,12 @@ namespace GYH
             m.Warning=Math.Max(0,m.Warning-dt);
             if(m.Warning>0)return;
             Waves++;
-            m.Ready=Repeating?.24f:1.25f;
+            m.Ready=Repeating?.24f:1.05f;
             m.Splash=.23f;
             V d=Player.Position-m.Strike;
             if(d.x*d.x+d.z*d.z>StrikeRadius*StrikeRadius)return;
             if(Player.Evading){Dodges++;Dodge=.43f;return;}
-            LastHurt=Repeating?31:43;
+            LastHurt=Repeating?36:48;
             Health=Math.Max(0,Health-LastHurt);
             Hurt=.31f;
             if(Health==0)Enter(ActionState.Fallen,0);

@@ -477,19 +477,8 @@ public sealed partial class FerryGame
                 else if(esc || enter || Pressed(exitAmbush))Scene(true);
                 return true;
             }
-            if(fight.Tiger)
-            {
-                if(fight.Health<=0 && (Input.GetKeyDown(KeyCode.R) || f || Pressed(interact)))BeginHunt(true);
-                else if(fight.Health>0 && (f || Pressed(interact)))Scene(true,true);
-                else if(enter || esc || Input.GetMouseButtonDown(0) ||
-                    (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))ReturnToYeoni();
-                return true;
-            }
-            if(fight.Health>0 && (f || Pressed(interact))){ Scene(true,true);return true; }
-            if(enter || Input.GetMouseButtonDown(0) ||
-                (Input.touchCount>0 && Input.GetTouch(0).phase==TouchPhase.Began))
-            {Scene(true);return true;}
-            return false;
+            ResultInput(enter,esc,f);
+            return true;
         }
         if(village && !fight.Roaming && !portrait && !inspectKeeper)
         {
@@ -509,7 +498,7 @@ public sealed partial class FerryGame
     }
     static readonly Color amber=new Color(1,.81f,.51f),paper=new Color(1,.952f,.843f),
         inkBlue=new Color(.024f,.055f,.083f,.91f),jade=new Color(.56f,.914f,.85f);
-    internal bool ShowStory {get {return canvas && !portrait && !inspectKeeper && !fight.Finished;}}
+    internal bool ShowStory {get {return canvas && (ResultOpen || (!portrait && !inspectKeeper && !fight.Finished));}}
     void Button(StoryCanvas s,Rect area,string title,Color c)
     {
         bool hover=area.Contains(s.Local(Input.mousePosition));
@@ -864,18 +853,85 @@ public sealed partial class FerryGame
         s.Text(pt.x+1,pt.y+1.5f,16,label,new Color(.008f,.011f,.021f,.98f),true);
         s.Text(pt.x,pt.y,16,label,color,true);
     }
+    // Player status and purse share the same safe-area anchor and type scale.
+    void DrawStatus(StoryCanvas s)
+    {
+        var hero=fight.Hero;
+        float x=(Screen.safeArea.xMin-s.x0)/s.scale+21;
+        float y=(Screen.height-Screen.safeArea.yMax-s.y0)/s.scale+12;
+        string attack="공격력 "+hero.Attack, xp="경험치 "+hero.Current+" / "+hero.Required;
+        string hp=fight.Health+" / "+hero.MaxHealth;
+        float a=s.TextWidth(16,attack), b=s.TextWidth(16,xp);
+        float left=x+94, width=Mathf.Max(205,a+22+b);
+        s.Round(new Rect(x+57,y+4,width+50,96),10,new Color(.014f,.045f,.078f,.81f),inkBlue);
+        s.Text(left,y+21,19,HeroName,paper);
+        s.Text(left+width-s.TextWidth(18,hp),y+21,18,hp,paper);
+        s.Box(new Rect(left-7,y+39,width+8,14),brass);
+        s.Box(new Rect(left-6,y+40,width+6,12),new Color(.17f,.055f,.08f));
+        float health=(width+6)*fight.Health/hero.MaxHealth;
+        s.Box(new Rect(left-6,y+40,health,12),new Color(.78f,.115f,.11f));
+        s.Box(new Rect(left-6,y+40,health,3),new Color(1,.48f,.32f));
+        Diamond(s,left+width,y+46,8,amber);
+        Diamond(s,left+width,y+46,5,dusk);
+        s.Box(new Rect(left-6,y+61,width+6,5),new Color(.29f,.22f,.14f));
+        s.Box(new Rect(left-6,y+61,(width+6)*hero.Current/hero.Required,5),amber);
+        s.Image(badges[0],new Rect(x,y-7,96,96),Color.white,Color.white);
+        s.Text(x+48,y+95,18,"Lv. "+hero.Level,Color.black,true);
+        s.Text(x+48,y+93,18,"Lv. "+hero.Level,amber,true);
+        s.Text(left,y+83,16,attack,amber);
+        Diamond(s,left+(width+a-b)*.5f,y+83,2.4f,brass);
+        s.Text(left+width-b,y+83,16,xp,amber);
+        float age=fight.Time-fight.AwardTime;
+        if(fight.LastAward>0 && age<1.45f)
+        {
+            float rise=y+191-age*13;
+            string gain="경험치  +"+fight.LastAward;
+            s.Text(x+24,rise+2,19,gain,Color.black);
+            s.Text(x+24,rise,19,gain,amber);
+        }
+    }
+    void DrawPurse(StoryCanvas s)
+    {
+        // Follow the HUD's safe edge even when the 16:9 canvas is letterboxed.
+        float x=(Screen.safeArea.xMin-s.x0)/s.scale+40;
+        float y=(Screen.height-Screen.safeArea.yMax-s.y0)/s.scale+147;
+        string amount=quests.Coins+"개";
+        string patrol=!quests.Patrolling?"":quests.PatrolKills>=3?"투호장에 보고":"순찰 "+quests.PatrolKills+" / 3";
+        float width=123+Mathf.Max(0,amount.Length-3)*13+(quests.Patrolling?137:0);
+        Rect r=new Rect(x,y-17,width,34);
+        s.Round(r,16,new Color32(191,151,87,238),new Color32(113,83,46,232));
+        s.Round(Inset(r,1),15,new Color32(24,40,50,253),new Color32(6,16,25,249));
+        s.Text(x+39,y,16,"엽전",amber);
+        s.Text(x+82,y,18,amount,paper);
+        if(quests.Patrolling)
+        {
+            s.Box(new Rect(x+width-135,y-9,1,18),brass);
+            s.Text(x+width-68,y,16,patrol,jade,true);
+        }
+        // Raised rim, four minted ornaments and a square through-hole.
+        float cx=x+14;
+        Color shade=new Color32(103,56,23,255),shine=new Color32(255,228,147,255);
+        s.Round(new Rect(cx-17,y-16,34,34),17,shade);
+        s.Round(new Rect(cx-16,y-16,32,32),16,shine,new Color32(196,119,39,255));
+        s.Round(new Rect(cx-13,y-13,26,26),13,shade,new Color32(227,157,63,255));
+        s.Box(new Rect(cx-5,y-5,10,10),amber);
+        s.Box(new Rect(cx-3.5f,y-3.5f,7,7),dusk);
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            Diamond(s,cx+sign*9,y,2.8f,shine);
+            Diamond(s,cx,y+sign*9,2.8f,shine);
+        }
+    }
     internal void DrawStory(StoryCanvas s)
     {
+        if(ResultOpen){DrawResult(s);return;}
         if(page==Page.Intro){IntroArt(s);return;}
         if(SendTalk){DrawSend(s);return;}
         if(InCourt){DrawCourt(s);return;}
         if(page==Page.Play && !portrait && !inspectKeeper)
         {
-            string text="엽전 "+quests.Coins+"개";
-            if(quests.Patrolling)text+=quests.PatrolKills>=3?"   ·   투호장에 보고":"   ·   순찰 "+quests.PatrolKills+" / 3";
-            float width=quests.Patrolling?232:112;
-            s.Round(new Rect(36,139,width,34),12,inkBlue);
-            s.Text(36+width*.5f,156,16,text,amber,true);
+            DrawStatus(s);
+            DrawPurse(s);
         }
         if(DrawRiver(s))return;
         if(WithSoul || InspectingItem){SpiritTalk(s);return;}

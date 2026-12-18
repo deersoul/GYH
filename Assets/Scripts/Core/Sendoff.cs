@@ -52,7 +52,7 @@ namespace GYH
 
     public sealed partial class Encounter
     {
-        public const int SurgeHp=450, SurgeXp=240;
+        public const int SurgeHp=535, SurgeXp=240;
         public const float JetWidth=.89f, EddyRadius=2.28f, SurgeDelay=1.26f;
         public static readonly V Basin=new V(-13,0,35);
         public bool Surge {get{return Player.BasinFight;}}
@@ -113,13 +113,13 @@ namespace GYH
                     if(i==0)
                     {
                         Waves++;
-                        m.Ready=1.17f;
-                        if(InSurge(Player.Position))ReceiveStrike(Jet?50:46);
+                        m.Ready=.98f;
+                        if(InSurge(Player.Position))ReceiveStrike(Jet?58:52);
                     }
                     else
                     {
                         m.Ready=2.7f;
-                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(17);
+                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(21);
                     }
                     continue;
                 }

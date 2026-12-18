@@ -5,7 +5,7 @@ namespace GYH
     public sealed partial class Encounter
     {
         public static readonly V Den=new V(0,0,-86);
-        public const int TigerHealth=320;
+        public const int TigerHealth=370;
         public const float MimicDuration=1.8f;
         public bool Tiger {get;private set;}
         public float TigerLeap {get;private set;}
@@ -92,7 +92,7 @@ namespace GYH
                     else
                     {
                         Hurt=.43f;
-                        LastHurt=Enraged?42:37;
+                        LastHurt=Enraged?49:41;
                         Health=Math.Max(0,Health-LastHurt);
                         if(Health==0)Enter(ActionState.Fallen,0);
                     }
@@ -101,7 +101,7 @@ namespace GYH
                     if(Remaining==0)Enter(ActionState.Recovery,Enraged?.63f:1.07f);
                     break;
                 case ActionState.Recovery:
-                    if(Remaining==0)Enter(ActionState.Pursuit,Enraged?.72f:1.15f);
+                    if(Remaining==0)Enter(ActionState.Pursuit,Enraged?.54f:.92f);
                     break;
             }
         }

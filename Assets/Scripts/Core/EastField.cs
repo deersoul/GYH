@@ -7,7 +7,7 @@ namespace GYH
         public static readonly V Gate=new V(30,0,-36);
         public static readonly V[] Lairs={new V(40,0,-36),new V(44,0,-32),new V(54,0,-42),new V(58,0,-38)};
         public const float Sight=6.5f, Leash=12, Respawn=25;
-        public const int WildHp=44;
+        public const int WildHp=58;
         public bool Roaming {get;private set;}
         public int Pursuers {get;private set;}
         public int FieldKills {get;private set;}
@@ -100,14 +100,14 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning==0)
                     {
-                        m.Splash=.26f;m.Ready=1.92f;
-                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(9);
+                        m.Splash=.26f;m.Ready=1.57f;
+                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(13);
                     }
                     continue;
                 }
                 m.Ready=Cool(m.Ready,dt);
                 if(distance<=1.41f && m.Ready<=0){m.Warning=Drowned.Windup;m.Strike=Player.Position;continue;}
-                V move=distance>1.15f?d.Unit*2.48f:new V();
+                V move=distance>1.15f?d.Unit*2.98f:new V();
                 for(int j=0;j<Mobs.Length;j++)
                 {
                     if(i==j || Mobs[j].Hp==0)continue;

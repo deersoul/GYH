@@ -95,6 +95,15 @@ sealed class StoryCanvas : MonoBehaviour
         GL.End();
     }
     public void Box(Rect r,Color c){Image(Texture2D.whiteTexture,r,c,c);}
+    public float TextWidth(int size,string value)
+    {
+        int px=Mathf.Max(11,Mathf.RoundToInt(scale*size));
+        regular.RequestCharactersInTexture(value,px,FontStyle.Normal);
+        float width=0;
+        foreach(char ch in value)
+            if(regular.GetCharacterInfo(ch,out CharacterInfo glyph,px))width+=glyph.advance;
+        return width*size/px;
+    }
     public void Text(float x,float y,int size,string value,Color tint,bool center=false,bool serif=false)
     {
         Font font=serif?book:regular;

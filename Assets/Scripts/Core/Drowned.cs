@@ -170,7 +170,7 @@ namespace GYH
                     m.Warning=Math.Max(0,m.Warning-step);
                     if(m.Warning==0)
                     {
-                        m.Ready=2.2f+i*.17f;
+                        m.Ready=1.84f+i*.15f;
                         m.Splash=.26f;
                         if(Nets)Waves++;
                         if((Player.Position-m.Strike).Length<=StrikeRadius)
@@ -178,7 +178,7 @@ namespace GYH
                             if(Player.Evading){Dodge=.43f;Dodges++;}
                             else if(Hurt<=.08f)
                             {
-                                LastHurt=Nets?16:Rescue?10:6;
+                                LastHurt=Nets?20:Rescue?13:8;
                                 Health=Math.Max(0,Health-LastHurt);
                                 Hurt=.31f;
                                 if(Health==0){Enter(ActionState.Fallen,0);return;}
@@ -195,7 +195,7 @@ namespace GYH
                     continue;
                 }
                 // Keep the spirits in separate lanes when they close on Soha.
-                V move=d.Unit*Movement.Clamp((d.Length-(Nets?2.19f:1.41f))*3,-1,1.22f+.12f*i);
+                V move=d.Unit*Movement.Clamp((d.Length-(Nets?2.19f:1.41f))*3,-1,1.48f+.13f*i);
                 for(int j=0;j<Mobs.Length;j++)
                 {
                     if(j==i || !Lives(j))continue;

@@ -20,13 +20,14 @@ public static class FerryBuild
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             throw new System.InvalidOperationException("Switch to Android in Build Profiles first.");
 
+        PlayerSettings.productName = "귀야행";
         var target = UnityEditor.Build.NamedBuildTarget.Android;
         PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetApplicationIdentifier(target, "com.gyh.ferry");
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
-        PlayerSettings.Android.bundleVersionCode = 17;
+        PlayerSettings.Android.bundleVersionCode = 18;
         PlayerSettings.Android.useCustomKeystore = false;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;

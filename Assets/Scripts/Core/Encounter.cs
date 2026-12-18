@@ -211,7 +211,7 @@ namespace GYH
                     case ActionState.Pursuit:
                         // A floating spirit can cross crates. Commit the strike to a fixed point.
                         if(toGhost.Length>2.4f)
-                            Ghost=Ghost-toGhost.Unit*(step*3.15f);
+                            Ghost=Ghost-toGhost.Unit*(step*3.52f);
                         else
                         {
                             Center=Player.Position;
@@ -238,7 +238,7 @@ namespace GYH
                         }
                         break;
                     case ActionState.Impact:
-                        if(Remaining<=0) Enter(ActionState.Recovery,.7f);
+                        if(Remaining<=0) Enter(ActionState.Recovery,.56f);
                         break;
                     case ActionState.Recovery:
                         if(Remaining<=0) Enter(ActionState.Pursuit,0);

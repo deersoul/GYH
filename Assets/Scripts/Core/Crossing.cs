@@ -64,7 +64,7 @@ namespace GYH
 
     public sealed partial class Encounter
     {
-        public const int AmbushHp=48;
+        public const int AmbushHp=62;
         public bool Rescue {get;private set;}
         public static Encounter Ambush(int xp,int health)
         {

@@ -297,7 +297,7 @@ static class Check
                 attacker.Warning=.125f;
                 for(int n=0;n<.18f*hz;n++)
                     f.Tick(dt,0,0,false,n==0 && evade,false);
-                Require(f.Health==(evade?100:94) && f.Dodges==(evade?1:0),"water strike dodge timing");
+                Require(f.Health==(evade?100:92) && f.Dodges==(evade?1:0),"water strike dodge timing");
             }
             f=new Encounter(true);
             f.Tick(dt,0,0,false,false,false,true);

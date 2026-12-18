@@ -766,7 +766,15 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH growth restored: fresh encounter with XP and HP retained");
         SaveBook();
         V cleared=motor.Position;
-        Scene(true,true);
+        RefreshHero();
+        yield return end;
+        CaptureScene("result");
+        if(!ResultOpen || ResultAt(new Vector2(24,30))!=Outcome.None ||
+            ResultAt(ResultButton(Outcome.Back).center)!=Outcome.Back ||
+            ResultAt(ResultButton(Outcome.Retry).center)!=Outcome.Retry ||
+            ResultAt(ResultButton(Outcome.Explore).center)!=Outcome.Explore)
+        {Debug.LogError("GYH result controls failed");Application.Quit(43);yield break;}
+        ResolveResult(ResultAt(ResultButton(Outcome.Explore).center));
         if(!village || (motor.Position-cleared).Length>.01f){Debug.LogError("GYH moved after victory");Application.Quit(12);yield break;}
         Debug.Log("GYH field: preserved position through combat and exploration");
         Scene(true);
@@ -823,6 +831,19 @@ public sealed partial class FerryGame : MonoBehaviour
         RefreshHero();
         yield return end;
         CaptureScene("soljae");
+        // Reproduce the two player HUD layouts that used to wrap the XP total.
+        Encounter savedFight=fight;
+        try
+        {
+            foreach(int xp in new[]{350,1140})
+            {
+                fight=new Encounter(false,xp,true);
+                motor.Position=savedFight.Player.Position;
+                if(xp==1140)fight.Health=119;
+                CaptureScene("status-"+fight.Hero.Level);
+            }
+        }
+        finally {fight=savedFight;}
         motor.Position=FerryQuests.Pass;
         Interact();
         noticeTime=0;
@@ -920,7 +941,11 @@ public sealed partial class FerryGame : MonoBehaviour
             quests=LoadBook(scratch);
         }
         finally {PlayerPrefs.DeleteKey(scratch);PlayerPrefs.Save();}
-        ReturnToYeoni();
+        yield return end;
+        CaptureScene("result-tiger");
+        if(!ResultOpen || ResultButton(Outcome.Retry).width!=0)
+        {Debug.LogError("GYH hunt controls failed");Application.Quit(44);yield break;}
+        ResolveResult(Outcome.Back);
         Interact();Confirm();
         yield return end;
         CaptureScene("hunt-reward");
@@ -1437,25 +1462,10 @@ public sealed partial class FerryGame : MonoBehaviour
             GUI.matrix=old;
         }
     }
-    void GrowthHud(float left,float top,float r,float w,Color gold)
+    void GrowthHud(float top,float r,float w,Color gold)
     {
-        HeroProgress hero=fight.Hero;
-        float x=left+.91f*r,y=top+.49f*r,width=.15f*w;
-        float ratio=hero.Current/(float)hero.Required;
-        Color honey=new Color(1,.68f,.19f);
-        Fill(new Rect(x-1,y-1,width+2,.069f*r+2),new Color(.58f,.43f,.22f));
-        Fill(new Rect(x,y,width,.069f*r),new Color(.075f,.05f,.085f));
-        if(ratio>0)
-        {
-            Fill(new Rect(x,y,width*ratio,.069f*r),honey);
-            Fill(new Rect(x,y,width*ratio,.024f*r),gold);
-        }
-        TextAt(left+.42f*r,top+.88f*r,r*.94f,.205f*r,"Lv. "+hero.Level,gold);
-        TextAt(x+width*.5f,top+.77f*r,width+.22f*r,.171f*r,"공격력 "+hero.Attack+"    경험치 "+hero.Current+" / "+hero.Required,gold);
         if(fight.Finished)return;
-        float age=fight.Time-fight.AwardTime;
-        if(fight.LastAward>0 && age<1.45f)
-            TextAt(x+width*.5f,top+(1.25f-.14f*age)*r,width+.3f*r,.236f*r,"경험치  +"+fight.LastAward,gold);
+        HeroProgress hero=fight.Hero;
         if(hero.Level>fight.StartingLevel && fight.Time-fight.LevelUpTime<2.1f)
         {
             float mid=w*.5f, line=top+1.51f*r;
@@ -1467,11 +1477,11 @@ public sealed partial class FerryGame : MonoBehaviour
     }
     void OnGUI()
     {
-        if(Event.current.type!=EventType.Repaint || page!=Page.Play) return;
+        if(Event.current.type!=EventType.Repaint || page!=Page.Play || ResultOpen) return;
         float r=Radius;
         Color gold=new Color(1,.82f,.5f,.92f),blue=new Color(.03f,.075f,.135f,.78f);
         if(label==null) label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,font=korean};
-        float mid=Screen.width*.5f, top=Screen.height-Screen.safeArea.yMax+.45f*r, left=Screen.safeArea.xMin+.4f*r;
+        float mid=Screen.width*.5f, top=Screen.height-Screen.safeArea.yMax+.45f*r;
         float w=Screen.width;
         if(inspectKeeper)
         {
@@ -1485,10 +1495,7 @@ public sealed partial class FerryGame : MonoBehaviour
             return;
         }
         if(fight.Hurt>.1f) Fill(new Rect(0,0,w,Screen.height),new Color(.95f,.05f,.02f,fight.Hurt*.44f));
-        TextAt(left+r*1.05f+w*.07f,top,w*.2f,.21f*r,HeroName+"    "+fight.Health+" / "+fight.Hero.MaxHealth,Color.white);
-        Bar(left+.91f*r,top+.24f*r,w*.15f,r,fight.Health/(float)fight.Hero.MaxHealth,new Color(.83f,.16f,.13f));
-        Badge(0,left+.42f*r,top+.22f*r,.57f*r);
-        GrowthHud(left,top,r,w,gold);
+        GrowthHud(top,r,w,gold);
         if(fight.Roaming && fight.Finished)
         {
             Fill(new Rect(0,0,w,Screen.height),new Color(.01f,.025f,.07f,.67f));
@@ -1513,40 +1520,6 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Rescue || fight.Nets || fight.Surge || fight.EchoFight){AmbushHud(mid,top,w,r,blue,gold);return;}
         TextAt(mid,top,w*.38f,.32f*r,fight.Tiger?(fight.Enraged && !fight.Finished?"장산범   ·   격노":"장산범"):"나루지기",gold);
         Bar(mid-w*.165f,top+.27f*r,w*.33f,r,fight.Spirit/(float)(fight.Tiger?Encounter.TigerHealth:Encounter.MaxSpirit),new Color(.16f,.83f,.81f));
-        if(fight.Finished)
-        {
-            Fill(new Rect(0,0,w,Screen.height),new Color(.01f,.025f,.07f,.55f));
-            TextAt(mid,Screen.height*.34f,w,.54f*r,fight.Health>0?(fight.Tiger?"장산범 처치":"나루지기 제압"):"등불이 꺼졌다",gold);
-            TextAt(mid,Screen.height*.42f,w,.216f*r,"부적 명중  "+fight.Hits+"     ·     회피 성공  "+fight.Dodges,Color.white);
-            HeroProgress hero=fight.Hero;
-            string rank=hero.Level>fight.StartingLevel?"레벨 업   Lv. "+fight.StartingLevel+" → "+hero.Level:"Lv. "+hero.Level;
-            TextAt(mid,Screen.height*.51f,w,.34f*r,rank+"      경험치  +"+fight.Earned,gold);
-            int defeated=fight.Mobs.Length-fight.Alive;
-            string rewards="물귀 "+defeated+"마리   +"+(defeated*HeroProgress.DrownedXp);
-            if(fight.Tiger)rewards=fight.Spirit==0?"연이에게 돌아가 보상을 받으세요.":"붉은 원이 나타나면 옆으로 구르세요.";
-            else if(fight.Spirit==0) rewards+="      ·      나루지기   +"+HeroProgress.KeeperXp;
-            TextAt(mid,Screen.height*.575f,w,.211f*r,rewards,Color.white);
-            TextAt(mid,Screen.height*.63f,w,.216f*r,"공격력 "+hero.Attack+"    경험치 "+hero.Current+" / "+hero.Required+"      최대 체력  "+hero.MaxHealth,gold);
-            if(fight.Tiger)
-            {
-                TextAt(mid,Screen.height*.73f,w,.226f*r,Application.isMobilePlatform?"화면을 눌러 연이에게 돌아가기":"클릭 / Enter   연이에게 돌아가기",gold);
-                canvas.Layout(Screen.width,Screen.height);
-                float y=canvas.y0+canvas.scale*interact.y;
-                Fill(new Rect(mid-165*canvas.scale,y,330*canvas.scale,60*canvas.scale),blue);
-                TextAt(mid,y+30*canvas.scale,330*canvas.scale,.23f*r,
-                    (Application.isMobilePlatform?"":"F   ")+(fight.Health>0?"이 자리에서 계속 탐색":"다시 도전"),gold);
-                return;
-            }
-            TextAt(mid,Screen.height*.73f,w,.21f*r,"클릭 / Enter   주막으로 돌아가기     ·     R   다시 도전",gold);
-            if(fight.Health>0 && canvas)
-            {
-                canvas.Layout(Screen.width,Screen.height);
-                float sy=canvas.y0+canvas.scale*interact.y;
-                Fill(new Rect(mid-165*canvas.scale,sy,330*canvas.scale,60*canvas.scale),blue);
-                TextAt(mid,sy+30*canvas.scale,330*canvas.scale,.218f*r,"F   이 자리에서 계속 탐색",gold);
-            }
-            return;
-        }
         string message=fight.State==ActionState.Waiting ? "금련진으로 가까운 물귀를 함께 맞혀 보세요" :
             fight.State==ActionState.Warning ? (fight.Tiger?"뛰어들기   ·   ":"물결이 밀려옵니다   ·   ")+fight.Remaining.ToString("0.0")+"초" :
             fight.Hurt>0?"피격   −"+fight.LastHurt:fight.Dodge>0?"회피 성공":fight.State==ActionState.Recovery?"반격 기회":"";
