@@ -6,7 +6,7 @@ namespace GYH
     // burn events cannot silently switch targets as the formation changes.
     public sealed partial class Encounter
     {
-        public sealed class Drowned
+        public sealed partial class Drowned
         {
             public const int MaxHp=32;
             public const float Reach=1.52f, Windup=.76f;
@@ -20,7 +20,7 @@ namespace GYH
                 Ready=delay;
             }
         }
-        public readonly Drowned[] Mobs;
+        public Drowned[] Mobs {get;private set;}
         public int Alive {get;private set;}
         public int LastHurt=35;
         public int BrandTarget=-1, HitTarget=-1, LotusHits;
@@ -33,11 +33,11 @@ namespace GYH
             public bool LotusHit;
         }
         public readonly PracticeTarget[] Targets;
-        public bool Training {get {return Targets!=null;}}
-        public bool InRange {get {return Training && (Ground(Nearest())-Player.Position).Length<=6;}}
+        public bool Training {get {return Targets!=null && !Roaming;}}
+        public bool InRange {get {return Roaming?Pursuers>0:Training && (Ground(Nearest())-Player.Position).Length<=6;}}
         public Encounter(bool withMobs=false,int totalXp=0,bool training=false)
             :this(withMobs,totalXp,training,false){}
-        Encounter(bool withMobs,int totalXp,bool training,bool netFight,bool echoFight=false)
+        Encounter(bool withMobs,int totalXp,bool training,bool netFight,bool echoFight=false,bool surge=false)
         {
             if(training)
             {
@@ -50,7 +50,14 @@ namespace GYH
             StartingLevel=Hero.Level;
             Health=Hero.MaxHealth;
             // Three inside the opening seal and one approaching from the back.
-            if(echoFight)
+            if(surge)
+            {
+                Spirit=0;
+                State=ActionState.Skirmish;
+                Mobs=new[]{new Drowned(0,0,.68f){Position=Basin+new V(0,0,1.38f),Hp=SurgeHp},
+                    new Drowned(0,0,0){Hp=0,DeathAge=10},new Drowned(0,0,0){Hp=0,DeathAge=10}};
+            }
+            else if(echoFight)
             {
                 EchoFight=true;
                 Spirit=0;
@@ -70,9 +77,9 @@ namespace GYH
                 new Drowned(2.25f,-1.71f,1.71f),
                 new Drowned(3.38f,1.49f,2.25f)
             }:new Drowned[0];
-            Alive=Mobs.Length;
+            Alive=surge?1:Mobs.Length;
         }
-        public bool Lives(int id){return Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
+        public bool Lives(int id){return Roaming?id>=0 && Mobs[id].Hp>0 && Mobs[id].Temperament==Temper.Chase:Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
         public V Ground(int id){return id<0?Ghost:Training?Riverbank.Dummies[id]:Mobs[id].Position;}
         public V AimPoint(int id){return Ground(id)+new V(0,Training?1.15f:id<0?1.28f:.87f,0);}
         int Nearest()
@@ -95,6 +102,7 @@ namespace GYH
         {
             // Resolve one instantaneous disc. Later movement across its visual
             // afterglow does not grant another hit or change the original list.
+            int power=Hero.LotusPower;
             LotusCenter=Player.Position;
             LotusBoss=Lives(-1) && InLotus(Ghost);
             LotusHits=0;
@@ -105,14 +113,14 @@ namespace GYH
                 if(Training)Targets[i].LotusHit=hit;
                 else Mobs[i].LotusHit=hit;
                 if(!hit)continue;
-                Damage(i,LotusDamage,.20f);
+                Damage(i,power,.20f);
                 LotusHits++;
             }
-            if(LotusBoss){Damage(-1,LotusDamage,.20f);LotusHits++;}
+            if(LotusBoss){Damage(-1,power,.20f);LotusHits++;}
         }
         void Damage(int id,int amount,float flash)
         {
-            if(!Lives(id))return;
+            if(!Lives(id) || (id==0 && Mist && !LanternLit))return;
             if(Training)
             {
                 Targets[id].LastDamage=amount;
@@ -130,14 +138,23 @@ namespace GYH
                 var m=Mobs[id];
                 m.Flash=Math.Max(flash,m.Flash);
                 m.Hp=Math.Max(0,m.Hp-amount);
-                if(m.Hp==0){Alive--;m.Warning=m.Splash=0;}
+                if(m.Hp==0)
+                {
+                    if(Roaming){FieldKills++;Pursuers--;}
+                    Alive--;m.Warning=m.Splash=0;
+                    if(Surge && id==0)
+                    {
+                        for(int i=1;i<Mobs.Length;i++)Mobs[i].Hp=0;
+                        Alive=0;
+                    }
+                }
             }
             if(!Lives(id))
             {
                 RewardKill(id);
                 if(id==BrandTarget){BurnsLeft=0;BurnAge=10;}
             }
-            if(Spirit==0 && Alive==0) Enter(ActionState.Cleared,0);
+            if(!Roaming && Spirit==0 && Alive==0) Enter(ActionState.Cleared,0);
         }
         void TickMobs(float step)
         {
@@ -161,7 +178,7 @@ namespace GYH
                             if(Player.Evading){Dodge=.43f;Dodges++;}
                             else if(Hurt<=.08f)
                             {
-                                LastHurt=Nets?13:6;
+                                LastHurt=Nets?16:Rescue?10:6;
                                 Health=Math.Max(0,Health-LastHurt);
                                 Hurt=.31f;
                                 if(Health==0){Enter(ActionState.Fallen,0);return;}

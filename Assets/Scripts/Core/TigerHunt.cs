@@ -92,7 +92,7 @@ namespace GYH
                     else
                     {
                         Hurt=.43f;
-                        LastHurt=Enraged?42:32;
+                        LastHurt=Enraged?42:37;
                         Health=Math.Max(0,Health-LastHurt);
                         if(Health==0)Enter(ActionState.Fallen,0);
                     }

@@ -39,7 +39,7 @@ namespace GYH
         }
         public int CollectHunt(Encounter f,int aliveBefore,Random random)
         {
-            if(f.Training || f.Tiger || f.EchoFight)return 0;
+            if(f.Training || f.Tiger || f.Surge || f.EchoFight)return 0;
             int drops=0;
             for(int j=f.Alive;j<aliveBefore;j++)
             {

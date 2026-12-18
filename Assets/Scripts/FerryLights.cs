@@ -218,11 +218,11 @@ public sealed partial class FerryGame
     static readonly Rect exitAmbush=new Rect(475,640,330,52);
     void AmbushHud(float mid,float top,float w,float r,Color blue,Color gold)
     {
-        TextAt(mid,top,w*.45f,.28f*r,fight.EchoFight?"메아리귀    "+fight.Mobs[0].Hp+" / "+Encounter.EchoHp:(fight.Nets?"물에 잠긴 마을    ·    그물귀 ":"강 건너의 불빛    ·    물귀 ")+(fight.Mobs.Length-fight.Alive)+" / "+fight.Mobs.Length,gold);
+        TextAt(mid,top,w*.45f,.28f*r,fight.Surge?"물살귀    "+fight.Mobs[0].Hp+" / "+Encounter.SurgeHp:fight.EchoFight?"메아리귀    "+fight.Mobs[0].Hp+" / "+Encounter.EchoHp:(fight.Nets?"물에 잠긴 마을    ·    그물귀 ":"강 건너의 불빛    ·    물귀 ")+(fight.Mobs.Length-fight.Alive)+" / "+fight.Mobs.Length,gold);
         if(!fight.Finished)
         {
             string tip=fight.Hurt>0?"피격  −"+fight.LastHurt:fight.Dodge>0?"회피 성공":
-                fight.EchoFight?(fight.Repeating?"같은 자리에 한 번 더!":"붉은 원 밖으로 구르세요."):
+                fight.Surge?SurgeHint():fight.EchoFight?(fight.Repeating?"같은 자리에 한 번 더!":"붉은 원 밖으로 구르세요."):
                 fight.LotusAge<1.25f?"금련진   "+fight.LotusHits+"명 적중":fight.Nets?"붉은 원이 차기 전에 굴러 피하세요.":"물귀를 모두 물리치세요";
             TextAt(mid,top+r*.48f,w,.21f*r,tip,Color.white);
             ActionButtons(r,blue,gold,false);
@@ -230,14 +230,14 @@ public sealed partial class FerryGame
         }
         Fill(new Rect(0,0,w,Screen.height),new Color(.01f,.03f,.06f,.68f));
         TextAt(mid,Screen.height*.43f,w,.47f*r,"등불이 꺼졌다",gold);
-        TextAt(mid,Screen.height*.54f,w,.23f*r,fight.EchoFight?"다시 도전하거나 사당 서쪽 석등으로 돌아오세요.":fight.Nets?"금줄 앞에서 다시 도전할 수 있어요.":"신호를 다시 보내지 않고 바로 도전할 수 있어요.",Color.white);
+        TextAt(mid,Screen.height*.54f,w,.23f*r,fight.Surge?"무너진 집에서 다시 도전할 수 있어요.":fight.EchoFight?"다시 도전하거나 사당 서쪽 석등으로 돌아오세요.":fight.Nets?"금줄 앞에서 다시 도전할 수 있어요.":"신호를 다시 보내지 않고 바로 도전할 수 있어요.",Color.white);
         canvas.Layout(Screen.width,Screen.height);
         foreach(Rect b in new[]{interact,exitAmbush})
         {
             float y=canvas.y0+canvas.scale*b.y;
             Fill(new Rect(mid-b.width*.5f*canvas.scale,y,b.width*canvas.scale,b.height*canvas.scale),blue);
             TextAt(mid,y+b.height*.5f*canvas.scale,b.width*canvas.scale,.23f*r,
-                b==interact?"다시 도전":fight.Nets || fight.EchoFight?"버들마을 선착장으로":"주막으로 돌아가기",gold);
+                b==interact?"다시 도전":fight.Nets || fight.Surge || fight.EchoFight?"버들마을 선착장으로":"주막으로 돌아가기",gold);
         }
     }
 }

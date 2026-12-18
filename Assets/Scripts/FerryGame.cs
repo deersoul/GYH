@@ -138,7 +138,7 @@ public sealed partial class FerryGame : MonoBehaviour
             score.mute=quiet;
             PlayerPrefs.SetInt("GYH.MusicOff",quiet?1:0);
         }
-        float target=fight.State==ActionState.Waiting?.43f:.34f;
+        float target=SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
         score.volume=Mathf.MoveTowards(score.volume,target,Time.unscaledDeltaTime*.29f);
     }
     void Awake()
@@ -253,8 +253,9 @@ public sealed partial class FerryGame : MonoBehaviour
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
+            AnimateMother(time,dt);
             AnimateChildren(time,dt);
-            bool atInn=Talking && !InCourt && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
+            bool atInn=Talking && !InCourt && !SendTalk && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
@@ -933,9 +934,10 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckShrineScene(end);
         yield return CheckEchoScene(end);
         yield return CheckPaperScene(end);
-        if(acceptChecks!=11 || completeChecks!=11 || !feedback.Muted)
+        yield return CheckSendScene(end);
+        if(acceptChecks!=12 || completeChecks!=12 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
-        Debug.Log("GYH quest cues: 11 accepts, 11 completions, effects muted");
+        Debug.Log("GYH quest cues: 12 accepts, 12 completions, effects muted");
         yield return CheckTuho(end);
         quests=new FerryQuests();
         Scene(false);
@@ -1243,7 +1245,7 @@ public sealed partial class FerryGame : MonoBehaviour
             portrait=!portrait;
             portraitYaw=.18f;
         }
-        if(!fight.Tiger && !fight.Rescue && !motor.Willow && Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
+        if(!fight.Roaming && !fight.Tiger && !fight.Rescue && !motor.Willow && Input.GetKeyDown(KeyCode.R)){Scene(false);return;}
         bool toggleLight=Input.GetKeyDown(KeyCode.L);
         bool attackButtons=!village || fight.InRange;
         bool roll=Input.GetKeyDown(KeyCode.Space);
@@ -1316,8 +1318,10 @@ public sealed partial class FerryGame : MonoBehaviour
         if(cast || roll || lotus || brand || move.sqrMagnitude>.0025f) portrait=inspectKeeper=false;
         int beforeXp=fight.Hero.Total;
         bool walking=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+        int killsBefore=fight.FieldKills;
         int aliveBefore=fight.Alive;
         fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
+        if(fight.Targets!=null)aliveBefore=fight.Alive+fight.FieldKills-killsBefore;
         if(fight.Alive<aliveBefore)
         {
             int drops=quests.CollectHunt(fight,aliveBefore,coinDice);
@@ -1325,9 +1329,9 @@ public sealed partial class FerryGame : MonoBehaviour
         }
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             fight.TrackTiger(dt);
-        if(fight.EchoFight)
+        if(fight.Surge || fight.EchoFight)
         {
-            if(EndEchoIfNeeded())return;
+            if(fight.Surge?EndSurge():EndEchoIfNeeded())return;
             if(!fight.Finished && !motor.Rolling && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             {
                 V d=fight.Mobs[0].Position-motor.Position;
@@ -1375,12 +1379,13 @@ public sealed partial class FerryGame : MonoBehaviour
         ink.SetVector("_Expression",new Vector4(guide.Focus,guide.Smile,guide.Wince,guide.Gaze));
         cam.transform.position=World(motor.Eye);
         cam.transform.LookAt(World(motor.Target));
-        cam.fieldOfView=portrait?25:fight.Nets?53:47;
+        cam.fieldOfView=portrait?25:fight.Nets || fight.Surge?53:47;
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
         drowned.Sync(fight,portrait || inspectKeeper || fight.EchoFight);
         SyncEcho();
         SyncPaper();
+        SyncSend();
         SyncCourt();
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper);
         if(RiverCamera())return;
@@ -1446,7 +1451,7 @@ public sealed partial class FerryGame : MonoBehaviour
             Fill(new Rect(x,y,width*ratio,.024f*r),gold);
         }
         TextAt(left+.42f*r,top+.88f*r,r*.94f,.205f*r,"Lv. "+hero.Level,gold);
-        TextAt(x+width*.5f,top+.77f*r,width+.22f*r,.171f*r,"경험치  "+hero.Current+" / "+hero.Required,gold);
+        TextAt(x+width*.5f,top+.77f*r,width+.22f*r,.171f*r,"공격력 "+hero.Attack+"    경험치 "+hero.Current+" / "+hero.Required,gold);
         if(fight.Finished)return;
         float age=fight.Time-fight.AwardTime;
         if(fight.LastAward>0 && age<1.45f)
@@ -1454,10 +1459,10 @@ public sealed partial class FerryGame : MonoBehaviour
         if(hero.Level>fight.StartingLevel && fight.Time-fight.LevelUpTime<2.1f)
         {
             float mid=w*.5f, line=top+1.51f*r;
-            Fill(new Rect(mid-2.12f*r,line-.31f*r,4.24f*r,.62f*r),new Color(.055f,.036f,.06f,.78f));
-            Fill(new Rect(mid-2.12f*r,line-.31f*r,4.24f*r,1),gold);
-            Fill(new Rect(mid-2.12f*r,line+.31f*r,4.24f*r,1),gold);
-            TextAt(mid,line,4.24f*r,.257f*r,"레벨 업   Lv. "+hero.Level+"     최대 체력 +"+HeroProgress.HealthPerLevel,gold);
+            Fill(new Rect(mid-3.2f*r,line-.31f*r,6.4f*r,.62f*r),new Color(.055f,.036f,.06f,.78f));
+            Fill(new Rect(mid-3.2f*r,line-.31f*r,6.4f*r,1),gold);
+            Fill(new Rect(mid-3.2f*r,line+.31f*r,6.4f*r,1),gold);
+            TextAt(mid,line,6.4f*r,.246f*r,"레벨 업   Lv. "+hero.Level+"    공격력 "+hero.Attack+" (+1)    최대 체력 +"+HeroProgress.HealthPerLevel,gold);
         }
     }
     void OnGUI()
@@ -1484,6 +1489,13 @@ public sealed partial class FerryGame : MonoBehaviour
         Bar(left+.91f*r,top+.24f*r,w*.15f,r,fight.Health/(float)fight.Hero.MaxHealth,new Color(.83f,.16f,.13f));
         Badge(0,left+.42f*r,top+.22f*r,.57f*r);
         GrowthHud(left,top,r,w,gold);
+        if(fight.Roaming && fight.Finished)
+        {
+            Fill(new Rect(0,0,w,Screen.height),new Color(.01f,.025f,.07f,.67f));
+            TextAt(mid,Screen.height*.41f,w,.42f*r,"쓰러졌어요",gold);
+            TextAt(mid,Screen.height*.56f,w,.24f*r,"화면을 누르면 주막에서 다시 시작해요.",Color.white);
+            return;
+        }
         if(village)
         {
             for(int i=0;i<fight.Targets.Length;i++)
@@ -1498,7 +1510,7 @@ public sealed partial class FerryGame : MonoBehaviour
             ActionButtons(r,blue,gold,!fight.InRange);
             return;
         }
-        if(fight.Rescue || fight.Nets || fight.EchoFight){AmbushHud(mid,top,w,r,blue,gold);return;}
+        if(fight.Rescue || fight.Nets || fight.Surge || fight.EchoFight){AmbushHud(mid,top,w,r,blue,gold);return;}
         TextAt(mid,top,w*.38f,.32f*r,fight.Tiger?(fight.Enraged && !fight.Finished?"장산범   ·   격노":"장산범"):"나루지기",gold);
         Bar(mid-w*.165f,top+.27f*r,w*.33f,r,fight.Spirit/(float)(fight.Tiger?Encounter.TigerHealth:Encounter.MaxSpirit),new Color(.16f,.83f,.81f));
         if(fight.Finished)
@@ -1514,7 +1526,7 @@ public sealed partial class FerryGame : MonoBehaviour
             if(fight.Tiger)rewards=fight.Spirit==0?"연이에게 돌아가 보상을 받으세요.":"붉은 원이 나타나면 옆으로 구르세요.";
             else if(fight.Spirit==0) rewards+="      ·      나루지기   +"+HeroProgress.KeeperXp;
             TextAt(mid,Screen.height*.575f,w,.211f*r,rewards,Color.white);
-            TextAt(mid,Screen.height*.63f,w,.216f*r,"경험치  "+hero.Current+" / "+hero.Required+"      최대 체력  "+hero.MaxHealth,gold);
+            TextAt(mid,Screen.height*.63f,w,.216f*r,"공격력 "+hero.Attack+"    경험치 "+hero.Current+" / "+hero.Required+"      최대 체력  "+hero.MaxHealth,gold);
             if(fight.Tiger)
             {
                 TextAt(mid,Screen.height*.73f,w,.226f*r,Application.isMobilePlatform?"화면을 눌러 연이에게 돌아가기":"클릭 / Enter   연이에게 돌아가기",gold);
@@ -1586,6 +1598,7 @@ public sealed partial class FerryGame : MonoBehaviour
         foreach(var prop in hillMeshes)Destroy(prop);
         ReleaseEcho();
         ReleasePaper();
+        ReleaseSend();
         foreach(var mesh in courtMeshes)Destroy(mesh);
         Destroy(foxFur);
         Destroy(skiffMesh); Destroy(willowMesh);

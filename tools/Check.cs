@@ -385,6 +385,92 @@ static class Check
         Require(center>740 && center<850 && edge>430 && edge<570,"wind and aim");
         Console.WriteLine("PASS: patrols, drops, one coin per arrow, fox once. Center {0}/1000, edge {1}/1000",center,edge);
     }
+    static void CheckSendAndField()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+                Hunt=QuestStage.Complete,Guest=QuestStage.Complete,Lights=CrossingStep.Complete,
+                TotalXp=3580,Potions=36,Across=true,Flood=FloodStep.Complete,Shrine=ShrineStep.Complete,Echo=EchoStep.Complete};
+            var f=new Encounter(false,q.TotalXp,true);
+            f.Player.Willow=f.Player.SurvivorVisible=f.Player.ChildrenHome=true;
+            f.Player.Position=new V(1.6f,0,57.1f);
+            Require(!q.AdvanceSend(f,SendStep.Offer),"no early sendoff");
+            q.Paper=PaperStep.Complete;
+            Require(q.AdvanceSend(f,SendStep.Offer),"sendoff available on existing save");
+            WalkWillow(f,-3,54.9f);
+            WalkWillow(f,-3.42f,52.37f);
+            Require(!q.AdvanceSend(f,SendStep.Top),"dark house");
+            f.LightLantern(true);
+            Require(q.AdvanceSend(f,SendStep.Top),"wooden top");
+            WalkWillow(f,-5.67f,51.82f);
+            Require(q.AdvanceSend(f,SendStep.Shoes),"shoe");
+            WalkWillow(f,-5.02f,49.96f);
+            Require(q.AdvanceSend(f,SendStep.Coat) && !q.AdvanceSend(f,SendStep.Battle),"no boss bypass");
+            var boss=Encounter.Whirlpool(q.TotalXp,0);
+            int reveals=0;
+            for(int i=0;i<rate*40 && !boss.Finished;i++)
+            {
+                if(boss.Mist && !boss.LanternLit)
+                {
+                    int hp=boss.Mobs[0].Hp;
+                    boss.Tick(dt,0,0,false,false,true,false,true);
+                    Require(boss.Mobs[0].Hp==hp,"fog protection");
+                    boss.LightLantern(true);reveals++;
+                }
+                bool dodge=boss.Mobs[0].Warning>0 && boss.Mobs[0].Warning<.23f;
+                boss.Tick(dt,dodge?(boss.Player.Position.x>Encounter.Basin.x?-1:1):0,0,false,dodge,true,i%(rate/2)==0,i%(rate/2)==0);
+            }
+            q.Record(boss);
+            Require(reveals>0 && boss.Called && q.Send==SendStep.Mother && q.TotalXp==3820,"whirlpool win at "+rate);
+            f=new Encounter(false,q.TotalXp,true);
+            f.Player.Willow=f.Player.ChildrenHome=f.Player.SurvivorVisible=true;
+            f.Player.Position=WillowBank.Landing;
+            f.LightLantern(true);
+            WalkWillow(f,1.55f,49.72f);WalkWillow(f,-4.55f,51.45f);
+            Require(q.AdvanceSend(f,SendStep.Mother),"return after reload");
+            WalkWillow(f,-3.52f,54.6f);WalkWillow(f,1.45f,56.69f);
+            Require(q.AdvanceSend(f,SendStep.Children),"children meet");
+            WalkWillow(f,1.55f,48);WalkWillow(f,-1.43f,45.34f);
+            f.Player.PaperPath=true;
+            for(int j=0;j<rate*4;j++)f.Tick(dt,0,-1,false,false,false);
+            WalkWillow(f,-5.11f,26.55f);WalkWillow(f,-5.1f,24);
+            Require(q.AdvanceSend(f,SendStep.Dock) && q.AdvanceSend(f,SendStep.Seal) &&
+                !q.AdvanceSend(f,SendStep.Seal) && q.TotalXp==4420 && q.Potions==41,"sendoff once");
+
+            f=new Encounter(false,100,true);
+            Require(f.Hero.Attack==9 && f.Hero.LotusPower==26 && f.Hero.BurnPower==5,"level attack gain");
+            var stats=new HeroProgress();
+            for(int level=1;level<=16;level++)
+            {
+                int power=stats.Attack,lotus=stats.LotusPower,burn=stats.BurnPower;
+                stats.Gain(stats.Required);
+                Require(stats.Attack==power+1 && stats.LotusPower==lotus+2 && stats.BurnPower==burn+1,"growth per level");
+            }
+            Require(Encounter.SurgeHp>Encounter.EchoHp && Encounter.EchoHp>Encounter.TigerHealth &&
+                Encounter.TigerHealth>Encounter.MaxSpirit && Encounter.CrabHp>Encounter.AmbushHp &&
+                Encounter.AmbushHp>Encounter.Drowned.MaxHp,"quest enemy health curve");
+            f.Player.Position=new V(22,0,-36);
+            for(int j=0;j<rate*3;j++)f.Tick(dt,1,0,false,false,false);
+            Require(f.Roaming && f.Pursuers==1,"walk through gate and pull one");
+            for(int j=0;j<rate*2;j++)f.Tick(dt,-1,0,false,false,false);
+            Require(f.Pursuers==0 && f.FieldKills==0 && f.Mobs[0].Temperament==Encounter.Temper.Watch,"village safe");
+            for(int j=0;j<rate*4;j++)f.Tick(dt,1,0,false,false,false);
+            Require(f.Pursuers>=2,"multi aggro");
+            for(int j=0;j<rate*4;j++)f.Tick(dt,0,0,false,false,true,j==0,j==1);
+            Require(f.FieldKills==2 && f.Earned==50 && !f.Finished,"repeatable hunt");
+            f.Player.Position=Encounter.Gate;
+            for(int j=0;j<rate*26;j++)f.Tick(dt,0,0,false,false,false);
+            Require(f.Alive==4 && f.Earned==50 && f.Pursuers==0,"respawn safe");
+            f.Player.Position=Encounter.Lairs[0];
+            f.Tick(dt,0,0,false,false,false);
+            f.Player.Position=new V(40,0,-49);
+            f.Tick(dt,0,0,false,false,false);
+            Require(f.Pursuers==0,"tether range");
+        }
+        Console.WriteLine("PASS: sendoff path, fog, family, one reward, attack growth, field aggro, leash, return, respawn at six rates");
+    }
     static void CheckPaper()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -469,7 +555,7 @@ static class Check
             int hp=win.Health;
             for(int i=0;i<rate*2 && win.Waves<2;i++)win.Tick(dt,1,0,false,i==0,false);
             Require(win.Waves==2 && hp==win.Health && (win.Mobs[0].Strike-first).Length<.001f,"repeat at first mark");
-            for(int i=0;i<rate*30 && !win.Finished;i++)win.Tick(dt,0,0,false,false,true,false,i==0);
+            for(int i=0;i<rate*30 && !win.Finished;i++)win.Tick(dt,0,0,false,win.Mobs[0].Warning>0 && win.Mobs[0].Warning<.23f,true,false,i%rate==0);
             q.Record(win);
             Require(q.Echo==EchoStep.Farewell && q.TotalXp==2630 && q.StartEcho(f)==null,"one kill");
             f=new Encounter(false,q.TotalXp,true);
@@ -871,6 +957,7 @@ static class Check
         CheckShrine();
         CheckEcho();
         CheckPaper();
+        CheckSendAndField();
         CheckTuho();
         CheckLights();
         CheckGuest();

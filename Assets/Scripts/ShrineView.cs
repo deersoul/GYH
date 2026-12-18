@@ -66,7 +66,7 @@ public sealed partial class FerryGame
         DisplayHill(lamps[0],active && quests.WestLit);
         DisplayHill(lamps[1],active && quests.EastLit);
         bool show=active && village && quests.Shrine>=ShrineStep.Children;
-        motor.ChildrenHome=show && quests.Shrine>=ShrineStep.Report && descent<=0;
+        motor.ChildrenHome=show && !Carrying && quests.Shrine>=ShrineStep.Report && descent<=0;
         if(show && !children[0])SetupChildren();
         if(!children[0])return;
         for(int i=0;i<2;i++)DisplayHill(children[i],show);
@@ -87,8 +87,33 @@ public sealed partial class FerryGame
             if(!waiting)x+=.32f*Mathf.Sin((z-58)*.4f)*(1-home);
             Vector3 p=World(Hill.Ground(x,z));
             p.y+=.327f*Mathf.Clamp01((z-77.72f)/.42f)+Mathf.Abs(step)*.046f+.008f*Mathf.Sin(t*2)+.076f*home;
-            children[i].transform.SetPositionAndRotation(p,Quaternion.Euler(0,PaperTalk && paperTarget==PaperPoint.San && i==1?171:180+side*(waiting?12:home*32),step*3));
-            childFaces[i].PoseChild(t,PaperTalk?i==1 && paperTarget==PaperPoint.San:i==(sanTalking?1:0) && ShrineTalk && shrineTarget==ShrinePoint.Children);
+            float yaw=PaperTalk && paperTarget==PaperPoint.San && i==1?171:180+side*(waiting?12:home*32);
+            if(Carrying)
+            {
+                if(AtFamily)
+                {
+                    p=familyOrigin+new Vector3(side*(SendTalk && line>=13?.198f:.33f),.038f,.62f);
+                    yaw=180+side*12;
+                }
+                else
+                {
+                    V dest=motor.Position+new V(.42f*side,0,-1.12f).Turn(motor.Facing);
+                    if(OldPier.BeyondBank(motor.Position))
+                    {
+                        dest.z=Mathf.Clamp(motor.Position.z+1.1f,28.87f,44.48f);
+                        dest.x=OldPier.Center(dest.z)+.31f*side;
+                    }
+                    else dest=WillowBank.Slide(motor.Position,dest,true,false,motor.PaperPath);
+                    p=World(dest)+Vector3.up*.05f;
+                    yaw=motor.Facing*Mathf.Rad2Deg;
+                    step=Mathf.Sin(motor.Travel*4+i)*Mathf.Clamp01(motor.Speed*.38f);
+                    p.y+=Mathf.Abs(step)*.042f;
+                }
+            }
+            children[i].transform.SetPositionAndRotation(p,Quaternion.Euler(0,yaw,step*3));
+            childFaces[i].PoseChild(t,SendTalk?Lines[line].who==(i==1?SanName:SisterName):
+                PaperTalk?i==1 && paperTarget==PaperPoint.San:i==(sanTalking?1:0) && ShrineTalk && shrineTarget==ShrinePoint.Children,
+                AtFamily && SendTalk?Mathf.SmoothStep(0,1,(line-1)*.35f):0);
             for(int k=0;k<2;k++)
             {
                 float sign=k==0?-1:1;

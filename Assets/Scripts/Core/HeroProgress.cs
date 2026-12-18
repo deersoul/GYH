@@ -10,6 +10,9 @@ namespace GYH
         public int Level {get; private set;}
         public int Current {get; private set;}
         public int Required {get {return 100+50*(Level-1);}}
+        public int Attack {get{return 8+Level-1;}}
+        public int LotusPower {get{return Encounter.LotusDamage+2*(Level-1);}}
+        public int BurnPower {get{return Encounter.BurnDamage+Level-1;}}
         public int MaxHealth {get {return 100+HealthPerLevel*(Level-1);}}
 
         public HeroProgress(int total=0)
@@ -43,6 +46,7 @@ namespace GYH
 
         void RewardKill(int id)
         {
+            if(Surge){if(id==0)GrantExperience(SurgeXp);return;}
             GrantExperience(EchoFight?EchoKillXp:Nets?CrabXp:Tiger?HeroProgress.TigerXp:id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
         }
         internal void GrantExperience(int amount)

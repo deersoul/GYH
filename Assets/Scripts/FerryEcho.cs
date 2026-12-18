@@ -66,7 +66,7 @@ public sealed partial class FerryGame
             yield return end;
             CaptureScene("echo-battle");
             for(int i=0;i<900 && !fight.Finished;i++)
-                fight.Tick(1f/30,0,0,false,false,true,i%30==0,i==0);
+                fight.Tick(1f/30,0,0,false,fight.Mobs[0].Warning>0 && fight.Mobs[0].Warning<.23f,true,i%30==0,i%30==0);
             if(!EndEchoIfNeeded() || quests.Echo!=EchoStep.Farewell || quests.TotalXp!=2630)
             {Debug.LogError("GYH echo victory");Application.Quit(71);yield break;}
             motor.Position=Hill.Ground(0,76.4f);

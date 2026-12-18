@@ -64,6 +64,7 @@ namespace GYH
 
     public sealed partial class Encounter
     {
+        public const int AmbushHp=48;
         public bool Rescue {get;private set;}
         public static Encounter Ambush(int xp,int health)
         {
@@ -74,7 +75,7 @@ namespace GYH
             f.Player.Yaw=f.Player.Facing=(float)Math.PI;
             f.Player.OpenField=true;
             f.LightLantern(true);
-            foreach(var m in f.Mobs)m.Position=new V(.65f,0,2.9f)-m.Position;
+            foreach(var m in f.Mobs){m.Hp=AmbushHp;m.Position=new V(.65f,0,2.9f)-m.Position;}
             return f;
         }
     }

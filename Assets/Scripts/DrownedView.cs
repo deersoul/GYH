@@ -210,11 +210,12 @@ sealed class DrownedView : MonoBehaviour
         for(int i=0;i<actors.Length;i++)
         {
             var m=i<f.Mobs.Length?f.Mobs[i]:null;
-            bool active=!hidden && m!=null && (m.Hp>0 || m.DeathAge<.42f);
+            bool active=!hidden && !(f.Surge && i==0) && m!=null && (m.Hp>0 || m.DeathAge<.42f);
             var obj=actors[i];
             if(active!=obj.activeSelf)obj.SetActive(active);
             if(!active)continue;
             V d=(m.Warning>0?m.Strike:f.Player.Position)-m.Position;
+            if(f.Roaming && m.Temperament==Encounter.Temper.Return)d=Encounter.Lairs[i]-m.Position;
             obj.transform.SetPositionAndRotation(Point(m.Position),d.Length<.01f?Quaternion.identity:Quaternion.LookRotation(Point(d)));
             var mat=variants[i];
             mat.SetFloat("_Clock",f.Time);

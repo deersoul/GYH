@@ -74,9 +74,10 @@ public sealed partial class FerryGame
             }
             else if(quests.Paper==PaperStep.Complete)
             {
-                a="이번엔 배를 두 척 접을 거예요.";
-                b="하나는 엄마한테, 하나는 별이한테요.";
-                c="누나랑 같이 강에 띄우러 갈 거예요.";
+                bool back=quests.Send>=SendStep.Seal;
+                a=back?"엄마가 내 배를 가져갔어요.":"엄마한테 보낸 배만 자꾸 돌아와요.";
+                b=back?"이젠 누나랑 이모한테도 접어 줄 거예요.":"누나랑 여기서 기다릴게요.";
+                c=back?"같이 가 주셔서 고마워요.":SendGoal();
                 action="대화 끝내기";
             }
             else

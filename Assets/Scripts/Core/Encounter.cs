@@ -29,7 +29,7 @@ namespace GYH
         public void LightLantern(bool lit)
         {
             if(Finished || lit==LanternLit)return;
-            if(!lit && Player.Willow && OldPier.BeyondBank(Player.Position))return;
+            if(!lit && !Surge && Player.Willow && OldPier.BeyondBank(Player.Position))return;
             if(!lit)Player.PaperPath=false;
             LanternLit=lit;
             if(lit)LitAt=Time;
@@ -112,9 +112,10 @@ namespace GYH
         {
             if(Finished || dt<=0)return;
             awardedThisTick=false;
-            if(Training && !InRange)cast=lotus=brand=false;
+            if(Targets!=null)FieldBoundary(dt);
+            if(Targets!=null && !InRange)cast=lotus=brand=false;
             // A hidden beast cannot be locked onto. In-flight hits and burns still resolve.
-            if(TigerHidden)cast=brand=false;
+            if(TigerHidden || (Mist && !LanternLit))cast=brand=false;
             Skills(dt,lotus && !roll,brand && !roll);
             // Keep short button presses responsive even on a hit-stop frame.
             dt=Math.Max(.0001f,dt-paused);
@@ -134,7 +135,7 @@ namespace GYH
                         BurnsLeft--;
                         BurnTicks++;
                         BurnAge=0;
-                        Damage(BrandTarget,BurnDamage,.088f);
+                        Damage(BrandTarget,Hero.BurnPower,.088f);
                         if(Finished)return;
                     }
                 }
@@ -159,10 +160,12 @@ namespace GYH
                 if(State==ActionState.Skirmish && Spirit>0 &&
                     (Alive==0 || toGhost.Length<=5 || Spirit<MaxSpirit || (aiming && target<0)))
                     Enter(ActionState.Pursuit,0);
-                if(EchoFight)TickEcho(step);
+                if(Roaming)TickField(step);
+                else if(Surge)TickSurge(step);
+                else if(EchoFight)TickEcho(step);
                 else if(Mobs.Length>0) TickMobs(step);
                 if(Finished)return;
-                if(cast && !TigerHidden && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                if(cast && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {
                     for(int i=0;i<Charms.Length;i++)
                     {
@@ -184,6 +187,7 @@ namespace GYH
                         Charms[i].Windup=0;
                     }
                     if(!Lives(Charms[i].Target))Charms[i].Target=Nearest();
+                    if(Roaming && Charms[i].Target<0){Charms[i].Live=false;continue;}
                     V delta=AimPoint(Charms[i].Target)-Charms[i].Point;
                     if(delta.Length<=.42f+step*16)
                     {
@@ -191,7 +195,7 @@ namespace GYH
                         HitAge=0;
                         Hits++;
                         HitTarget=Charms[i].Target;
-                        Damage(HitTarget,8,.2f);
+                        Damage(HitTarget,Hero.Attack,.2f);
                         if(Finished)return;
                     }
                     else

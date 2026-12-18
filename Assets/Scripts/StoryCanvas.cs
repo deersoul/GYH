@@ -51,6 +51,14 @@ sealed class StoryCanvas : MonoBehaviour
         V(r.xMax,r.yMax,Vector2.right);V(r.xMax,r.yMin,Vector2.one);
         GL.End();
     }
+    public void StartBrush(){Begin(Texture2D.whiteTexture,false);}
+    public void Dab(Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color color)
+    {
+        GL.Color(color);
+        V(a.x,a.y,Vector2.zero);V(b.x,b.y,Vector2.zero);
+        V(c.x,c.y,Vector2.zero);V(d.x,d.y,Vector2.zero);
+    }
+    public void EndBrush(){GL.End();}
     public void Triangle(Vector2 a,Vector2 b,Vector2 c,Color color)
     {
         Begin(Texture2D.whiteTexture,false);

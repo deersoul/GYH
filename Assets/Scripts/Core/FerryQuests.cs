@@ -161,6 +161,12 @@ namespace GYH
         public void Record(Encounter fight)
         {
             TotalXp=fight.Hero.Total;
+            if(fight.Surge)
+            {
+                if(SendOpen && Across && Send==SendStep.Battle && fight.State==ActionState.Cleared && fight.Alive==0)
+                    Send=SendStep.Mother;
+                return;
+            }
             if(fight.EchoFight)
             {
                 if(EchoOpen && Across && Echo==EchoStep.Battle && fight.State==ActionState.Cleared && fight.Alive==0)

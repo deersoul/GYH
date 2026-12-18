@@ -257,7 +257,8 @@ public sealed partial class FerryGame
     }
     void FloodMarkers(StoryCanvas s)
     {
-        if(quests.PaperOpen)PaperMarkers(s);
+        if(quests.SendOpen)SendMarkers(s);
+        else if(quests.PaperOpen)PaperMarkers(s);
         else if(quests.EchoOpen)EchoMarkers(s);
         else if(quests.ShrineOpen)ShrineMarkers(s);
         else Card(s,20,"메인",FerryQuests.FloodTitle,quests.FloodStage,FloodGoal(),amber);
@@ -270,7 +271,7 @@ public sealed partial class FerryGame
         if(!quests.ShrineOpen && (step==FloodStep.Find || quests.FoundSister && (motor.Position-FerryQuests.Survivor).Length<5))
             ResidentMark(s,FerryQuests.Survivor,"다래",step==FloodStep.Find?"!":"");
         FloodTarget target=quests.FloodNear(fight);
-        if(quests.PaperNear(fight)!=PaperPoint.None || quests.EchoNear(fight)!=EchoPoint.None || quests.ShrineNear(fight)!=ShrinePoint.None || target==FloodTarget.None || quests.ByFerry(fight))return;
+        if(quests.NearSend(fight) || quests.PaperNear(fight)!=PaperPoint.None || quests.EchoNear(fight)!=EchoPoint.None || quests.ShrineNear(fight)!=ShrinePoint.None || target==FloodTarget.None || quests.ByFerry(fight))return;
         string verb=target==FloodTarget.Healer?"채령과 대화":target==FloodTarget.Survivor?"다래와 대화":
             target==FloodTarget.Nest?"그물 살펴보기":!fight.LanternLit?"등불 켜기":target==FloodTarget.Bowl?"죽그릇 살펴보기":"붉은 천 살펴보기";
         Button(s,interact,(Application.isMobilePlatform?"":"F    ")+verb,amber);

@@ -124,10 +124,12 @@ namespace GYH
             for(int i=0;i<194;i++)
             {
                 V p=i<56?new V(i*1.15f-31,0,Riverbank.South-1.5f):new V(i%2==0?-31.9f:31.9f,0,-14-(i-56)*.63f);
+                if(p.x>30 && Math.Abs(p.z+36)<4.55f)continue;
                 material=Fabric.Granite;
                 Oval(p-Up*.68f,2.23f,Rand(1.7f,3.26f),2.29f,0x626675,7,4);
                 if(i%3==0)PineTree(p,Rand(6,11));
             }
+            EastMeadow();
             // Keep blades off the main footpaths and under the foundations.
             for(int i=0;i<4900;i++)
             {

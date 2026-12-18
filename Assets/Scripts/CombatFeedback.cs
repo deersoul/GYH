@@ -190,13 +190,41 @@ sealed class CombatFeedback : MonoBehaviour
         for(int i=0;i<f.Mobs.Length;i++)
         {
             var m=f.Mobs[i];
+            if(f.Surge && i==0)
+            {
+                Vector3 basePoint=P(m.Position)+up*.135f;
+                if(f.Mist && !f.LanternLit)
+                {
+                    for(int j=0;j<24;j++)Glow(basePoint+Ring(f.Time+j*1.17f)*1.12f+up*(j*.115f),1.07f,pool,.32f);
+                }
+                if(m.Warning<=0 && m.Splash<=0)continue;
+                float progress=1-m.Warning/Encounter.SurgeDelay;
+                if(f.Jet)
+                {
+                    Vector3 dir=P(f.Current),across=Vector3.Cross(up,dir);
+                    Quad(basePoint+dir*5.5f,across*Encounter.JetWidth,dir*5.5f,m.Splash>0?pool:fire,.29f,5);
+                    for(int s=-1;s<=1;s+=2)
+                        Quad(basePoint+dir*5.5f+across*(s*Encounter.JetWidth),across*.042f,dir*5.5f,fire,.94f,5);
+                    for(int j=0;j<15;j++)Glow(basePoint+dir*(11*progress)+across*((j-7)*.12f),.18f,gold,.78f);
+                    if(m.Splash>0)for(int j=0;j<25;j++)Glow(basePoint+dir*(j*.44f)+up*.42f,.88f,pool,.9f);
+                }
+                else
+                {
+                    Vector3 pivot=P(m.Strike)+up*.108f;
+                    FloorRing(pivot,Encounter.EddyRadius/.84f,0,fire,.96f);
+                    FloorRing(pivot,progress*Encounter.EddyRadius/.84f,0,gold,.84f);
+                    for(int j=0;j<38;j++)
+                        Glow(pivot+Ring(j*.45f-f.Time*6)*(j*.057f)+up*m.Splash*3,.164f,pool,.81f);
+                }
+                continue;
+            }
             Vector3 origin=P(m.Position);
             if(m.Hp<=0)
             {
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
-            float ratio=m.Hp/(float)(f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:Encounter.Drowned.MaxHp);
+            float ratio=m.Hp/(float)(f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
             Vector3 top=origin+up*(f.EchoFight?2.88f:1.98f);
             Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
             Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,

@@ -105,18 +105,20 @@ sealed class GuideHead : MonoBehaviour
         child.half=half;
         child.blink=blink;
         child.smile=smile;
+        child.pain=pain;
         child.transform.localPosition=Vector3.up*1.068f;
         child.transform.localScale=boy?new Vector3(1.36f,1.16f,1.23f):new Vector3(1.27f,1.12f,1.19f);
         return child;
     }
-    public void PoseChild(float t,bool talking)
+    public void PoseChild(float t,bool talking,float grief=0)
     {
         float voice=talking?Mathf.Abs(Mathf.Sin(t*10)):0;
         float lid=Mathf.SmoothStep(1,0,Mathf.Abs(t%3.8f-2.2f)/.14f);
-        transform.localRotation=Quaternion.Euler(-4+voice*3,Mathf.Sin(t)*5,3*Mathf.Cos(t*1.65f));
+        transform.localRotation=Quaternion.Euler(-4+voice*3+grief*8,Mathf.Sin(t)*5,3*Mathf.Cos(t*1.65f));
         skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));
         skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*lid-1));
-        skin.SetBlendShapeWeight(smile,talking?29:60);
+        skin.SetBlendShapeWeight(smile,(talking?29:60)*(1-grief));
+        skin.SetBlendShapeWeight(pain,grief*(talking?21:14));
         material.SetFloat("_Speech",voice);
         material.SetVector("_HeadOrigin",transform.position);
         material.SetVector("_Front",transform.forward);
