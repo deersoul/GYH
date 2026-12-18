@@ -40,7 +40,7 @@ public sealed partial class FerryGame
         }
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss, Send, Ledger, Missing }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss, Send, Ledger, Missing, Station }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -205,8 +205,8 @@ public sealed partial class FerryGame
         page=next; pageTime=0;
         heldRow=focusedRow=0;
         // Use a reverse shot so the player cannot obscure the speaker from any approach.
-        traveler.SetActive(!Talking);
-        head.gameObject.SetActive(guide.Sculpted && !Talking);
+        traveler.SetActive(!Talking || Reunion);
+        head.gameObject.SetActive(guide.Sculpted && (!Talking || Reunion));
         OnApplicationFocus(true);
         blockMouse=true;
         if(village && next!=Page.Intro)Follow();
@@ -214,9 +214,10 @@ public sealed partial class FerryGame
     bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward || page==Page.GuestReward;}}
     V Speaker {get {return WithSoul?souls[speakerId]:VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
     bool InspectingItem {get {return page==Page.Letter || page==Page.Bell;}}
-    bool Talking {get {return MissingTalk || LedgerTalk || InCourt || SendTalk || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    bool Talking {get {return StationTalk || MissingTalk || LedgerTalk || InCourt || SendTalk || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
+        if(StationTalk){StationCamera();return;}
         if(MissingTalk){MissingCamera();return;}
         if(LedgerTalk && motor.Vale){LedgerCamera();return;}
         if(InCourt){CourtCamera();return;}
@@ -329,6 +330,7 @@ public sealed partial class FerryGame
             else VisitFlood();
             return;
         }
+        if(AtStation){VisitStation();return;}
         if(quests.AtMissing(fight)){VisitMissing();return;}
         if(AtValeGate || quests.AtLedger(fight)){VisitLedger();return;}
         if(NearCourt){OpenCourt();return;}
@@ -367,6 +369,7 @@ public sealed partial class FerryGame
     }
     void Confirm()
     {
+        if(StationTalk){ConfirmStation();return;}
         if(MissingTalk){ConfirmMissing();return;}
         if(LedgerTalk){ConfirmLedger();return;}
         if(SendTalk){ConfirmSend();return;}
@@ -444,6 +447,17 @@ public sealed partial class FerryGame
         bool enter=Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
         bool one=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool two=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
+        if(StationTalk)
+        {
+            if(esc || (stationScene!=StationStep.Complete && Pressed(sendClose)))
+            {
+                if(stationScene==StationStep.Complete)ReturnFromRoad();
+                else {Open(Page.Play);RefreshHero();}
+            }
+            else if(f || enter || Input.GetKeyDown(KeyCode.Space) || Pressed(sendNext))ConfirmStation();
+            else {SyncStation();StationCamera();}
+            return true;
+        }
         if(MissingTalk)
         {
             if(esc || Pressed(sendClose))Open(Page.Play);
@@ -475,8 +489,9 @@ public sealed partial class FerryGame
         {
             if(motor.Vale)
             {
-                if(esc || Pressed(exitAmbush))LeaveVale();
-                else if(f || enter || Input.GetKeyDown(KeyCode.R) || Pressed(interact))EnterVale(fight.Trial,true);
+                if(esc || Pressed(exitAmbush)){if(motor.Road)ReturnFromRoad();else LeaveVale();}
+                else if(f || enter || Input.GetKeyDown(KeyCode.R) || Pressed(interact))
+                {if(motor.Road)EnterRoad(fight.General,true);else EnterVale(fight.Trial,true);}
                 return true;
             }
             if(fight.Roaming)
@@ -499,7 +514,7 @@ public sealed partial class FerryGame
             ResultInput(enter,esc,f);
             return true;
         }
-        if(page==Page.Play && !motor.Rolling && (AtValeGate || quests.AtLedger(fight) || quests.AtMissing(fight)) && (f || Pressed(interact)))
+        if(page==Page.Play && !motor.Rolling && (AtValeGate || quests.AtLedger(fight) || quests.AtMissing(fight) || AtStation) && (f || Pressed(interact)))
         {Interact();return true;}
         if(village && !fight.Roaming && !portrait && !inspectKeeper)
         {
@@ -949,13 +964,14 @@ public sealed partial class FerryGame
         if(motor.Vale && fight.Finished)
         {
             s.Box(new Rect(-1500,-900,4280,2520),new Color(.01f,.025f,.07f,.69f));
-            s.Text(640,304,42,fight.Trial?"명부지기의 선고":"안개골에서 쓰러졌어요",amber,true,true);
-            s.Text(640,380,21,fight.Trial?"분신이 나타나면 등불을 켜고, 사망 선고 때는 부적을 집중 공격하세요.":"의뢰 진행은 유지됩니다.",paper,true);
+            s.Text(640,304,42,fight.General?"흑마장군에게 패했어요":fight.Trial?"명부지기의 선고":"안개골에서 쓰러졌어요",amber,true,true);
+            s.Text(640,380,21,fight.General?"붉은 길을 벗어나고, 장막이 내리면 등불을 다시 켜세요.":fight.Trial?"분신이 나타나면 등불을 켜고, 사망 선고 때는 부적을 집중 공격하세요.":"의뢰 진행은 유지됩니다.",paper,true);
             Button(s,interact,(Application.isMobilePlatform?"":"F   ")+"다시 도전",amber);
-            Button(s,exitAmbush,"솔재 숲으로",paper);return;
+            Button(s,exitAmbush,motor.Road?"안개골로":"솔재 숲으로",paper);return;
         }
         if(ResultOpen){DrawResult(s);return;}
         if(page==Page.Intro){IntroArt(s);return;}
+        if(StationTalk){DrawStation(s);return;}
         if(MissingTalk){DrawMissing(s);return;}
         if(LedgerTalk){DrawLedger(s);return;}
         if(SendTalk){DrawSend(s);return;}

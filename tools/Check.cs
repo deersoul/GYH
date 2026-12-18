@@ -385,6 +385,62 @@ static class Check
         Require(center>740 && center<850 && edge>430 && edge<570,"wind and aim");
         Console.WriteLine("PASS: patrols, drops, one coin per arrow, fox once. Center {0}/1000, edge {1}/1000",center,edge);
     }
+    static void CheckStation()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,Flood=FloodStep.Complete,
+                Shrine=ShrineStep.Complete,Echo=EchoStep.Complete,Paper=PaperStep.Complete,Send=SendStep.Complete,
+                Ledger=LedgerStep.Complete,TotalXp=7400};
+            var f=Encounter.ValeFight(q.TotalXp,MistVale.Elder,0,false);
+            Require(!q.StationOpen,"locked before rescues");
+            q.Missing=MissingStep.Complete;
+            f.LightLantern(true);
+            Require(q.AdvanceStation(f,StationStep.Offer) && !q.AdvanceStation(f,StationStep.Offer),"station offer once");
+            foreach(int i in new[]{2,0,1})
+            {
+                f=Encounter.RoadFight(q,0,false);
+                Require(!q.AdvanceStation(f,StationStep.Seals),"require totem");
+                f.Player.Position=Yucheon.Totems[i]+new V(0,0,1.35f);
+                f.LightLantern(false);
+                Require(!q.AdvanceStation(f,StationStep.Seals),"require light");
+                f.LightLantern(true);
+                Require(q.AdvanceStation(f,StationStep.Seals) && f.Alive==2,"two guards");
+                q.Record(f);
+                f=Encounter.RoadFight(q,0,false);
+                Require(f.Alive==2,"guard reload");
+                f.Player.Position=Yucheon.Totems[i]+new V(0,0,1.35f);
+                for(int j=0;j<rate*20 && !f.Finished && f.Alive>0;j++)
+                    f.Tick(dt,0,0,false,false,true,true,true);
+                q.Record(f);
+                Require(f.Alive==0 && (q.GuardKills&(3<<(2*i)))!=0,"guard pair");
+            }
+            Require(q.TotalXp==7910 && q.Station==StationStep.Duel,"six guards");
+            f=Encounter.RoadFight(q,0,true);
+            for(int i=0;i<rate*60 && !f.Finished;i++)f.Tick(dt,0,0,false,false,false);
+            q.Record(f);
+            Require(f.Health<=0 && q.Station==StationStep.Duel && f.Swings>0 && f.Charges>0,"duel defeat");
+            f=Encounter.RoadFight(q,0,true);
+            for(int i=0;i<rate*85 && !f.Finished;i++)
+            {
+                if(f.Veiled)f.LightLantern(true);
+                float warn=f.Mobs[0].Warning;
+                bool dodge=warn>0 && warn<.23f && f.Player.Cooldown<=0;
+                f.Tick(dt,dodge && f.Charging?1:0,0,false,dodge,true,true,true);
+            }
+            q.Record(f);
+            Require(q.Station==StationStep.Father && q.TotalXp==8360 && f.Shrouds>0 && f.Summons>0,
+                "boss "+rate+" hp "+f.Health+" boss "+f.Mobs[0].Hp+" shrouds "+f.Shrouds+" guards "+f.Summons);
+            f=Encounter.RoadFight(q,0,false);
+            f.Player.Position=Yucheon.Father+new V(0,0,2);
+            int coins=q.Coins,pots=q.Potions;
+            Require(q.AdvanceStation(f,StationStep.Father) && !q.AdvanceStation(f,StationStep.Father) &&
+                q.TotalXp==9560 && q.Coins==coins+3 && q.Potions==pots+7,"one reunion");
+        }
+        Console.WriteLine("PASS: seals, guards, reload, charge, sweep, defeat, retry, veil, summons, reunion and single reward at six rates");
+    }
     static void CheckMissing()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -1081,6 +1137,7 @@ static class Check
         CheckSendAndField();
         CheckLedger();
         CheckMissing();
+        CheckStation();
         CheckTuho();
         CheckLights();
         CheckGuest();

@@ -138,7 +138,7 @@ public sealed partial class FerryGame : MonoBehaviour
             score.mute=quiet;
             PlayerPrefs.SetInt("GYH.MusicOff",quiet?1:0);
         }
-        float target=SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
+        float target=Reunion?(verse<3?.19f:.53f):SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
         score.volume=Mathf.MoveTowards(score.volume,target,Time.unscaledDeltaTime*.29f);
     }
     void Awake()
@@ -219,7 +219,8 @@ public sealed partial class FerryGame : MonoBehaviour
             SetupStory();
             if(!smokeTest)
             {
-                if(quests.LedgerOpen && quests.InVale && !quests.Across && quests.Ledger!=LedgerStep.Offer)EnterVale(false,true);
+                if(quests.StationOpen && quests.OnRoad && quests.InVale && !quests.Across && quests.Station!=StationStep.Offer)EnterRoad(false,true);
+                else if(quests.LedgerOpen && quests.InVale && !quests.Across && quests.Ledger!=LedgerStep.Offer)EnterVale(false,true);
                 else Scene(true);
                 StartOpening();
             }
@@ -968,9 +969,10 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckSendScene(end);
         yield return CheckLedgerScene(end);
         yield return CheckMissingScene(end);
-        if(acceptChecks!=14 || completeChecks!=14 || !feedback.Muted)
+        yield return CheckStationScene(end);
+        if(acceptChecks!=15 || completeChecks!=15 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
-        Debug.Log("GYH quest cues: 14 accepts, 14 completions, effects muted");
+        Debug.Log("GYH quest cues: 15 accepts, 15 completions, effects muted");
         yield return CheckTuho(end);
         quests=new FerryQuests();
         Scene(false);
@@ -1186,7 +1188,8 @@ public sealed partial class FerryGame : MonoBehaviour
 
     const MeshUpdateFlags StreamFlags=MeshUpdateFlags.DontRecalculateBounds |
         MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds;
-    // The player, ghost, charms and lanterns all stay inside the ferry arena.
+    // Vertex positions use world space even when the actor is far from the ferry.
+    internal static readonly Bounds FieldBounds=new Bounds(new Vector3(18,2,-99),new Vector3(110,20,410));
     // Identity indices and bounds only change when the active portrait changes.
     void ConfigureBody(Mesh mesh,int count)
     {
@@ -1200,7 +1203,7 @@ public sealed partial class FerryGame : MonoBehaviour
         int[] indices=new int[count];
         for(int i=0;i<count;i++)indices[i]=i;
         mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
-        var bounds=new Bounds(new Vector3(18,2,-46),new Vector3(110,17,300));
+        var bounds=FieldBounds;
         mesh.subMeshCount=1;
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
         mesh.bounds=bounds;
@@ -1366,10 +1369,11 @@ public sealed partial class FerryGame : MonoBehaviour
             if(quests.Hooves==4)Tell("대숲에서 망자들이 나타났어요.");
             else if(quests.Missing!=MissingStep.Trail)Tell(MissingGoal());
         }
+        if(fight.General && EndGeneral())return;
         if(fight.Trial && EndTrial())return;
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             fight.TrackTiger(dt);
-        if(fight.Trial && !fight.Finished && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
+        if((fight.Trial || fight.General) && !fight.Finished && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
         {
             V dir=fight.Mobs[fight.Sealed?1:0].Position-motor.Position;
             if(dir.Length>1)motor.Yaw=Mathf.MoveTowardsAngle(motor.Yaw*Mathf.Rad2Deg,Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg,130*dt)*Mathf.Deg2Rad;
@@ -1428,7 +1432,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
         drowned.Sync(fight,portrait || inspectKeeper || fight.EchoFight || motor.Vale);
-        SyncVale();
+        SyncVale();SyncStation();
         SyncEcho();
         SyncPaper();
         SyncSend();

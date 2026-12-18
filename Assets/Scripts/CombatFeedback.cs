@@ -190,7 +190,7 @@ sealed class CombatFeedback : MonoBehaviour
         for(int i=0;i<f.Mobs.Length;i++)
         {
             var m=f.Mobs[i];
-            if(f.Veiled || (f.Player.Vale && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
+            if(f.Veiled || (f.Player.Vale && !f.Player.Road && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
             if(f.Surge && i==0)
             {
                 Vector3 basePoint=P(m.Position)+up*.135f;
@@ -225,18 +225,29 @@ sealed class CombatFeedback : MonoBehaviour
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
-            float ratio=m.Hp/(float)(f.Trial?(i==0?Encounter.WardenHp:Encounter.SealHp):f.Player.Vale?Hollow.Strength(i):f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
-            Vector3 top=origin+up*(f.Trial && i==0?3.53f:f.Player.Vale && (i==3 || i>=Hollow.First)?(i==8?2.68f:2.41f):f.Player.Vale?2.08f:f.EchoFight?2.88f:1.98f);
+            bool commander=f.General && i==0;
+            float ratio=m.Hp/(float)(f.Player.Road?(commander?Encounter.GeneralHp:f.General?Encounter.RetainerHp:Encounter.GuardHp):f.Trial?(i==0?Encounter.WardenHp:Encounter.SealHp):f.Player.Vale?Hollow.Strength(i):f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
+            Vector3 top=origin+up*(commander?3.88f:f.Player.Road?2.46f:f.Trial && i==0?3.53f:f.Player.Vale && (i==3 || i>=Hollow.First)?(i==8?2.68f:2.41f):f.Player.Vale?2.08f:f.EchoFight?2.88f:1.98f);
             Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
             Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
                 m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);
             FloorRing(origin+up*(f.Nets?.09f:.047f),f.Nets?.97f:.565f,0,pool,.38f);
             if(m.Warning>0 || m.Splash>0)
             {
-                float u=m.Warning>0?1-m.Warning/f.WindupTime:1;
+                float u=m.Warning>0?1-m.Warning/(commander?f.RoadDelay:f.WindupTime):1;
                 Vector3 mark=P(m.Strike)+up*.091f;
-                float size=f.StrikeRadius/.84f;
-                if(f.Trial && f.Chains)
+                float size=(commander?3.66f:f.StrikeRadius)/.84f;
+                if(commander && f.Charging)
+                {
+                    Vector3 start=P(f.DashFrom)+up*.084f,end=P(f.DashTo)+up*.084f;
+                    Vector3 axis=(end-start)*.5f,side=Vector3.Cross(up,axis.normalized);
+                    Quad(start+axis,axis,side*1.46f,fire,.23f,5);
+                    for(int edge=-1;edge<=1;edge+=2)
+                        Quad(start+axis+side*(edge*1.46f),axis,side*.042f,fire,.94f,5);
+                    Quad(start+axis*u,axis*u,side*.065f,gold,.88f,5);
+                    FloorRing(end,1.46f/.84f,0,fire,.86f);
+                }
+                else if(f.Trial && f.Chains)
                 {
                     Vector3 axis=P(f.ChainAxis),side=Vector3.Cross(up,axis);
                     Vector3 start=P(f.ChainOrigin)+up*.1f;
@@ -503,7 +514,7 @@ sealed class CombatFeedback : MonoBehaviour
         mesh.SetColors(colors,0,count*4);
         mesh.SetUVs(0,uv,0,count*4);
         mesh.SetIndices(indices,0,count*6,MeshTopology.Triangles,0,false);
-        mesh.bounds=new Bounds(new Vector3(18,1,-46),new Vector3(110,17,300));
+        mesh.bounds=FerryGame.FieldBounds;
     }
     void OnDestroy(){ Destroy(silhouette);Destroy(lightInk);Destroy(mesh);Destroy(echoInk); }
 }

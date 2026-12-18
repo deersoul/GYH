@@ -41,6 +41,21 @@ Shader "GYH/GuideSkin"
                     n.zy=rotate2(n.zy,_Gaze.y);
                     p+=pivot;
                 }
+                // Deokgu's ear is an independent polar patch. Fold the rim back
+                // towards the temple without moving the jaw or the hair mesh.
+                if((_Resident==1 || _Resident==4) && i.uv.z==5)
+                {
+                    float r=i.uv.y, a=i.uv.x*6.283185;
+                    float d=r*sin(a), h=r*cos(a);
+                    float rim=7.1*exp(-sq((r-.81)/.124))*smoothstep(-.93,-.39,h);
+                    float ridge=5.8*exp(-sq((d+.37-.48*h*h)/.17)-sq((h-.04)/.63));
+                    float fork=3.7*exp(-sq((h-.4+.39*d)/.129)-sq((d+.08)/.32));
+                    float tragus=5.4*exp(-sq((d-.44)/.154)-sq((h+.095)/.185));
+                    float lobe=7.1*exp(-sq((h+.72)/.27)-sq((d-.02)/.49));
+                    float concha=4.1*exp(-sq((d-.045)/.29)-sq((h+.08)/.32));
+                    float x=88.6-3.5*d+1.1*h+rim+ridge+fork+tragus+lobe-concha-14*smoothstep(.87,1,r);
+                    p=float3(sign(p.x)*x,-15+32*h,3+17.6*d*(1+.17*h)-4.2*h+1.9*lobe/7)*.001;
+                }
                 // Apply the same smooth deformation to lids, lashes and eye caps
                 // after gaze and facial animation so they still meet during a blink.
                 if(_Illustrated>.5 && (i.uv.z<=4 || i.uv.z==8 || i.uv.z==9))
@@ -117,6 +132,13 @@ Shader "GYH/GuideSkin"
                     int index=(int)(i.uv.z-11)*28+(int)round(i.uv.y*27);
                     int row=index<896?index:(index<1792?index-896:index-1792);
                     p+=index<896?_Locks0[row].xyz:(index<1792?_Locks1[row].xyz:_Locks2[row].xyz);
+                }
+                if((_Resident==1 || _Resident==4) && i.uv.z>=6 && i.uv.z!=8 && i.uv.z!=9)
+                {
+                    float side=smoothstep(.062,.087,abs(p.x));
+                    float tuck=exp(-sq((p.z-.001)/.034)-sq((p.y+.007)/.034))*side;
+                    p.y+=.023*tuck;
+                    p.x*=1-.176*tuck;
                 }
                 o.world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 o.normal=UnityObjectToWorldNormal(n);
@@ -375,6 +397,21 @@ Shader "GYH/GuideSkin"
                 if(kind==4) return float4(.49,.263,.23,1);
                 if(kind==5)
                 {
+                    if(_Resident==1 || _Resident==4)
+                    {
+                        float2 q=uv.y*float2(sin(uv.x*6.283185),cos(uv.x*6.283185));
+                        float hollow=exp(-sq((q.x-.044)/.32)-sq((q.y+.104)/.31));
+                        float curl=exp(-sq((uv.y-.82)/.112))*smoothstep(-.9,-.26,q.y);
+                        float ridge=exp(-sq((q.x+.37-.48*q.y*q.y)/.158)-sq((q.y-.04)/.57));
+                        float inset=exp(-sq((uv.y-.635)/.083))*smoothstep(-.41,.36,q.y);
+                        float3 ear=lerp(float3(.746,.477,.365),float3(.45,.205,.16),hollow+.46*inset);
+                        float branch=exp(-sq((q.y-.4+.39*q.x)/.13)-sq((q.x+.08)/.32));
+                        float tab=exp(-sq((q.x-.44)/.154)-sq((q.y+.095)/.185));
+                        float groove=exp(-sq((uv.y-.62)/.105))*smoothstep(-.74,.08,q.y);
+                        ear+=float3(.113,.116,.104)*(curl+.81*ridge+.73*branch+.85*tab-.78*groove);
+                        ear+=float3(.041,.022,.018)*smoothstep(.41,.79,-q.y);
+                        return float4(ear*(.96+.064*sky+.064*warm),1);
+                    }
                     if(_Hostess>.5)return float4(float3(.96,.698,.607)*light*(.71+.22*uv.y),1);
                     float2 q=float2(sin(6.283185*uv.x),cos(6.283185*uv.x))*uv.y;
                     float bowl=exp(-sq((q.x-.034)/.364)-sq((q.y+.073)/.32));

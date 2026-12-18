@@ -1,6 +1,6 @@
 # 귀야행
 
-**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.20/GYH-0.1.0-preview.20-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.20)
+**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.21/GYH-0.1.0-preview.21-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.21)
 
 등불을 든 퇴마사 윤소하가 나루터에서 사라진 이름을 쫓는 조선풍 3D 액션 RPG입니다. 주막의 주모에게 의뢰를 받고, 강가를 탐색하며 물귀와 나루지기를 상대하세요.
 
@@ -133,6 +133,13 @@
 
 안개골에서 게임을 종료하면 다시 들어왔을 때 입구에서 시작합니다. 추적 구간과 망자 처치, 주민 구조 기록은 그대로 이어집니다.
 
+## 사라진 역참
+
+1. **돌아오지 않는 사람들**을 완료한 뒤 등불을 켜고 안개골에서 **월령**에게 다시 말을 거세요.
+2. **북쪽 숲길**로 들어가 장승의 봉인 세 개를 원하는 순서로 풀고 귀병 여섯을 물리치세요. 봉인과 귀병 처치 기록은 저장됩니다.
+3. 역참 입구에서 **흑마장군**과 맞서세요. 돌진은 붉은 경로 옆으로 피하고 대월도를 휘두르면 원 밖으로 벗어나세요. 암흑 장막이 내리면 등불을 다시 켜세요. 체력이 30% 이하로 떨어지면 두 번 연속 돌진합니다.
+4. 전투 후 유천역에서 대화를 마치면 경험치 1,200과 체력 물약 7개, 엽전 3개를 받습니다. 도중에 대화를 닫았다면 사내에게 다시 말을 거세요.
+
 ## 갈대벌과 레벨 성장
 
 - 주막 마을에서 **갈대벌 사냥터** 표식을 따라 동쪽 문으로 나가세요. 별도의 의뢰 없이 들어갈 수 있습니다.
@@ -161,6 +168,6 @@
 
 ## 음악
 
-배경음악 **〈종이배의 왈츠〉**는 3/4박자의 100초짜리 곡입니다. 국립국악원의 2022년 해금 녹음 [서도민요 006](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52287), [서도민요 007](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52288), [정악 009](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52307)에서 일부 음을 발췌해 편곡했습니다(공공누리 제1유형). 피아노는 Alexander Holm의 Salamander Grand Piano v3 샘플을 가공해 사용했습니다. [음원 출처와 변경 내역](art/audio/Salamander/CREDITS.txt) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+배경음악 **〈종이배의 왈츠〉**는 3/4박자에 분당 66박으로 약 109초 동안 이어집니다. 피아노와 해금이 오음계 선율을 주고받도록 편곡하고 해금 원음의 떨림을 살렸습니다. 국립국악원의 2022년 해금 녹음 [서도민요 006](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52287), [서도민요 007](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52288), [정악 009](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52307)에서 일부 음을 발췌해 편곡했습니다(공공누리 제1유형). 피아노는 Alexander Holm의 Salamander Grand Piano v3 샘플을 가공해 사용했습니다. [음원 출처와 변경 내역](art/audio/Salamander/CREDITS.txt) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 게임 실행에는 원본 피아노 샘플이 필요 없습니다. `tools/moonlit_passage.py`로 음원을 다시 합성할 때는 출처에 기재된 원본 MP3 샘플을 `art/audio/Salamander/`에 별도로 준비하세요. 해금 원본은 위 링크 순서대로 `tmp/Haegeum52287.wav`, `tmp/Haegeum52288.wav`, `tmp/Haegeum52307.wav`로 저장하세요. Python 3과 NumPy, SoundFile이 필요합니다.

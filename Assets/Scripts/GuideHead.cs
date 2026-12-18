@@ -124,11 +124,11 @@ sealed class GuideHead : MonoBehaviour
             id==2?new Vector3(1.16f,1.22f,1.2f):Vector3.one*1.22f;
         return face;
     }
-    public void PoseChild(float t,bool talking,float grief=0)
+    public void PoseChild(float t,bool talking,float grief=0,Quaternion? pose=null)
     {
         float voice=talking?Mathf.Abs(Mathf.Sin(t*10)):0;
         float lid=Mathf.SmoothStep(1,0,Mathf.Abs(t%3.8f-2.2f)/.14f);
-        transform.localRotation=Quaternion.Euler(-4+voice*3+grief*8,Mathf.Sin(t)*5,3*Mathf.Cos(t*1.65f));
+        transform.localRotation=pose ?? Quaternion.Euler(-4+voice*3+grief*8,Mathf.Sin(t)*5,3*Mathf.Cos(t*1.65f));
         skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));
         skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*lid-1));
         skin.SetBlendShapeWeight(smile,(talking?29:60)*(1-grief));
@@ -138,6 +138,19 @@ sealed class GuideHead : MonoBehaviour
         material.SetVector("_Front",transform.forward);
         material.SetVector("_Up",transform.up);
         material.SetVector("_Lantern",transform.position+transform.forward*1.2f);
+    }
+    public void ReunionPose(Guide g,float t,bool talking)
+    {
+        if(!g.Sculpted)return;
+        float nod=talking?1.4f*Mathf.Sin(3.3f*t):0;
+        transform.rotation=Quaternion.LookRotation(World(g.HeadForward),World(g.HeadUp))*Quaternion.Euler(9+nod,0,-2);
+        float lid=Mathf.SmoothStep(1,0,Mathf.Abs(t%4.68f-2.53f)/.16f);
+        skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));
+        skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*lid-1));
+        skin.SetBlendShapeWeight(pain,22);
+        material.SetFloat("_Speech",talking?Mathf.Abs(Mathf.Sin(t*9)):0);
+        material.SetVector("_Front",transform.forward);
+        material.SetVector("_Up",transform.up);
     }
     public void Spirit(float fade)
     {
@@ -189,6 +202,7 @@ sealed class GuideHead : MonoBehaviour
     public void Sync(Guide g,float t)
     {
         if(!g.Sculpted) return;
+        material.SetFloat("_Speech",0);
         transform.SetPositionAndRotation(World(g.Face),Quaternion.LookRotation(World(g.HeadForward),World(g.HeadUp)));
         float lid=Mathf.Clamp01(g.Blink+.08f*g.Focus+.035f*g.Smile);
         skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));

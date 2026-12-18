@@ -43,8 +43,8 @@ public sealed partial class FerryGame
     }
     void PoseElder(float t,float dt)
     {
-        if(!motor.Vale || !elderBody)return;
-        bool talk=LedgerTalk && LedgerLines[verse].who=="월령" || MissingTalk && missingLines[verse].who=="월령";
+        if(!motor.Vale || motor.Road || !elderBody)return;
+        bool talk=StationTalk && stationLines[verse].who=="월령" || LedgerTalk && LedgerLines[verse].who=="월령" || MissingTalk && missingLines[verse].who=="월령";
         PoseResidents(t,dt);
         bool close=(motor.Position-MistVale.Elder).Length<14;
         elderBody.Pose(t,pageTime,talk,talk,false,dt,close);
@@ -60,16 +60,16 @@ public sealed partial class FerryGame
     bool WardenAppears=>LedgerTalk && reading==LedgerStep.Shard && verse>=2;
     void SyncVale()
     {
-        if(!motor.Vale){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
+        if(!motor.Vale || motor.Road){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
         if(!valeRoot)BuildVale();
         if(!valeRoot.activeSelf)valeRoot.SetActive(true);
         bool lit=fight.LanternLit && !fight.Trial && !WardenAppears;
-        bool field=!fight.Trial && !LedgerTalk && !MissingTalk;
+        bool field=!fight.Trial && !LedgerTalk && !MissingTalk && !StationTalk;
         Vector3 hero=World(motor.Position);
         float t=fight.Time;
         elderBody.gameObject.SetActive(lit);
         elderFace.gameObject.SetActive(lit);
-        props[6].gameObject.SetActive(lit && (!quests.MissingOpen || quests.Missing==MissingStep.Offer || quests.Missing==MissingStep.Report));
+        props[6].gameObject.SetActive(lit && (quests.StationOpen && quests.Station==StationStep.Offer || !quests.MissingOpen || quests.Missing==MissingStep.Offer || quests.Missing==MissingStep.Report));
         SyncMissing(lit,field);
         props[7].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Ribbon && !Flashback);
         props[8].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Stocking && fight.Mobs[0].Hp==0 && !Flashback);

@@ -58,6 +58,7 @@ public sealed partial class FerryGame
     bool Flashback=>LedgerTalk && verse==1 && reading>=LedgerStep.Ribbon && reading<=LedgerStep.Shard;
     string LedgerGoal()
     {
+        if(quests.StationOpen)return StationGoal();
         if(quests.MissingOpen)return MissingGoal();
         if(quests.Across)return OldPier.BeyondBank(motor.Position)?"물길을 따라 버들마을로 돌아가기":"선착장에서 배 타고 주막으로";
         if(LedgerOffer)return "주모에게 검은 부적 보여주기";
@@ -78,7 +79,7 @@ public sealed partial class FerryGame
     void EnterVale(bool trial,bool retry=false)
     {
         bool lit=fight.LanternLit;
-        quests.InVale=true;
+        quests.OnRoad=false;quests.InVale=true;
         village=true;
         inspectKeeper=portrait=false;
         V at=trial?MistVale.Court+new V(0,0,3.2f):MistVale.Exit-new V(0,0,3);
@@ -90,7 +91,7 @@ public sealed partial class FerryGame
     }
     void LeaveVale()
     {
-        quests.InVale=false;
+        quests.OnRoad=false;quests.InVale=false;
         int hp=fight.Health;
         Scene(true);
         if(hp>0)fight.Health=hp;
@@ -161,6 +162,7 @@ public sealed partial class FerryGame
     }
     void DrawVale(StoryCanvas s)
     {
+        if(motor.Road){DrawRoad(s);return;}
         string tip="안개골";
         if(fight.Trial)
         {
@@ -176,9 +178,10 @@ public sealed partial class FerryGame
             if(quests.Ledger!=LedgerStep.Complete && fight.LanternLit)
                 Mark(s,quests.LedgerTarget,2.1f,quests.Ledger==LedgerStep.Elder?"월령  !":quests.Ledger==LedgerStep.Return?"월령  ?":
                     quests.Ledger==LedgerStep.Ribbon?"붉은 댕기":quests.Ledger==LedgerStep.Stocking?"강가":"서낭당",amber);
-            if((motor.Position-MistVale.Exit).Length<10 || quests.MissingStage==QuestStage.Complete)
+            if((motor.Position-MistVale.Exit).Length<10 || quests.Station==StationStep.Complete)
                 Mark(s,MistVale.Exit,2,"솔재 숲",jade);
-            if(quests.MissingOpen)DrawMissingField(s);
+            if(quests.StationOpen)DrawStationField(s);
+            else if(quests.MissingOpen)DrawMissingField(s);
             for(int i=0;i<4;i++)if(fight.Lives(i))Mark(s,fight.Mobs[i].Position,i==3?2.64f:2.21f,MistVale.Names[i],paper);
             if(AtValeGate || quests.AtLedger(fight))
                 Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(AtValeGate?"솔재 숲으로":!fight.LanternLit?"등불 켜기":

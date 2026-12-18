@@ -29,7 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
-        public bool Vale, BoundCourt, Slowed;
+        public bool Vale, BoundCourt, Slowed, Road, Riding, StationVisible;
         public bool OpenField, Willow, SurvivorVisible, ChildrenHome, PaperPath, BasinFight;
         public float Facing, Yaw, Pitch=.262f, Zoom=5.76f;
         public float Time, Stride, Travel, Speed;
@@ -45,6 +45,7 @@ namespace GYH
         // Tilt above the inn and ferry roof as the camera approaches from the river.
         float ViewPitch { get {
             V behind=Forward*(-Zoom);
+            if(Road)return Pitch;
             if(Vale)return Math.Max(Pitch,Hollow.RoofPitch(Position,behind));
             if(Willow)return Math.Max(Pitch,WillowBank.CameraPitch(Position,behind));
             if(OpenField && Position.z<-10)return Math.Max(Pitch,Riverbank.CameraPitch(Position,behind));
@@ -119,6 +120,7 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(Road){Position=Yucheon.Walk(next,Riding,StationVisible);return;}
             if(Vale)
             {
                 V offsetVale=next-MistVale.Court;

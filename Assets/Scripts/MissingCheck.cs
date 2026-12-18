@@ -26,6 +26,11 @@ public sealed partial class FerryGame
                 cam.transform.position=focus+new Vector3(-1.03f,.16f,3.29f);
                 cam.transform.LookAt(focus);cam.fieldOfView=35;
                 CaptureScene("missing-village");
+                var face=townHeads[0].transform;
+                var at=face.position-Vector3.up*.035f;
+                cam.transform.position=at+face.right*.87f+face.forward*.52f;
+                cam.transform.LookAt(at);cam.fieldOfView=24;
+                CaptureScene("deokgu-ear");
             }
             finally{effect.story=normalUI;}
             motor.Position=MistVale.Elder+new V(0,0,1.48f);
