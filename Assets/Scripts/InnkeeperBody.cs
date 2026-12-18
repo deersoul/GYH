@@ -74,6 +74,12 @@ sealed partial class InnkeeperBody : MonoBehaviour
     }
     void Dress()
     {
+        if(trousers)Baji();
+        else SkirtLayers();
+        JacketLayers();
+    }
+    void SkirtLayers()
+    {
         Func<float,float,V3> pleat=(u,h)=>{
             Bind(0,hips,Ease(0,.74f,1-h));return Skirt(u,h);
         };
@@ -85,6 +91,9 @@ sealed partial class InnkeeperBody : MonoBehaviour
         Grid(Cloth.Gold,128,1,(u,v)=>Skirt(u,.966f+v*.004f)+Ring((u-.5f)*Tau)*.002f,true,1,skirt,.966f,.97f);
         Bind(hips);
         Grid(Cloth.Brocade,72,4,(u,v)=>new V3((.215f-.023f*v)*Sin(u*Tau),1.031f+.083f*v,(.197f-.019f*v)*Cos(u*Tau)),true,3);
+    }
+    void JacketLayers()
+    {
         Grid(Cloth.Jade,72,24,(u,v)=>{
             Bind(hips,chest,Ease(0,.76f,v));
             return Jacket((u-.5f)*Tau,v);
@@ -97,7 +106,7 @@ sealed partial class InnkeeperBody : MonoBehaviour
             Grid(Cloth.Gold,1,28,(u,v)=>Collar(s,.07f+.034f*u,v)+Ring(s*.67f)*.002f,false);
         }
         Grid(Cloth.Ivory,34,4,(u,v)=>Neck(u,.4f+.54f*v),false);
-        Ribbons();
+        if(!trousers)Ribbons();
     }
     static V3 Jacket(float a,float v)
     {
@@ -167,8 +176,8 @@ sealed partial class InnkeeperBody : MonoBehaviour
     // Sweep from the shoulder over a rounded elbow to the sloping baerae and cuff.
     void Arm(int id,int s)
     {
-        V3 shoulder=new V3(s*.154f,1.327f,-.012f);
-        V3 elbow=new V3(s*.261f,.988f,.055f);
+        V3 shoulder=new V3(s*(trousers?.178f:.154f),1.327f,-.012f);
+        V3 elbow=new V3(s*(trousers?.293f:.261f),.988f,.055f);
         V3 wrist=new V3(s*.073f,1.032f+s*.027f,.296f+s*.0175f);
         upper[id]=Joint("Shoulder "+s,shoulder,chest);
         lower[id]=Joint("Elbow "+s,elbow,upper[id]);
@@ -190,10 +199,11 @@ sealed partial class InnkeeperBody : MonoBehaviour
             fold*=1-.85f*Ease(.77f,.97f,t);
             float cap=Sqrt(1-Pow(1-Clamp01(t/.21f),2));
             float w=(.103f+.015f*Sin(PI*t)-.045f*Ease(.61f,1,t)+fold)*cap;
-            float depth=w+(.026f+.06f*Max(0,Sin(angle)))*k*(1-Ease(.68f,1,t));
+            if(trousers)w*=.88f;
+            float depth=w+(.026f+.06f*Max(0,Sin(angle)))*k*(1-Ease(.68f,1,t))*(trousers?.54f:1);
             return center+side*(w*Cos(angle))+down*(depth*Sin(angle));
         };
-        Sheet arm=sleeves[id]=Weave(Part.Sleeve,6,6,sleeve);
+        Sheet arm=sleeves[id]=trousers?default:Weave(Part.Sleeve,6,6,sleeve);
         Grid(Cloth.Jade,36,35,(u,v)=>sleeve(u,1-v*.999f),true,2,arm,1,.001f);
         Grid(Cloth.Brocade,36,6,(u,v)=>sleeve(u,.982f-.113f*v)+
             (side*Cos(u*Tau)+V3.Cross(d2,side)*Sin(u*Tau))*.003f,true,1,arm,.982f,.869f);
@@ -324,7 +334,7 @@ sealed partial class InnkeeperBody : MonoBehaviour
         pose=new Matrix4x4[bones.Count];
         lengths=new float[constraints.Count];
         material.SetVectorArray(FabricMotion,offsets);
-        BuildFringe();
+        if(!trousers)BuildFringe();
         mesh.UploadMeshData(true);
         points.Clear();points.TrimExcess();uv.Clear();uv.TrimExcess();
         weights.Clear();weights.TrimExcess();indices.Clear();indices.TrimExcess();
@@ -376,7 +386,7 @@ sealed partial class InnkeeperBody : MonoBehaviour
                 bones[knuckles[k]].localRotation=Quaternion.AngleAxis(relax+motion,curlAxes[k]);
             }
         }
-        Simulate(t,dt,near);
+        if(!trousers)Simulate(t,dt,near);
     }
     void OnDestroy(){ Destroy(fringeMesh);Destroy(material);Destroy(mesh); }
 }

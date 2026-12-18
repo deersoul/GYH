@@ -45,7 +45,7 @@ public sealed partial class FerryGame
     {
         if(!motor.Vale || !elderBody)return;
         bool talk=LedgerTalk && LedgerLines[verse].who=="월령" || MissingTalk && missingLines[verse].who=="월령";
-        PoseResidents(t);
+        PoseResidents(t,dt);
         bool close=(motor.Position-MistVale.Elder).Length<14;
         elderBody.Pose(t,pageTime,talk,talk,false,dt,close);
         elderFace.PoseHost(t,motor.Position,talk,false,elderBody,dt);

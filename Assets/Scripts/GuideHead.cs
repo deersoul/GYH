@@ -105,11 +105,24 @@ sealed class GuideHead : MonoBehaviour
         child.skin.localBounds=skin.localBounds;
         child.half=half;
         child.blink=blink;
+        child.focus=focus;
         child.smile=smile;
         child.pain=pain;
         child.transform.localPosition=Vector3.up*1.068f;
         child.transform.localScale=boy?new Vector3(1.36f,1.16f,1.23f):new Vector3(1.27f,1.12f,1.19f);
         return child;
+    }
+    public GuideHead Villager(Transform parent,int id)
+    {
+        var face=Child(parent,false);
+        face.name=GYH.Hollow.Names[id]+" 얼굴";
+        face.material.SetFloat("_Child",0);
+        face.material.SetFloat("_Resident",id+1);
+        face.transform.localScale=id==0?new Vector3(1.26f,1.29f,1.24f):
+            id==3?new Vector3(1.32f,1.23f,1.22f):
+            id==5?new Vector3(1.23f,1.17f,1.19f):
+            id==2?new Vector3(1.16f,1.22f,1.2f):Vector3.one*1.22f;
+        return face;
     }
     public void PoseChild(float t,bool talking,float grief=0)
     {

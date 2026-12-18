@@ -5,6 +5,7 @@ public sealed partial class FerryGame
 {
     readonly Transform[] townsfolk=new Transform[6],roots=new Transform[3],lost=new Transform[5],
         hoofPath=new Transform[Hollow.Trail.Length-1];
+    readonly InnkeeperBody[] villageRigs=new InnkeeperBody[6];
     readonly GuideHead[] townHeads=new GuideHead[6];
     static readonly V[] safeSpots={new V(-3,0,-157),new V(3,0,-151),new V(8,0,-151),new V(-6.68f,0,-155)};
     Transform strawShoe,blackCharm;
@@ -20,16 +21,13 @@ public sealed partial class FerryGame
             lost[i]=i==0?ValeObject("길 잃은 망자",new ValeProp(9)):Instantiate(lost[0],valeRoot.transform);
         for(int i=0;i<townsfolk.Length;i++)
         {
-            var body=townsfolk[i]=ValeObject("안개골 주민 "+Hollow.Names[i],new HollowArt(HollowArt.Piece.Resident,i));
-            bool man=i==0 || i==3;
-            body.localScale=Vector3.one*(man?1.066f:i==5?.91f:1);
-            var face=townHeads[i]=hostHead.Child(body,man);
-            face.transform.localPosition=Vector3.up*1.521f;
-            if(man)
-            {
-                Transform cap=ValeObject("머리쓰개 "+i,new ShrineProps(ShrineProps.Piece.Cap));
-                cap.SetParent(face.transform,false);
-            }
+            var rig=villageRigs[i]=InnkeeperBody.Villager(valeRoot.transform,i);
+            var body=townsfolk[i]=rig.transform;
+            body.localScale=i==0?new Vector3(1.016f,1.054f,1.02f):
+                i==3?new Vector3(1.039f,1.016f,1.036f):Vector3.one*(i==5?.887f:i==2?.955f:.982f);
+            var face=townHeads[i]=hostHead.Villager(body,i);
+            var pin=ValeObject("머리 장식 "+i,new HollowArt(HollowArt.Piece.Hairpiece,i));
+            pin.SetParent(face.transform,false);
         }
         for(int i=0;i<roots.Length;i++)
         {
@@ -37,7 +35,7 @@ public sealed partial class FerryGame
             roots[i].position=World(Hollow.Captives[i]);
         }
     }
-    void PoseResidents(float t)
+    void PoseResidents(float t,float dt)
     {
         if(!townsfolk[0])return;
         for(int i=0;i<townHeads.Length;i++)
@@ -45,7 +43,18 @@ public sealed partial class FerryGame
             if(!townsfolk[i].gameObject.activeInHierarchy)continue;
             bool speaking=MissingTalk && missingLines[verse].who==Hollow.Names[i];
             bool trapped=i==5?quests.Missing<MissingStep.Report:i>1 && (quests.Freed&(1<<(i-2)))==0;
-            townHeads[i].PoseChild(t+i*1.61f,speaking,trapped?.94f:quests.Missing>=MissingStep.Report?.1f:.51f);
+            var rig=villageRigs[i];
+            bool close=(motor.Position-new V(rig.transform.position.x,0,rig.transform.position.z)).Length<5;
+            float time=t+i*1.61f;
+            bool thanks=MissingTalk && conversation==MissingStep.Report && verse==2 && i==0;
+            rig.Pose(time,pageTime,speaking,speaking,thanks,dt,close);
+            V gaze=motor.Position;
+            if(MissingTalk)
+            {
+                Vector3 viewer=cam.transform.position;
+                gaze=new V(viewer.x,0,viewer.z);
+            }
+            townHeads[i].PoseHost(time,gaze,speaking,!trapped && quests.Missing>=MissingStep.Report,rig,dt);
         }
     }
     void SyncMissing(bool lit,bool field)
@@ -76,7 +85,7 @@ public sealed partial class FerryGame
             bool rescued=i>=2 && (i==5?step>=MissingStep.Report:(quests.Freed&(1<<(i-2)))!=0);
             V p=i==0?Hollow.Brother:i==1?Hollow.Witness:rescued?safeSpots[i-2]:i==5?Hollow.Sister:Hollow.Captives[i-2];
             bool show=visible && (i<2 || rescued || (i==5?step==MissingStep.Sister:step>=MissingStep.Trail && quests.Hooves>=4))
-                && ((motor.Position-p).Length<13 || MissingTalk);
+                && (motor.Position-p).Length<13;
             if(i>=2 && i<=4)roots[i-2].gameObject.SetActive(show && !rescued && lit);
             Transform body=townsfolk[i];
             body.gameObject.SetActive(show);
@@ -91,13 +100,13 @@ public sealed partial class FerryGame
             (!MissingTalk || verse<=4));
         if(blackCharm.parent!=townsfolk[5])blackCharm.SetParent(townsfolk[5],false);
         blackCharm.localRotation=Quaternion.Euler(0,180,0);
-        blackCharm.localPosition=new Vector3(0,1.13f,reveal && verse==4?-.55f:-.236f);
+        blackCharm.localPosition=new Vector3(0,1.18f,reveal && verse==4?-.55f:-.236f);
     }
     void MissingCamera()
     {
         string who=missingLines[verse].who;
         Vector3 target=World(MistVale.Elder)+Vector3.up*1.33f;
-        Vector3 offset=new Vector3(-.35f,.18f,2.16f);
+        Vector3 offset=new Vector3(-.37f,.16f,2.04f);
         if(conversation==MissingStep.Shoe)
         {
             target=strawShoe.position-Vector3.up*.066f;
@@ -113,10 +122,10 @@ public sealed partial class FerryGame
             int i=conversation==MissingStep.Witness?1:conversation==MissingStep.Rescue?resident+2:
                 conversation==MissingStep.Sister || who=="순이"?5:0;
             var body=townsfolk[i];
-            target=body.position+Vector3.up*(body.localScale.y*1.31f);
+            target=body.position+Vector3.up*(body.localScale.y*1.422f);
             if(conversation==MissingStep.Report && verse<3)
             {
-                target=(townsfolk[0].position+townsfolk[5].position)*.5f+Vector3.up*1.29f;
+                target=(townsfolk[0].position+townsfolk[5].position)*.5f+Vector3.up*1.348f;
                 offset=new Vector3(-.17f,.2f,2.86f);
             }
         }

@@ -13,7 +13,23 @@ public sealed partial class FerryGame
             fight.LightLantern(true);
             RefreshHero();Interact();
             if(!MissingTalk || quests.Missing!=MissingStep.Offer){MissingError("offer");yield break;}
-            Open(Page.Play);Interact();
+            Open(Page.Play);
+            motor.Position=Hollow.Brother+new V(1.34f,0,3.92f);
+            RefreshHero();
+            yield return end;
+            var effect=cam.GetComponent<LanternBloom>();
+            var normalUI=effect.story;
+            try
+            {
+                effect.story=null;
+                var focus=World(Hollow.Brother)+Vector3.up*.99f;
+                cam.transform.position=focus+new Vector3(-1.03f,.16f,3.29f);
+                cam.transform.LookAt(focus);cam.fieldOfView=35;
+                CaptureScene("missing-village");
+            }
+            finally{effect.story=normalUI;}
+            motor.Position=MistVale.Elder+new V(0,0,1.48f);
+            RefreshHero();Interact();
             yield return end;CaptureScene("missing-deokgu");
             for(int i=0;i<3;i++)
             {

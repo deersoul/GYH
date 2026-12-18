@@ -2,14 +2,14 @@ namespace GYH
 {
     public sealed class HollowArt : Shapes
     {
-        public enum Piece { Trail, Shoe, Knot, Map, Stones, Resident }
+        public enum Piece { Trail, Shoe, Knot, Map, Stones, Hairpiece }
         public HollowArt(Piece piece,int id=0)
         {
             switch(piece)
             {
                 case Piece.Trail:Hooves(id);break;
                 case Piece.Shoe:Sandal();break;
-                case Piece.Resident:Hanbok(id);break;
+                case Piece.Hairpiece:Hairpiece(id);break;
                 case Piece.Stones:Marker();break;
                 case Piece.Map:Talisman();break;
                 case Piece.Knot:
@@ -103,61 +103,55 @@ namespace GYH
                 Lamp(p+Up*1.8f,.55f);
             }
         }
-        void Hanbok(int id)
+        void Hairpiece(int id)
         {
-            int[] coats={0x557990,0xd58b55,0x8ab69b,0x8f795a,0x9785ac,0xf6be67};
-            int[] hems={0x263751,0x713544,0x234e57,0x403336,0x40274e,0xb52d48};
-            int coat=coats[id],hem=hems[id],skin=0xe1ac90;
-            bool male=id==0 || id==3;
-            material=Fabric.ChildSilk;
-            if(!male)
-                for(int j=0;j<44;j++)
-                {
-                    V a=Ring(j*Pi/22),b=Ring((j+1)*Pi/22);
-                    V p=Up*.093f+a*(j%2==0?.391f:.372f),q=Up*.093f+b*(j%2==0?.372f:.391f);
-                    Quad(p,q,Up*1.02f+b*.173f,Up*1.02f+a*.173f,Tint(hem,j%2==0?1:.85f));
-                    Quad(p,p+Up*.025f,q+Up*.025f,q,0xd1a260);
-                }
-            Tube(Up*(male?.68f:.94f),Up*1.25f,male?.266f:.197f,.216f,coat,28);
-            Oval(Up*1.265f,.286f,.121f,.187f,coat,22,9);
-            Tube(Up*.929f,Up*1.008f,.213f,.209f,hem,28);
-            Tube(Up*1.318f,Up*1.55f,.076f,.072f,skin,14);
-            for(int s=-1;s<=1;s+=2)
+            if(id==0 || id==3)
             {
-                V x=Right*s;
-                if(male)
+                material=Fabric.Plain;
+                V crown=Up*.119f-North*.023f;
+                Oval(crown,.053f,.035f,.05f,0x1f1820,24,9);
+                Oval(crown+Up*.035f,.034f,.042f,.033f,0x1a151c,24,9);
+                for(int i=0;i<23;i++)
                 {
-                    V a=x*.122f;
-                    Tube(a+Up*.089f,a+Up*.751f,.083f,.134f,hem,15);
-                    Oval(a+Up*.296f,.119f,.177f,.121f,hem);
-                    Tube(a+Up*.145f,a+Up*.18f,.102f,.107f,0xd5c19e);
+                    V d=Ring(i*Pi*2/23);
+                    Tube(crown+d*.049f,crown+Up*.067f+d*.023f,.0048f,.0027f,0x302432,6);
                 }
-                Oval(x*.122f+Up*.072f+North*.052f,.085f,.074f,.18f,id==5?skin:0x291e21,15,6);
-                V elbow=x*.332f+Up*.968f,hand=x*.091f+Up*(.92f+s*.048f)+North*.29f;
-                Tube(x*.204f+Up*1.27f,elbow,.114f,.146f,coat,16);
-                Oval(elbow,.149f,.151f,.151f,coat,16,7);
-                Tube(elbow,hand,.158f,.102f,coat,16);
-                Tube(hand+(elbow-hand)*.18f,hand,.119f,.109f,hem,18);
-                Oval(hand-x*.044f,.084f,.053f,.04f,skin,12,6);
-                for(int j=0;j<4;j++)
+                material=Fabric.Plain;
+                int color=id==0?0x283349:0x68503b;
+                for(int j=0;j<64;j++)
                 {
-                    V a=hand-x*.095f+Up*(.017f*j-.027f);
-                    Tube(a,a-x*(.066f-.008f*j)-Up*.012f,.011f,.008f,skin,6);
+                    V a=Ring(j*Pi/32),b=Ring((j+1)*Pi/32);
+                    V p=new V(.106f*a.x,.027f+.014f*a.z,.12f*a.z-.012f);
+                    V q=new V(.106f*b.x,.027f+.014f*b.z,.12f*b.z-.012f);
+                    Quad(p,q,q+Up*.044f,p+Up*.044f,color);
+                    Tube(p,q,.0015f,.0015f,0x9d8066,5);
+                    Tube(p+Up*.04f,q+Up*.04f,.0012f,.0012f,0x564738,5);
                 }
-                V start=x*.094f+Up*1.381f+North*.056f,mid=x*.105f+Up*1.31f+North*.171f;
-                V fold=x*.076f+Up*1.247f+North*.219f;
-                V end=Up*1.14f+North*.234f;
-                V collar=start;
-                foreach(V b in new[]{mid,fold,end})
+                material=Fabric.Metal;
+                for(int s=-1;s<=1;s+=2)
                 {
-                    V edge=x*.03f+Up*.015f;
-                    Quad(collar-edge,collar+edge,b+edge,b-edge,0xffefd5);
-                    Quad(collar+edge,collar+edge+x*.012f,b+edge+x*.012f,b+edge,hem);
-                    collar=b;
+                    Oval(new V(s*.102f,.045f,.029f),.005f,.01f,.009f,0xc4965e,12,6);
+                    V a=Up*.014f-North*.107f;
+                    V b=a-Up*(s>0?.15f:.106f)-North*.031f+Right*(s*.04f);
+                    material=Fabric.Plain;
+                    Quad(a-Right*.014f,a+Right*.014f,b+Right*.01f,b-Right*.01f,color);
                 }
+                Tube(crown+Up*.022f,crown+Up*.034f,.041f,.04f,color,24);
+                return;
             }
-            Tube(Up*1.14f+North*.236f,Up*1.039f+North*.232f-Right*.098f,.029f,.032f,hem);
-            Oval(Up*1.045f+North*.222f-Right*.096f,.046f,.039f,.027f,0xe1ae57);
+            material=Fabric.Metal;
+            int petal=id==1?0xc05b42:id==2?0xffebca:id==4?0xb985da:0xf78b26;
+            V pin=new V(.092f,.034f,.045f);
+            for(int i=0;i<3;i++)
+            {
+                V p=pin+Up*(i*.022f)-North*(i*.012f)+Right*(.01f-.006f*i);
+                float r=i==1?.0084f:.0052f;
+                for(int j=0;j<5;j++)
+                    Oval(p+new V(.43f*Sin(j*1.256f),Cos(j*1.256f),Sin(j*1.256f))*r,.004f,r*.74f,r*.73f,petal,9,4);
+                Oval(p+Right*.004f+North*.004f,.004f,.004f,.004f,0xf6c164);
+            }
+            Tube(pin,pin-Up*.043f,.0014f,.0011f,0xf4c06b,6);
+            Oval(pin-Up*.045f,.004f,.007f,.004f,0x8ee1d2);
         }
     }
 }
