@@ -17,6 +17,9 @@ namespace GYH
             for(int j=0;j<120;j++)
             {
                 V a=Ring(j*Pi/60)*82-North*19, b=Ring((j+1)*Pi/60)*82-North*19;
+                // Leave the north slope inside the painted mountain horizon.
+                a.z+=Math.Max(0,a.z-39)*1.5f;
+                b.z+=Math.Max(0,b.z-39)*1.5f;
                 Patch(a-Up*1.4f,b-Up*1.4f,b+Up*32,a+Up*32,0x283d5b,Fabric.Shore,
                       j/30f+.32f,.408f,(j+1)/30f+.32f,.998f);
             }

@@ -88,6 +88,41 @@ sealed class GuideHead : MonoBehaviour
         head.transform.localScale=Vector3.one*1.22f;
         return head;
     }
+    // Share the host mesh and blend shapes, with separate expressions and proportions.
+    public GuideHead Child(Transform parent,bool boy)
+    {
+        var obj=new GameObject("아이 얼굴");
+        obj.transform.SetParent(parent,false);
+        var child=obj.AddComponent<GuideHead>();
+        child.skin=obj.AddComponent<SkinnedMeshRenderer>();
+        child.skin.sharedMesh=mesh;
+        child.material=new Material(material.shader);
+        child.material.SetFloat("_Hostess",1);
+        child.Illustrate(true);
+        child.material.SetFloat("_Child",boy?2:1);
+        child.skin.sharedMaterial=child.material;
+        child.skin.localBounds=skin.localBounds;
+        child.half=half;
+        child.blink=blink;
+        child.smile=smile;
+        child.transform.localPosition=Vector3.up*1.068f;
+        child.transform.localScale=boy?new Vector3(1.36f,1.16f,1.23f):new Vector3(1.27f,1.12f,1.19f);
+        return child;
+    }
+    public void PoseChild(float t,bool talking)
+    {
+        float voice=talking?Mathf.Abs(Mathf.Sin(t*10)):0;
+        float lid=Mathf.SmoothStep(1,0,Mathf.Abs(t%3.8f-2.2f)/.14f);
+        transform.localRotation=Quaternion.Euler(-4+voice*3,Mathf.Sin(t)*5,3*Mathf.Cos(t*1.65f));
+        skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));
+        skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*lid-1));
+        skin.SetBlendShapeWeight(smile,talking?29:60);
+        material.SetFloat("_Speech",voice);
+        material.SetVector("_HeadOrigin",transform.position);
+        material.SetVector("_Front",transform.forward);
+        material.SetVector("_Up",transform.up);
+        material.SetVector("_Lantern",transform.position+transform.forward*1.2f);
+    }
     public void Spirit(float fade)
     {
         material.SetFloat("_Spirit",fade);

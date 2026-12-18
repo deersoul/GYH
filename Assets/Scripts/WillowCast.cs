@@ -67,6 +67,7 @@ public sealed partial class FerryGame
         {
             bool healer=j==0;
             bool speaking=FloodTalk && floodTarget==(healer?FloodTarget.Healer:FloodTarget.Survivor);
+            if(!healer && ShrineTalk && shrineTarget==ShrinePoint.Darae)speaking=true;
             V pos=healer?FerryQuests.Healer:FerryQuests.Survivor;
             float distance=(pos-motor.Position).Length;
             bool visible=(healer || quests.FoundSister) && (distance<16 || speaking);

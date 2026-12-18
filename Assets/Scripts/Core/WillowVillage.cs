@@ -5,8 +5,8 @@ namespace GYH
         void FloodedVillage()
         {
             // The flooded lane is ankle deep. The short jetty sits above the river.
-            Patch(new V(-22,.052f,44),new V(22,.052f,44),new V(22,.052f,62),
-                  new V(-22,.052f,62),0x225967,Fabric.Water);
+            Patch(new V(-22,.052f,44),new V(22,.052f,44),new V(22,.052f,59.87f),
+                  new V(-22,.052f,59.87f),0x225967,Fabric.Water);
             material=Fabric.Wood;
             Box(new V(0,-.43f,53),44,.87f,18,0x34353a);
             Box(new V(1.72f,-.19f,41.6f),4.28f,.32f,5.2f,0x42362c);
@@ -60,7 +60,7 @@ namespace GYH
             {
                 float t=i/32f;
                 V next=new V(-1.49f+4.98f*t,3.42f-2.3f*t*(1-t),53);
-                material=Fabric.Plain;
+                material=Fabric.Boundary;
                 Tube(last,next,.039f,.039f,Rope,6);
                 if(i%3==0)
                 {
@@ -85,7 +85,7 @@ namespace GYH
                 }
             }
             for(int i=0;i<15;i++)
-                PineTree(new V(i*2.18f-15,.04f,Rand(60.5f,61.43f)),Rand(5.15f,9.72f));
+                if(System.Math.Abs(i*2.18f-15)>3.6f)PineTree(new V(i*2.18f-15,.04f,Rand(60.5f,61.43f)),Rand(5.15f,9.72f));
             for(int i=0;i<55;i++)
             {
                 float s=i%2==0?1:-1;
@@ -98,8 +98,10 @@ namespace GYH
             {
                 float x=Rand(-21,21);
                 V p=i<24?new V(i%2==0?-16:16,0,Rand(44,59)):new V(x,0,60.8f);
+                if(System.Math.Abs(p.x)<4.5f)continue;
                 Oval(p,Rand(1.2f,2.3f),Rand(.7f,2.91f),1.3f,0x536069,7,4);
             }
+            MountainShrine();
         }
     }
 }

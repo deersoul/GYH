@@ -97,6 +97,7 @@ Shader "GYH/River"
                 float3 rgb=i.tint.rgb;
                 float2 uv=i.uv.xy;
                 int kind=(int)round(i.uv.z);
+                if(kind==32)clip(dist-3.95);
                 if(_MirrorPass>.5)
                 {
                     clip(p.y-.07);
@@ -141,6 +142,7 @@ Shader "GYH/River"
                     float forest=min(abs(q.x),max(0,length(q-float2(0,-86))-5));
                     lane=lerp(lane,fork,smoothstep(47,53,-q.y));
                     lane=min(lane,forest+5*(1-smoothstep(62,73,-q.y)));
+                    if(q.y>59)lane=max(0,abs(q.x-.63*sin((q.y-59)*.49))-smoothstep(70,75,q.y)*3);
                     float broken=patches*.98+noise(q*2.65)*.57-.99;
                     float path=1-smoothstep(.94,2.91,lane+broken);
                     float3 meadow=lerp(float3(.085,.131,.111),float3(.264,.292,.131),saturate(patches*.92));
@@ -442,6 +444,13 @@ Shader "GYH/River"
                     rgb=tex2D(_Atlas,float2(.506,.502)+uv*.49).rgb;
                     rgb=rgb*float3(1.19,1.27,1.26)+float3(.017,.022,.043);
                     light+=float3(.14,.19,.26)+warm*gold*.22;
+                }
+                if(kind==33)
+                {
+                    float silk=tex2D(_Atlas,float2(.52,.776)+frac(planar*1.65)*float2(.44,.19)).r;
+                    float3 glow=float3(1,.73,.43)*(.09+.12*rim);
+                    float3 lit=rgb*(.78+.46*silk)*(float3(.74,.76,.81)+moon*.22+glow+min(.22,warm*.19));
+                    return float4(min(lit,.94),1);
                 }
                 if(kind==8 || kind==15)
                 {

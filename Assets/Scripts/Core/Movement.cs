@@ -29,7 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
-        public bool OpenField, Willow, SurvivorVisible;
+        public bool OpenField, Willow, SurvivorVisible, ChildrenHome;
         public float Facing, Yaw, Pitch=.262f, Zoom=5.76f;
         public float Time, Stride, Travel, Speed;
         public float TrailTurn, TrailSpeed;
@@ -117,7 +117,7 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
-            if(Willow){Position=WillowBank.Slide(Position,next,SurvivorVisible);return;}
+            if(Willow){Position=WillowBank.Slide(Position,next,SurvivorVisible,ChildrenHome);return;}
             // Slide along the visible crate sides. Small fixed substeps prevent tunnelling.
             foreach(V c in Crates)
             {

@@ -192,9 +192,9 @@ public sealed partial class FerryGame
         }
         else if(quests.Flood==FloodStep.Complete)
         {
-            a="뒷산으로 올라간 아이들이 둘이라고요?";
-            b="거기엔 오래된 사당 하나밖에 없는데…";
-            c="아직 마을로 돌아온 아이는 없어요.";
+            a=quests.Shrine>=ShrineStep.Report?"여울이랑 산이도 무사하다고요?":"뒷산으로 올라간 아이들이 둘이라고요?";
+            b=quests.Shrine>=ShrineStep.Report?"마침 죽이 다 됐어요. 한 그릇씩 줘야겠네요.":"거기엔 오래된 사당 하나밖에 없는데…";
+            c=quests.Shrine>=ShrineStep.Report?"다들 무사해서 정말 다행이에요.":"아직 마을로 돌아온 아이는 없어요.";
         }
         else
         {
@@ -256,17 +256,18 @@ public sealed partial class FerryGame
     }
     void FloodMarkers(StoryCanvas s)
     {
-        Card(s,20,"메인",FerryQuests.FloodTitle,quests.FloodStage,FloodGoal(),amber);
+        if(quests.ShrineOpen)ShrineMarkers(s);
+        else Card(s,20,"메인",FerryQuests.FloodTitle,quests.FloodStage,FloodGoal(),amber);
         FloodStep step=quests.Flood;
         if(step==FloodStep.Offer || step==FloodStep.Report || (motor.Position-FerryQuests.Healer).Length<2.26f)
             ResidentMark(s,FerryQuests.Healer,"채령",step==FloodStep.Offer?"!":step==FloodStep.Report?"?":"");
         if(step==FloodStep.Bowl)Mark(s,FerryQuests.Bowl,.86f,fight.LanternLit?"죽그릇":"불 켜진 집",jade);
         if(step==FloodStep.Ribbon || step==FloodStep.Fight || (step==FloodStep.Complete && (motor.Position-FerryQuests.Ribbon).Length<7))
             Mark(s,FerryQuests.Ribbon,1.78f,step==FloodStep.Ribbon?(fight.LanternLit?"붉은 천":"금줄"):"그물귀",reedGold);
-        if(step==FloodStep.Find || quests.FoundSister && (motor.Position-FerryQuests.Survivor).Length<5)
+        if(!quests.ShrineOpen && (step==FloodStep.Find || quests.FoundSister && (motor.Position-FerryQuests.Survivor).Length<5))
             ResidentMark(s,FerryQuests.Survivor,"다래",step==FloodStep.Find?"!":"");
         FloodTarget target=quests.FloodNear(fight);
-        if(target==FloodTarget.None || quests.ByFerry(fight))return;
+        if(quests.ShrineNear(fight)!=ShrinePoint.None || target==FloodTarget.None || quests.ByFerry(fight))return;
         string verb=target==FloodTarget.Healer?"채령과 대화":target==FloodTarget.Survivor?"다래와 대화":
             target==FloodTarget.Nest?"그물 살펴보기":!fight.LanternLit?"등불 켜기":target==FloodTarget.Bowl?"죽그릇 살펴보기":"붉은 천 살펴보기";
         Button(s,interact,(Application.isMobilePlatform?"":"F    ")+verb,amber);

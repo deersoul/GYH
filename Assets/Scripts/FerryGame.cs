@@ -253,7 +253,8 @@ public sealed partial class FerryGame : MonoBehaviour
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
-            bool atInn=Talking && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
+            AnimateChildren(time,dt);
+            bool atInn=Talking && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
@@ -929,6 +930,7 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckGuestScene(end);
         yield return CheckLightsScene(end);
         yield return CheckFloodScene(end);
+        yield return CheckShrineScene(end);
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.
@@ -1157,7 +1159,7 @@ public sealed partial class FerryGame : MonoBehaviour
         int[] indices=new int[count];
         for(int i=0;i<count;i++)indices[i]=i;
         mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
-        var bounds=new Bounds(new Vector3(0,2,-20),new Vector3(72,14,170));
+        var bounds=new Bounds(new Vector3(0,2,-20),new Vector3(72,17,216));
         mesh.subMeshCount=1;
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
         mesh.bounds=bounds;
@@ -1339,6 +1341,7 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncFerry();
         SyncSight();
         SyncFlood();
+        SyncShrine();
         ink.SetFloat("_Sight",fight.LanternLit?1:0);
         ink.SetVector("_Lantern",World(guide.Lantern));
         ink.SetVector("_Face",World(guide.Face));
@@ -1555,6 +1558,7 @@ public sealed partial class FerryGame : MonoBehaviour
         Destroy(warmLamp); Destroy(blueLamp); Destroy(potionIcon);
         Destroy(bellBrass); Destroy(bellChime); Destroy(bellMesh); Destroy(shoeMesh); Destroy(spiritMesh); Destroy(soulInk);
         foreach(var prop in floodMeshes)Destroy(prop);
+        foreach(var prop in hillMeshes)Destroy(prop);
         Destroy(skiffMesh); Destroy(willowMesh);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }

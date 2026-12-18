@@ -15,7 +15,7 @@ Shader "GYH/GuideSkin"
             sampler2D _Portrait;
             float3 _Lantern, _HeadOrigin, _Front, _Up;
             float3 _Collar, _CollarUp, _CollarFront;
-            float _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit;
+            float _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _Child;
             float2 _Gaze;
             // Three batches of 32 tapered fibres with 28 contact planes each.
             float4 _Locks0[896], _Locks1[896], _Locks2[896];
@@ -69,7 +69,21 @@ Shader "GYH/GuideSkin"
                     m.x*=1-lerp(.058,.015,_Hostess)*jaw;
                     m.z-=2.1*front*exp(-sq(m.x/28)-sq((m.y+96)/13));
                     m.y+=2.2*jaw;
+                    if(_Child>.5)
+                    {
+                        // Fuller cheeks and rounder eye contours on the two younger faces.
+                        m.x*=1+(.054+.018*_Child)*jaw;
+                        m.y+=jaw*(2+_Child);
+                        m.y+=eye*(m.y*0.29-1.67);
+                        m.z-=tip*(1+_Child);
+                    }
                     p=m*.001;
+                }
+                if(_Child>1.5 && (i.uv.z==7 || i.uv.z==10))
+                {
+                    p.z=max(p.z,-.093);
+                    p.y=max(p.y,-.05);
+                    p.x=clamp(p.x,-.094,.094);
                 }
                 if(i.uv.z>=11)
                 {
@@ -130,6 +144,7 @@ Shader "GYH/GuideSkin"
                 float t=saturate((x-12)/47);
                 float browY=17.7+.4*t+4.88*sin(3.08*t)+_Hostess*(3.6-7*t);
                 float w=(2.5-1.76*t)*smoothstep(0,.13,t)*(1-smoothstep(.86,1,t));
+                if(_Child>1.5){browY=17+4*t+2*sin(3.08*t);w*=1.48;}
                 float brow=1-smoothstep(-.24,.48,abs(y-browY)-w);
                 skin=lerp(skin,float3(.21,.126,.11),front*brow*smoothstep(0,.29,w));
                 // Small triangular nose shadow and a single stroke for the lips.
@@ -138,7 +153,7 @@ Shader "GYH/GuideSkin"
                 skin+=float3(.077,.101,.086)*exp(-sq(x/2.65)-sq((y+37.5)/2.9))*front;
                 float lipY=y+70-1.9*sq(x/24)-.38*cos(x*.33);
                 float rose=exp(-sq(x/17.8)-sq(lipY/5.08));
-                skin=lerp(skin,float3(.886,.259,.184),rose*front*.91);
+                skin=lerp(skin,float3(.886,.259,.184),rose*front*(_Child>1.5?.32:.91));
                 float lipStroke=(1-smoothstep(.45,1.29,abs(lipY)))*(1-smoothstep(19,24,x));
                 skin=lerp(skin,float3(.34,.063,.064),lipStroke*front);
                 skin+=.145*front*exp(-sq((x-2)/5)-sq((lipY+3.2)/.8));
@@ -175,7 +190,7 @@ Shader "GYH/GuideSkin"
                     float fold=exp(-sq((x-21+.42*(y+56))/2.8)-sq((y+57)/14));
                     float lidCrease=exp(-sq((y+12-.009*sq(x-35))/1.85)-sq((x-38)/14));
                     float fan=exp(-sq((y+5+.35*(x-55))/1.15)-sq((x-58)/6));
-                    skin-=front*float3(.102,.113,.097)*(fold*.74+lidCrease+.78*fan);
+                    skin-=front*float3(.102,.113,.097)*(fold*.74+lidCrease+.78*fan)*(_Child>.5?.08:1);
                     skin*=float3(.958,.923,.915);
                     skin-=float3(.064,.021,.016)*rose*front;
                 }

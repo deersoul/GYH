@@ -320,7 +320,7 @@ static class Check
     }
     static void WalkWillow(Encounter f,float x,float z)
     {
-        V goal=new V(x,0,z);
+        V goal=Hill.Ground(x,z);
         for(int i=0;i<360;i++)
         {
             V d=goal-f.Player.Position;
@@ -329,6 +329,55 @@ static class Check
             f.Explore(1f/60,input.x,input.z,false,false);
         }
         throw new Exception("Blocked willow lane at "+f.Player.Position.x+", "+f.Player.Position.z);
+    }
+    static void CheckShrine()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+                Hunt=QuestStage.Complete,Guest=QuestStage.Complete,Side=QuestStage.Ready,
+                Lights=CrossingStep.Complete,TotalXp=2050,Potions=22,Across=true,Flood=FloodStep.Report};
+            var f=new Encounter(false,q.TotalXp,true);
+            f.Player.Willow=f.Player.SurvivorVisible=true;
+            f.Player.Position=new V(1.23f,0,56);
+            Require(!q.AdvanceShrine(f),"must finish flood first");
+            q.Flood=FloodStep.Complete;
+            q.Across=false;
+            Require(!q.AdvanceShrine(f),"must reach willow");
+            q.Across=true;
+            Require(q.AdvanceShrine(f) && !q.AdvanceShrine(f),"accept once");
+            WalkWillow(f,1.1f,60);
+            WalkWillow(f,-.22f,65);
+            Require(!q.AdvanceShrine(f),"hidden note");
+            f.LightLantern(true);
+            Require(q.AdvanceShrine(f) && !q.AdvanceShrine(f),"read paper boat once");
+            float dt=1f/rate;
+            for(int i=0;i<rate*4;i++)f.Explore(dt,0,1,false,i==0);
+            Require(f.Player.Position.z>77 && !q.AdvanceShrine(f),"cannot skip lamps");
+            bool eastFirst=rate>=60;
+            float x=eastFirst?1.6f:-1.6f;
+            WalkWillow(f,x,74.55f);
+            f.LightLantern(false);
+            Require(!q.AdvanceShrine(f),"dark lamp");
+            f.LightLantern(true);
+            Require(q.AdvanceShrine(f) && !q.AdvanceShrine(f) && q.EastLit==eastFirst && q.WestLit!=eastFirst &&
+                q.Shrine==ShrineStep.Lamps,"first lamp once");
+            WalkWillow(f,-x,74.55f);
+            Require(q.AdvanceShrine(f) && q.WestLit && q.EastLit && !q.AdvanceShrine(f),"second lamp once");
+            WalkWillow(f,0,77);
+            Require(q.AdvanceShrine(f) && !q.AdvanceShrine(f),"rescue once");
+            WalkWillow(f,1.22f,63);
+            f.Player.ChildrenHome=true;
+            for(int i=0;i<rate;i++)f.Explore(dt,0,-1,false,true);
+            Require(f.Player.Position.z>=Hill.HomeZ+.519f,"cannot roll through returned children");
+            WalkWillow(f,1.72f,59);
+            WalkWillow(f,1.72f,57.33f);
+            Require(q.AdvanceShrine(f) && !q.AdvanceShrine(f) && q.TotalXp==2450 && q.Potions==26 &&
+                q.Side==QuestStage.Ready && q.ShrineStage==QuestStage.Complete,"return and pay once");
+            WalkWillow(f,-.72f,54.65f);
+            Require(q.StartNets(f)!=null,"crab hunt still available");
+        }
+        Console.WriteLine("PASS: shrine climb, both lamp orders, children, return and unique rewards at 6 rates");
     }
     static void CheckFlood()
     {
@@ -432,8 +481,8 @@ static class Check
             for(int i=0;i<rate*3;i++)f.Explore(dt,0,1,false,i==0);
             Require(!q.Land(f) && f.Player.Position.z>53,"walk flooded lane");
             for(int i=0;i<rate*5;i++)f.Explore(dt,0,1,false,true);
-            Require(f.Player.Position.z<=59.2f,"north boundary");
-            for(int i=0;i<rate*6;i++)f.Explore(dt,0,-1,false,true);
+            Require(f.Player.Position.z>77 && f.Player.Position.z<=77.52f && f.Player.Position.y>3,"shrine boundary");
+            for(int i=0;i<rate*10;i++)f.Explore(dt,0,-1,false,true);
             Require(f.Player.Position.z>=39.45f && q.Land(f) && !q.Across && !f.Player.Willow &&
                 q.Side==QuestStage.Accepted && q.TotalXp==1610 && q.Potions==18,"return without additional reward");
         }
@@ -664,6 +713,7 @@ static class Check
     static void Main()
     {
         CheckFlood();
+        CheckShrine();
         CheckLights();
         CheckGuest();
         CheckFlower();
