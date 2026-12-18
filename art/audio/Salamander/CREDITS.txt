@@ -3,5 +3,16 @@
   https://github.com/sfzinstruments/SalamanderGrandPiano
   Tone.js 배포본  https://github.com/Tonejs/audio/tree/master/salamander
   Creative Commons Attribution 3.0  https://creativecommons.org/licenses/by/3.0/
-  〈달이 잠긴 물길〉에 그랜드피아노 단음 녹음 18개를 사용했습니다.
+  〈종이배의 왈츠〉에 그랜드피아노 단음 녹음을 사용했습니다.
   음높이, 음량, 음색과 페달 여운을 조절하고 잔향을 더해 다른 악기와 섞었습니다.
+
+해금 음원 출처
+  국립국악원, 2022년 국악기 음원, 공공누리 제1유형(출처표시)
+  https://www.kogl.or.kr/info/licenseType1.do
+  서도민요 Haegeum_FS_SD_006_(3_4th_bpm82)
+  https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52287
+  서도민요 Haegeum_FS_SD_007_(3_4th_bpm82)
+  https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52288
+  정악 Haegeum_JA_009_(3_4th_bpm97)
+  https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52307
+  세 연주에서 일부 음을 발췌해 음높이와 길이, 음색을 조절하고 피아노와 함께 새 선율로 편곡했습니다.

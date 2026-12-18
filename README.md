@@ -1,6 +1,6 @@
 # 귀야행
 
-**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.13/GYH-0.1.0-preview.13-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.13)
+**[안드로이드 APK 다운로드](https://github.com/deersoul/GYH/releases/download/v0.1.0-preview.14/GYH-0.1.0-preview.14-arm64.apk)** · [버전 정보와 파일 확인](https://github.com/deersoul/GYH/releases/tag/v0.1.0-preview.14)
 
 등불을 든 퇴마사 윤소하가 나루터에서 사라진 이름을 쫓는 조선풍 3D 액션 RPG입니다. 주막의 주모에게 의뢰를 받고, 강가를 탐색하며 물귀와 나루지기를 상대하세요.
 
@@ -85,6 +85,10 @@
 3. 사당 계단에 나온 여울이와 남동생 산이에게 이야기를 듣고 산길을 내려가세요. 버들마을에서 게임을 다시 열면 선착장에서 시작하며, 이미 구출한 아이들은 다래 곁에서 기다립니다.
 4. 다래에게 돌아가 **보상 받기**를 누르면 경험치 400과 체력 물약 4개를 한 번 받습니다.
 
+## 의뢰 효과음
+
+의뢰를 수락하면 두 음이 짧게 울리고, 완료 보상을 받으면 마무리 선율이 들립니다. PC에서는 N으로 효과음, M으로 배경음악을 켜거나 끌 수 있습니다.
+
 ## 엄마의 목소리
 
 **사당에 숨은 아이들**을 완료하고 버들마을의 **다래**에게 다시 말을 거세요. 이전 버전의 완료 기록도 이어집니다.
@@ -92,7 +96,7 @@
 1. 등불을 켜고 사당 문 앞에서 물고기 장식이 달린 풍경을 울리세요.
 2. 양쪽 석등을 찾아 목소리를 하나씩 확인하세요. 두 대사는 서로 다른 풍경 소리와 함께 글로 표시됩니다. 음소거 상태에서도 진행할 수 있습니다.
 3. 다래가 알려 준 별명을 떠올려 아이들을 밖으로 유인한 쪽을 봉인하세요. 잘못 짚어도 보상이나 진행 기록이 사라지지 않습니다.
-4. 전투 중에는 같은 자리에 두 번 공격이 들어옵니다. 붉은 원에서 벗어나 두 번째 공격이 끝날 때까지 기다리세요. 전투를 이탈하면 봉인한 석등에서 다시 도전할 수 있습니다.
+4. 백자 가면을 쓴 메아리귀가 소매를 들어 올리고 양옆에 가면 잔상이 나타나면 같은 자리에 두 번 공격이 들어옵니다. 붉은 원에서 벗어나 두 번째 공격이 끝날 때까지 기다리세요. 전투를 이탈하면 봉인한 석등에서 다시 도전할 수 있습니다.
 5. 승리하면 경험치 180을 받습니다. 풍경을 다시 울리고 마지막 말을 다래에게 전하면 의뢰 완료 보상으로 경험치 450과 체력 물약 5개를 한 번 더 받습니다.
 
 ## Unity에서 열기
@@ -106,6 +110,6 @@
 
 ## 음악
 
-배경음악 〈달이 잠긴 물길〉은 Alexander Holm의 Salamander Grand Piano v3 샘플을 가공해 사용했습니다. [음원 출처와 변경 내역](art/audio/Salamander/CREDITS.txt) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+배경음악 **〈종이배의 왈츠〉**는 3/4박자의 100초짜리 곡입니다. 국립국악원의 2022년 해금 녹음 [서도민요 006](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52287), [서도민요 007](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52288), [정악 009](https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52307)에서 일부 음을 발췌해 편곡했습니다(공공누리 제1유형). 피아노는 Alexander Holm의 Salamander Grand Piano v3 샘플을 가공해 사용했습니다. [음원 출처와 변경 내역](art/audio/Salamander/CREDITS.txt) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
-게임 실행에는 원본 피아노 샘플이 필요 없습니다. `tools/moonlit_passage.py`로 음원을 다시 합성할 때는 출처에 기재된 원본 MP3 샘플을 `art/audio/Salamander/`에 별도로 준비하세요.
+게임 실행에는 원본 피아노 샘플이 필요 없습니다. `tools/moonlit_passage.py`로 음원을 다시 합성할 때는 출처에 기재된 원본 MP3 샘플을 `art/audio/Salamander/`에 별도로 준비하세요. 해금 원본은 위 링크 순서대로 `tmp/Haegeum52287.wav`, `tmp/Haegeum52288.wav`, `tmp/Haegeum52307.wav`로 저장하세요. Python 3과 NumPy, SoundFile이 필요합니다.

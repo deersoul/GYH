@@ -85,10 +85,11 @@ public sealed partial class FerryGame
     }
     void RespondToYeoni()
     {
+        var before=quests.Guest;
         if(page==Page.Delivery && (quests.Guest==QuestStage.Available || quests.Guest==QuestStage.Ready)
             && quests.AdvanceGuest(fight))
         {
-            SaveBook();
+            SaveQuest(before,quests.Guest);
             if(quests.Guest==QuestStage.Complete)
             {
                 Open(Page.GuestReward);

@@ -1,6 +1,6 @@
-"""Original ferry theme '달이 잠긴 물길'. Stereo mix with Alexander Holm's Salamander Grand Piano v3 (CC BY 3.0).
+"""Original ferry theme '종이배의 왈츠'. Stereo mix with Alexander Holm's Salamander Grand Piano v3 (CC BY 3.0).
 See art/audio/Salamander/CREDITS.txt for source files, edits and license.
-Run with Python 3, numpy and soundfile. 32 measures of 4/4 at 72 BPM, D minor.
+Run with Python 3, numpy and soundfile. 40 measures of 3/4 at 72 BPM, D minor.
 """
 from pathlib import Path
 import wave
@@ -10,7 +10,7 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]
 rate=44100
 beat=60/72
-N=round(128*beat*rate)
+N=round(120*beat*rate)
 bus=np.zeros((2,N))
 rng=np.random.default_rng(751291)
 pi=np.pi
@@ -41,130 +41,139 @@ def grand(key):
     level=np.mean(stereo[:,:rate//2]**2)**.5
     return stereo*(.08/level)**.78
 
-def piano(at,key,strength,length,pluck=False):
-    if not pluck:
-        # Keep the stereo microphone pair, soften quiet hammer strokes and let
-        # the bass strings decay until the change of pedal at the next bar.
-        duration=length*beat
-        release=.25 if key<54 else .43
-        note=grand(key)[:,:round(rate*(duration+release))]
-        t=np.arange(note.shape[1])/rate
-        envelope=ease((duration+release-t)/release)*ease(t/.0015)
-        spectrum=np.fft.rfft(note)
-        freq=np.fft.rfftfreq(len(t),1/rate)
-        cutoff=(1180+strength**1.8*3750)*(.85 if key<48 else 1)
-        filtered=np.fft.irfft(spectrum/(1+(freq/cutoff)**2),n=len(t))
-        for i,ch in enumerate(filtered):
-            begin=round(at*beat*rate)%N
-            k=min(N-begin,len(t))
-            y=ch*envelope*strength*(.88 if key<48 else 1.04)
-            bus[i,begin:begin+k]+=y[:k]
-            bus[i,:len(y)-k]+=y[k:]
-        return
-    f=hz(key)
+def piano(at,key,strength,length):
+    # Keep the stereo microphone pair, soften quiet hammer strokes and let
+    # the bass strings decay until the change of pedal at the next bar.
     duration=length*beat
-    t=np.arange(round(rate*(duration+.71)))/rate
-    x=np.zeros(len(t))
-    for n in range(1,23):
-        freq=f*n*np.sqrt(1+n*n*.000053)
-        if freq>15100:break
-        amp=(.37+.63*abs(np.sin(n*.47)))/n**.96
-        if n==1:amp=1
-        if n==2:amp*=1.22
-        tau=.96*(196/f)**.36/(1+.195*(n-1)**1.27)
-        phase=2*pi*freq*t+.32*n*(1-np.exp(-38*t))
-        x+=amp*np.sin(phase+.157*n)*np.exp(-t/tau)
-    x+=.15*air(len(t),14)*np.exp(-t*82)
-    x*=ease(t/.003)*ease((duration+.7-t)/.7)
-    play(x*strength*.031,at*beat,.68)
+    release=.25 if key<54 else .43
+    note=grand(key)[:,:round(rate*(duration+release))]
+    t=np.arange(note.shape[1])/rate
+    envelope=ease((duration+release-t)/release)*ease(t/.0015)
+    spectrum=np.fft.rfft(note)
+    freq=np.fft.rfftfreq(len(t),1/rate)
+    cutoff=(1180+strength**1.8*3750)*(.85 if key<48 else 1)
+    filtered=np.fft.irfft(spectrum/(1+(freq/cutoff)**2),n=len(t))
+    for i,ch in enumerate(filtered):
+        begin=round(at*beat*rate)%N
+        k=min(N-begin,len(t))
+        y=ch*envelope*strength*(.88 if key<48 else 1.04)
+        bus[i,begin:begin+k]+=y[:k]
+        bus[i,:len(y)-k]+=y[k:]
 
-# Bass, open fifths, inner voices and the high answering notes.
-chords=[
- (38,45,53,57,64),(34,41,50,57,62),(29,41,48,57,60),(36,43,52,55,62),
- (38,45,53,57,64),(33,40,48,55,60),(34,41,50,53,57),(29,36,48,53,57),
- (31,38,46,53,57),(34,41,50,57,62),(33,40,50,55,60),(33,40,49,52,58),
- (38,45,53,57,62),(36,43,52,55,62),(34,41,50,57,65),(29,36,48,53,60),
- (31,38,46,53,57),(38,45,50,53,60),(34,41,50,53,57),(33,40,49,55,58),
- (38,45,53,57,62),(34,41,50,57,62),(31,38,46,53,60),(33,40,50,52,57),
- (38,45,53,57,64),(36,43,52,55,60),(34,41,50,57,62),(29,36,48,53,60),
- (31,38,46,53,57),(33,40,49,55,58),(38,45,53,57,64),(38,45,50,53,57)]
-for m,chord in enumerate(chords):
-    pattern=[(0,0,.88),(.56,1,.49),(1.03,2,.59),(1.51,3,.38),(2.06,4,.53),(3.07,2,.33)]
-    if m%4==1:pattern=[(0,0,.8),(.53,1,.46),(1,2,.51),(1.06,3,.38),(2.49,4,.4),(3,3,.35)]
-    if m%4==3:pattern=[(0,0,.75),(.09,1,.46),(.98,3,.45),(1.07,4,.42),(2.55,2,.45)]
-    if 12<=m<20:pattern+=[(3.53,1,.31)]
-    if m==31:pattern=[(0,0,.6),(.64,1,.37),(1.08,2,.36)]
-    for delay,idx,power in pattern:
-        piano(4*m+delay+rng.uniform(-.015,.015),chord[idx],power*(.9+.1*np.sin(m*.8)),4.08-delay)
-# Echo of the main melody, answered by a plucked string in the second half.
-for m,tones in [(0,[69,72,74]),(1,[69,67,65]),(2,[64,65,69]),(3,[67,64,62]),
-                (10,[65,64,62]),(11,[61,64,69]),(20,[74,76,77]),(21,[72,69,65]),
-                (22,[67,69,72]),(23,[69,64,62]),(30,[69,65,62]),(31,[62])]:
-    for d,k in zip((.25,1.78,2.54),tones):
-        piano(m*4+d,k,.91 if d==.25 else .81,3.8-d)
-# Piano answers the ends of the bows, leaving a breath before each new phrase.
-for m,notes in [(4,[69,67,65]),(5,[64,60]),(6,[62,65,69]),(7,[65,60]),(8,[62,67]),
-                (9,[69,72,69]),(12,[74,77,76]),(13,[72,69]),(14,[65,69]),(15,[72,69,67]),
-                (16,[67,69,65]),(17,[62,57]),(18,[65,69]),(19,[64,61]),
-                (24,[69,74]),(25,[67,64]),(26,[65,69,72]),(27,[69,65]),(28,[67,62]),(29,[64,61,57])]:
-    for j,key in enumerate(notes):
-        delay=(.12,1.58,2.82)[j] if len(notes)==3 else (.35,2.24)[j]
-        piano(4*m+delay+rng.uniform(-.027,.027),key,(.79,.66,.61)[j],min(3.84-delay,2.47))
-for m in (5,7,9,13,14,16,18,20,23,25,28):
-    for j,k in enumerate((chords[m][3]+12,chords[m][2]+12,chords[m][4]+12)):
-        piano(m*4+2.51+.41*j,k,.56,1.33-j*.18,True)
+# Each bar breathes slightly. Ease back before a cadence and borrow time
+# from the next downbeat rather than quantizing every key to a fixed grid.
+bars = [
+    "dm bb f c gm bb sus a", "dm bb f c gm dm6 sus a",
+    "bb c f dm gm bb sus a", "dm c bb f gm dm6 a dm",
+    "bb c dm f gm a dm end",
+]
+harmony = {
+    "dm": (38,45,53,57,64), "bb": (34,41,50,57,62), "f": (29,36,48,53,57),
+    "c": (36,43,52,55,62), "gm": (31,38,46,53,57), "sus": (33,40,50,55,57),
+    "a": (33,40,49,52,58), "dm6": (29,38,50,57,62), "end": (38,45,50,53,57),
+}
+chords = [harmony[ch] for line in bars for ch in line.split()]
+lengths = np.array([3 + .052*np.cos(m*1.35) + (.14 if m%8==7 else 0) for m in range(40)])
+lengths[-1] += .43
+lengths *= 120 / lengths.sum()
+starts = np.r_[0,np.cumsum(lengths)]
+def time(m, d):
+    return starts[m]+d*lengths[m]/3
 
-# Each tuple is a single bow with a continuous pitch curve and delayed nonghyeon.
-# (beat, pitch, duration, intensity, optional passing notes)
-bows=[
- (14.95,62,.86,.59,[]),(16,69,3.65,.82,[(.7,67),(.84,65)]),
- (20.01,64,2.8,.66,[(.59,65),(.78,64)]),(23.08,60,.78,.48,[]),
- (24,62,4.22,.8,[(.47,65),(.83,62)]),(28.65,60,2.58,.55,[]),
- (32.16,62,2.5,.76,[(.64,65)]),(34.8,67,.94,.64,[]),
- (36,69,3.47,.89,[(.55,72),(.74,69)]),(39.73,67,2.83,.75,[(.52,65)]),
- (42.73,62,1.14,.62,[]),(44.06,61,2.65,.58,[(.76,64)]),
- (47.44,69,.49,.55,[]),(48,74,4.61,.97,[(.62,76),(.8,74)]),
- (52.92,72,2.83,.83,[(.71,69)]),(56.05,65,2.95,.72,[(.74,69)]),
- (59.16,72,2.09,.79,[]),(61.34,69,2.16,.7,[(.66,65)]),
- (64,67,3.67,.88,[(.44,69),(.68,67),(.89,65)]),(68.04,62,3.18,.66,[]),
- (72.18,65,2.48,.83,[(.56,67)]),(74.83,69,.88,.72,[]),
- (76.03,64,3.6,.78,[(.67,61)]),(80,62,4.27,.57,[]),
- (91.45,57,2.39,.5,[(.72,60)]),(94.06,62,1.13,.6,[]),
- (96.08,69,3.8,.83,[(.52,72),(.72,69)]),(100.02,67,3.4,.79,[(.71,64)]),
- (104,65,2.17,.76,[]),(106.37,69,1.54,.61,[]),(108.02,72,3.42,.79,[(.56,69),(.86,65)]),
- (112,67,2.39,.65,[(.74,65)]),(114.6,62,1.23,.6,[]),(116,64,2.89,.63,[(.7,61)]),
- (119.98,62,5.93,.71,[(.28,65),(.44,62)])]
-for at,key,duration,volume,changes in bows:
+# Left hand steps onto the bass and relaxes on beats two and three.
+for m, chord in enumerate(chords):
+    power = (.78,.84,1.01,.94,.75)[m//8]*(.91+.085*np.cos(m*1.77))
+    stroke = [(0,0,.84),(1.022,2,.54),(1.066,3,.44),(1.99,3,.35),(2.032,4,.31)]
+    if m%4==2 or 16<=m<23:
+        stroke = [(0,0,.85),(.51,1,.48),(1.04,2,.58),(1.53,3,.39),(2.02,4,.49),(2.52,3,.31)]
+    if m%8==7:
+        stroke = [(0,0,.85),(.085,1,.39),(1.04,2,.52),(1.098,3,.39)]
+    if m==39:
+        stroke = [(0,0,.54),(.28,1,.36),(.54,3,.28)]
+    for d,idx,weight in stroke:
+        when=time(m,d)+rng.uniform(-.012,.012)
+        piano(when,chord[idx],weight*power,starts[m+1]-when+.025)
+
+# Right hand and the bowed response. Tuples give beat offsets within a bar.
+theme=[
+    [(0,69),(1.56,74),(2.06,76),(2.53,77)],[(0,76),(1.46,74),(2.21,69)],
+    [(.02,72),(1.54,69),(2.13,65)],[(0,67),(1.97,64)],
+    [(.04,65),(1.08,67),(2.02,69)],[(0,74),(1.58,72),(2.04,69)],
+    [(0,67),(1.43,65),(2,64)],[(0,61),(1.55,64),(2.49,69)],
+]
+answer=[
+    [(0,74),(1.6,77),(2.13,79)],[(0,81),(1.51,79),(2,76)],
+    [(0,77),(1,76),(1.52,74),(2.04,72)],[(0,69),(1.6,65),(2.14,69)],
+    [(0,70),(1.07,74),(2.03,79)],[(0,77),(1.48,74),(2.02,70)],
+    [(0,69),(1.12,67),(2.09,65)],[(0,64),(1.47,61),(2.05,64)],
+]
+ending=[
+    [(0,65),(1.58,69),(2.03,74)],[(0,72),(1.07,69),(2.02,67)],
+    [(0,69),(1.6,74),(2.04,76)],[(0,77),(1.18,76),(2,72)],
+    [(0,70),(1.5,69),(2,65)],[(0,64),(1.52,61),(2,64)],
+    [(0,62),(1.56,65),(2.05,69)],[(0,74)],
+]
+phrases=theme+theme+answer+theme[:4]+[[(0,70),(1.09,69),(2,67)],
+    [(0,65),(1.54,64),(2.13,62)],[(0,61),(1.58,64),(2,69)],[(0,62)]]+ending
+for m,notes in enumerate(phrases):
+    for j,(delay,key) in enumerate(notes):
+        power=(.93,.48,.92,.57,.81)[m//8]*(1-.115*j)
+        onset=time(m,delay)+rng.uniform(.007,.049)
+        length=min(2.13,starts[m+1]-onset+.12)
+        if j+1<len(notes):
+            length=min(length,notes[j+1][0]-delay+.32)
+        piano(onset,key,power,length)
+
+# Pitched excerpts from three National Gugak Center recordings (KOGL Type 1).
+# Preserve the recorded attack, changing bow pressure, and vibrato. Only join
+# positions inside the same stroke. Source files are listed in CREDITS.txt.
+@lru_cache(None)
+def source(idx):
+    x,sr=sf.read(root/'tmp'/('Haegeum%d.wav'%idx),always_2d=True)
+    return x.mean(axis=1),sr
+
+strokes=[(52287,4.402,7.00,655),(52288,2.193,3.60,655),
+         (52307,11.115,12.46,645),(52287,5.408,6.99,659)]
+def bow(m,d,duration,key,power,kind,glide=0):
+    at=time(m,d)
     length=duration*beat
-    t=np.arange(round(rate*length))/rate
-    u=t/length
-    seed=rng.random()*6
-    vib=(.19+.056*np.sin(7*t+seed))*np.sin(2*pi*5.18*t+.32*np.sin(8*t)+seed)
-    slide=key-.51*(1-ease(t/.123))-.32*ease((u-.83)/.17)
-    drift=np.interp(t,np.arange(0,length+.041,.04),rng.normal(0,.021,len(np.arange(0,length+.041,.04))))
-    pitch=slide+vib*ease((t-.09)/.32)+drift
-    for frac,target in changes:
-        pitch=pitch+(target-key)*ease((u-frac+.065)/.099)
-        key=target
-    phase=np.cumsum(hz(pitch))*2*pi/rate
-    x=np.zeros(len(t))
-    # Bow rasp, small resonator and two broad nasal formants.
-    for h in range(1,21):
-        f=hz(np.mean(pitch))*h
-        amp=(.73+1.14*np.exp(-((f-990)/294)**2)+.79*np.exp(-((f-2280)/530)**2))/h**1.29
-        amp*=1 if h<10 else .52
-        x+=amp*np.sin(phase*h+np.sin(h*3.75)*.58)*(1+.045*np.sin(t*(4+h)+.45*h))
-    x+=.024*(air(len(x),8)-.58*air(len(x),28))
-    env=ease(t/min(.158,.31*length))*ease((length-t)/min(.28,.32*length))
-    env*=.67+.32*np.sin(pi*u)+.044*np.sin(4.27*t+seed)
-    play(.042*x*volume*env,beat*at,.53)
+    t=np.arange(round(length*rate))/rate
+    idx,begin,end,f0=strokes[kind]
+    samples,sr=source(idx)
+    # A little portamento into the longer notes, with more motion on the release.
+    position=t/length
+    pitch=key+glide*(1-ease(t/.13))-.14*ease((position-.8)/.2)
+    pitch+=.085*np.sin(2*pi*(4.47*t+.29*t*t))*ease((t-.14)/.33)
+    frames=np.cumsum(hz(pitch)/f0*sr/rate)
+    assert frames[-1]<(end-begin)*sr, (m,d,kind)
+    audio=samples[round(begin*sr):round(end*sr)]
+    x=np.interp(frames,np.arange(len(audio)),audio)
+    freq=np.fft.rfftfreq(len(x),1/rate)
+    eq=(1-np.exp(-(freq/172)**2))/(1+(freq/3870)**2)
+    x=np.fft.irfft(np.fft.rfft(x)*eq,n=len(x))
+    x/=np.maximum(.023,np.sqrt(np.mean(x*x)))
+    envelope=ease(t/min(.106,length*.24))*ease((length-t)/min(.26,length*.33))
+    play(x*envelope*power*.051,at*beat,.562)
+
+# Leave space for piano-only answers and a quiet last bar.
+for m in (4,5,6,8,9,10,11,12,13,14,15,18,19,20,21,22,23,24,25,26,27,28,29,30,31,34,35,36,37,38):
+    notes=phrases[m]
+    first=notes[0][1]
+    dynamic=(.69,.94,1.02,.88,.69)[m//8]
+    if m in (4,6,10,14,19,22,27,30,31,36,38):
+        bow(m,.012,2.79,first,dynamic,0,-.38)
+        continue
+    split=notes[-1][0]
+    bow(m,.015,split+.07,first,dynamic,0 if split>1.54 else 1,-.24)
+    bow(m,split-.045,3.04-split,notes[-1][1],dynamic*.79,2 if m%2 else 3,.23)
+
 # Real-time friendly prerendered reverb. Periodic convolution wraps the tail
 # from the final bar into the pickup of the first, without a gap at the loop.
 def verb(x):
     n=rate*4
     t=np.arange(n)/rate
     diffuse=air(n,11)*np.exp(-t*2.26)*ease((t-.039)/.071)
-    diffuse=diffuse/np.linalg.norm(diffuse)*.19
+    diffuse=diffuse/np.linalg.norm(diffuse)*.225
     for sec,gain in ((.035,.12),(.069,.127),(.117,.088),(.176,.068),(.298,.04)):
         diffuse[int((sec+rng.uniform(-.009,.009))*rate)]+=gain
     return np.fft.irfft(np.fft.rfft(x)*np.fft.rfft(diffuse,n=N),n=N)

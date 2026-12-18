@@ -59,6 +59,8 @@ public sealed partial class FerryGame
             Interact();Confirm();
             if(!fight.EchoFight || fight.Hero.Total!=2450)
             {Debug.LogError("GYH echo retry");Application.Quit(70);yield break;}
+            RefreshHero();yield return end;
+            CaptureScene("echo-idle");
             for(int i=0;i<43;i++)fight.Tick(1f/30,0,0,false,false,false);
             RefreshHero();
             yield return end;
@@ -130,6 +132,7 @@ public sealed partial class FerryGame
     }
     void ConfirmEcho()
     {
+        var before=quests.EchoStage;
         if(page==Page.EchoReward || echoTarget!=quests.EchoNear(fight)){Open(Page.Play);return;}
         if(quests.Echo==EchoStep.Choose && echoTarget==EchoPoint.East)
         {
@@ -143,7 +146,7 @@ public sealed partial class FerryGame
             return;
         }
         if(!quests.AdvanceEcho(fight)){Open(Page.Play);return;}
-        SaveBook();
+        SaveQuest(before,quests.EchoStage);
         if(quests.Echo==EchoStep.Battle){Open(Page.Echo);SoundEcho(true);return;}
         if(quests.Echo==EchoStep.Complete){Open(Page.EchoReward);RefreshHero();return;}
         Open(Page.Play);

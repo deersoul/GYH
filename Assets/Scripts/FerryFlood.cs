@@ -124,10 +124,11 @@ public sealed partial class FerryGame
     }
     void ConfirmFlood()
     {
+        var before=quests.FloodStage;
         if(page==Page.FloodReward || floodTarget!=quests.FloodNear(fight)){Open(Page.Play);return;}
         if(floodTarget==FloodTarget.Nest){StartWillowBattle(quests.StartNets(fight));return;}
         if(!quests.AdvanceFlood(fight)){Open(Page.Play);return;}
-        SaveBook();
+        SaveQuest(before,quests.FloodStage);
         if(quests.Flood==FloodStep.Fight){StartWillowBattle(quests.StartNets(fight));return;}
         if(quests.Flood==FloodStep.Complete)
         {

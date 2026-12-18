@@ -155,17 +155,21 @@ public sealed partial class FerryGame
             if(opening==Opening.Credits)
             {
                 s.Box(full,new Color(.003f,.015f,.03f,.61f));
-                Rect modal=new Rect(307,151,666,418);
+                Rect modal=new Rect(307,110,666,470);
                 s.Round(modal,19,amber);
                 s.Round(Inset(modal,2),18,new Color(.025f,.065f,.086f,.994f));
-                s.Text(640,217,34,"개발자 정보",amber,true,true);
-                s.Box(new Rect(374,263,532,1),new Color(1,.79f,.44f,.43f));
-                s.Text(395,306,19,"개발",amber);
-                s.Text(500,306,23,"개발자 사슴",paper);
-                s.Text(395,359,19,"이메일",amber);
-                s.Text(500,359,21,"deersoul6662@naver.com",paper);
-                s.Text(395,412,19,"블로그",amber);
-                s.Text(500,412,20,"https://blog.naver.com/deersoul6662",paper);
+                s.Text(640,159,34,"개발자 정보",amber,true,true);
+                s.Box(new Rect(374,197,532,1),new Color(1,.79f,.44f,.43f));
+                s.Text(395,228,19,"개발",amber);
+                s.Text(500,228,23,"개발자 사슴",paper);
+                s.Text(395,273,19,"이메일",amber);
+                s.Text(500,273,21,"deersoul6662@naver.com",paper);
+                s.Text(395,318,19,"블로그",amber);
+                s.Text(500,318,20,"https://blog.naver.com/deersoul6662",paper);
+                s.Box(new Rect(374,350,532,1),new Color(1,.79f,.44f,.33f));
+                s.Text(640,375,18,"종이배의 왈츠   ·   음원 발췌 및 편곡",amber,true);
+                s.Text(640,402,16,"해금   국립국악원 (2022)   서도민요 006·007, 정악 009   공공누리 제1유형",paper,true);
+                s.Text(640,428,16,"피아노   Salamander Grand Piano v3   ·   Alexander Holm   ·   CC BY 3.0",paper,true);
                 FrontButton(s,dismiss,"돌아가기",false);
                 return;
             }

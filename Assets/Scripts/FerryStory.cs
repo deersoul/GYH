@@ -23,6 +23,23 @@ public sealed partial class FerryGame
         if(!smokeTest && frameRun==null) StoreBook(BookKey,quests);
     }
 
+    // Only confirmed transitions can play a cue. Merely opening a page, loading
+    // a book or reaching the report stage must stay quiet.
+    int acceptChecks,completeChecks;
+    void SaveQuest(QuestStage before,QuestStage after)
+    {
+        SaveBook();
+        bool completed=after==QuestStage.Complete && before!=QuestStage.Complete;
+        bool accepted=before==QuestStage.Available && after==QuestStage.Accepted;
+        if(!completed && !accepted)return;
+        feedback.QuestSound(completed);
+        if(smokeTest)
+        {
+            if(completed)completeChecks++;else acceptChecks++;
+            Debug.Log("GYH quest sound "+(completed?"complete":"accept")+" "+page);
+        }
+    }
+
     enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward }
     Page page;
     StoryCanvas canvas;
@@ -349,13 +366,13 @@ public sealed partial class FerryGame
             }
             if(page==Page.Delivery && quests.AcceptHunt(motor.Position))
             {
-                SaveBook(); SyncProps(); Open(Page.Play);
+                SaveQuest(QuestStage.Available,quests.Hunt); SyncProps(); Open(Page.Play);
                 Tell("숲 입구에서 등불을 켜고 발자국을 찾으세요.");
                 return;
             }
             if(page==Page.Delivery && quests.ClaimHunt(fight))
             {
-                SaveBook(); SyncProps(); RefreshHero(); Open(Page.HuntReward);
+                SaveQuest(QuestStage.Ready,quests.Hunt); SyncProps(); RefreshHero(); Open(Page.HuntReward);
                 return;
             }
             if(page==Page.Delivery && quests.HasMedicine &&
@@ -371,7 +388,7 @@ public sealed partial class FerryGame
         if(page!=Page.Detail)return;
         if(quests.Accept(mainTopic))
         {
-            SaveBook(); SyncProps();
+            SaveQuest(QuestStage.Available,quests.Stage(mainTopic)); SyncProps();
             if(deliveryTopic){Open(Page.Play);Tell("약 꾸러미를 받았어요. 솔재마을로 가세요.");}
             else Open(Page.Menu);
             return;
@@ -379,7 +396,7 @@ public sealed partial class FerryGame
         levelBeforeClaim=fight.Hero.Level;
         if(quests.TurnIn(mainTopic,fight))
         {
-            SaveBook(); SyncProps(); RefreshHero(); Open(Page.Receipt);
+            SaveQuest(QuestStage.Ready,QuestStage.Complete); SyncProps(); RefreshHero(); Open(Page.Receipt);
             return;
         }
         Open(Page.Menu);

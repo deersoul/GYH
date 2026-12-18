@@ -19,8 +19,8 @@ sealed class CombatFeedback : MonoBehaviour
     int count;
     Camera cam;
     AudioSource audioBus;
-    readonly AudioClip[] sounds=new AudioClip[14];
-    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce}
+    readonly AudioClip[] sounds=new AudioClip[(int)Cue.Count];
+    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,Count}
     int cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
     float pause,shock,rollStart,impactTime;
     Vector3 dustOrigin;
@@ -61,6 +61,10 @@ sealed class CombatFeedback : MonoBehaviour
     void Play(Cue cue,float gain=1)
     {
         audioBus.PlayOneShot(sounds[(int)cue],gain*.75f);
+    }
+    public void QuestSound(bool completed)
+    {
+        Play(completed?Cue.QuestComplete:Cue.QuestAccept,completed?.86f:.74f);
     }
     public float Pause(float dt)
     {
@@ -204,7 +208,6 @@ sealed class CombatFeedback : MonoBehaviour
                     CryRing(mark,size,fire,.79f);
                     CryRing(mark,size*u,gold,.68f);
                     CryRing(mark,size*(.5f+.5f*u),f.Repeating?pool:fire,.54f);
-                    FloorRing(origin+up*1.62f,.48f+u*.88f,0,pool,.66f);
                 }
                 else
                 {

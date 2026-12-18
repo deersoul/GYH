@@ -137,6 +137,7 @@ public sealed partial class FerryGame
     }
     void ConfirmShrine()
     {
+        var before=quests.ShrineStage;
         if(!sanTalking && shrineTarget==ShrinePoint.Children && quests.ShrineNear(fight)==shrineTarget)
         {
             sanTalking=true;
@@ -145,7 +146,7 @@ public sealed partial class FerryGame
         }
         if(page==Page.ShrineReward || shrineTarget!=quests.ShrineNear(fight) || !quests.AdvanceShrine(fight))
         {Open(Page.Play);return;}
-        SaveBook();
+        SaveQuest(before,quests.ShrineStage);
         if(quests.Shrine==ShrineStep.Complete)
         {
             Open(Page.ShrineReward);

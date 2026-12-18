@@ -175,9 +175,10 @@ public sealed partial class FerryGame
         if(page==Page.GuestReward){Open(Page.Delivery);return true;}
         if(page==Page.Passage){BeginSailing();return true;}
         if(page!=Page.Delivery && page!=Page.RiverHost && page!=Page.Gilsang)return false;
+        var before=LightStage;
         if(quests.AdvanceLights(fight))
         {
-            SaveBook();
+            SaveQuest(before,LightStage);
             if(quests.CanSail){Open(Page.Passage);RefreshHero();return true;}
             Tell(AskHost?"나루 주막으로 가서 주모와 대화하세요.":"선착장 끝에서 등불을 켜세요.");
         }

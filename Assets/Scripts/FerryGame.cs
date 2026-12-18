@@ -932,6 +932,9 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckFloodScene(end);
         yield return CheckShrineScene(end);
         yield return CheckEchoScene(end);
+        if(acceptChecks!=10 || completeChecks!=10 || !feedback.Muted)
+        {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
+        Debug.Log("GYH quest cues: 10 accepts, 10 completions, effects muted");
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.

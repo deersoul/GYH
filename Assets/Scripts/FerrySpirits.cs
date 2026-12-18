@@ -109,12 +109,13 @@ public sealed partial class FerryGame
             ConfirmGuestClue();
             return;
         }
+        var before=quests.Flower;
         if(page!=Page.Soul || speakerId!=0 || !quests.AdvanceFlower(fight))
         {
             Open(Page.Play);
             return;
         }
-        SaveBook();
+        SaveQuest(before,quests.Flower);
         if(quests.Flower==QuestStage.Complete)Open(Page.Farewell);
         else
         {
