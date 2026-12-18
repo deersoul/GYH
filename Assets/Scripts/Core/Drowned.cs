@@ -36,6 +36,8 @@ namespace GYH
         public bool Training {get {return Targets!=null;}}
         public bool InRange {get {return Training && (Ground(Nearest())-Player.Position).Length<=6;}}
         public Encounter(bool withMobs=false,int totalXp=0,bool training=false)
+            :this(withMobs,totalXp,training,false){}
+        Encounter(bool withMobs,int totalXp,bool training,bool netFight)
         {
             if(training)
             {
@@ -48,7 +50,14 @@ namespace GYH
             StartingLevel=Hero.Level;
             Health=Hero.MaxHealth;
             // Three inside the opening seal and one approaching from the back.
-            Mobs=withMobs?new[]{
+            if(netFight)
+            {
+                Nets=true;
+                Spirit=0;
+                State=ActionState.Skirmish;
+                Mobs=new[]{new Drowned(-2.86f,50.08f,.55f),new Drowned(-5.55f,52.14f,1.94f)};
+            }
+            else Mobs=withMobs?new[]{
                 new Drowned(-1.82f,-1.59f,.48f),
                 new Drowned(.18f,-.66f,1.16f),
                 new Drowned(2.25f,-1.71f,1.71f),
@@ -139,12 +148,13 @@ namespace GYH
                     {
                         m.Ready=2.2f+i*.17f;
                         m.Splash=.26f;
-                        if((Player.Position-m.Strike).Length<=Drowned.Reach)
+                        if(Nets)Waves++;
+                        if((Player.Position-m.Strike).Length<=StrikeRadius)
                         {
                             if(Player.Evading){Dodge=.43f;Dodges++;}
                             else if(Hurt<=.08f)
                             {
-                                LastHurt=6;
+                                LastHurt=Nets?13:6;
                                 Health=Math.Max(0,Health-LastHurt);
                                 Hurt=.31f;
                                 if(Health==0){Enter(ActionState.Fallen,0);return;}
@@ -154,19 +164,26 @@ namespace GYH
                     continue;
                 }
                 V d=Player.Position-m.Position;
-                if(m.Ready<=0 && d.Length<=1.87f)
+                if(m.Ready<=0 && d.Length<=(Nets?3.18f:1.87f))
                 {
                     m.Strike=Player.Position;
-                    m.Warning=Drowned.Windup;
+                    m.Warning=WindupTime;
                     continue;
                 }
                 // Keep the spirits in separate lanes when they close on Soha.
-                V move=d.Unit*Movement.Clamp((d.Length-1.41f)*3,-1,1.22f+.12f*i);
+                V move=d.Unit*Movement.Clamp((d.Length-(Nets?2.19f:1.41f))*3,-1,1.22f+.12f*i);
                 for(int j=0;j<Mobs.Length;j++)
                 {
                     if(j==i || !Lives(j))continue;
                     V gap=m.Position-Mobs[j].Position;
-                    if(V.Dot(gap,gap)<1.44f)move+=gap.Unit*((1.2f-gap.Length)*4);
+                    float space=Nets?2.72f:1.2f;
+                    if(V.Dot(gap,gap)<space*space)move+=gap.Unit*((space-gap.Length)*4);
+                }
+                if(Nets)
+                {
+                    // Move in the flooded lane, sliding along houses instead of clamping to the original dock.
+                    m.Position=WillowBank.Slide(m.Position,m.Position+move*(1.29f*step),Player.SurvivorVisible);
+                    continue;
                 }
                 m.Position+=move*step;
                 m.Position.x=Movement.Clamp(m.Position.x,-6.7f,6.7f);

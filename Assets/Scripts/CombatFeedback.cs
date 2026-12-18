@@ -171,19 +171,34 @@ sealed class CombatFeedback : MonoBehaviour
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
-            float ratio=m.Hp/(float)Encounter.Drowned.MaxHp;
+            float ratio=m.Hp/(float)(f.Nets?Encounter.CrabHp:Encounter.Drowned.MaxHp);
             Vector3 top=origin+up*1.98f;
             Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
             Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
                 m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);
-            FloorRing(origin+up*.047f,.565f,0,pool,.38f);
+            FloorRing(origin+up*(f.Nets?.09f:.047f),f.Nets?.97f:.565f,0,pool,.38f);
             if(m.Warning>0 || m.Splash>0)
             {
-                float u=m.Warning>0?1-m.Warning/Encounter.Drowned.Windup:1;
+                float u=m.Warning>0?1-m.Warning/f.WindupTime:1;
                 Vector3 mark=P(m.Strike)+up*.091f;
-                float size=Encounter.Drowned.Reach/.84f;
+                float size=f.StrikeRadius/.84f;
                 FloorRing(mark,size,0,fire,.79f);
                 FloorRing(mark,size*u,0,gold,.68f);
+                if(f.Nets)
+                {
+                    // Tighten a glowing diamond mesh over the exact impact disc.
+                    float radius=f.StrikeRadius*u;
+                    for(int j=-3;j<=3;j++)
+                    {
+                        float d=.255f*j;
+                        float length=radius*Mathf.Sqrt(1-d*d);
+                        for(int k=0;k<2;k++)
+                        {
+                            Vector3 axis=Ring(k*1.5708f+.74f),side=Vector3.Cross(up,axis);
+                            Quad(mark+side*(d*radius),axis*length,side*.012f,fire,.21f+.32f*u,5);
+                        }
+                    }
+                }
                 if(m.Splash>0) Scatter(mark+up*.31f,.26f-m.Splash,.26f,pool,14,.91f);
             }
         }

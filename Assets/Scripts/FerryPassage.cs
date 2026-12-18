@@ -222,6 +222,8 @@ public sealed partial class FerryGame
             return true;
         }
         if(!motor.Willow || page!=Page.Play)return false;
+        if(fight.Nets){DrawLantern(s);DrawPotion(s);return true;}
+        FloodMarkers(s);
         s.Round(new Rect(514,26,252,49),18,inkBlue);
         s.Text(640,50,25,"버들마을",amber,true,true);
         if(quests.ByFerry(fight))Button(s,interact,(Application.isMobilePlatform?"":"F    ")+PierVerb,amber);

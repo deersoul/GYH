@@ -330,6 +330,7 @@ sealed partial class InnkeeperBody : MonoBehaviour
         weights.Clear();weights.TrimExcess();indices.Clear();indices.TrimExcess();
         Debug.Log("GYH innkeeper "+mesh.vertexCount+" vertices, "+bones.Count+" joints");
     }
+    public void WillowOutfit(int style){material.SetFloat("_Willow",style);}
     public void Spirit(float time,float fade)
     {
         material.SetFloat("_Spirit",fade);

@@ -318,6 +318,79 @@ static class Check
         }
         Console.WriteLine("PASS: 4 mobs, radius boundary, burn lock, enemy attack, both clear orders at 6 frame rates");
     }
+    static void WalkWillow(Encounter f,float x,float z)
+    {
+        V goal=new V(x,0,z);
+        for(int i=0;i<360;i++)
+        {
+            V d=goal-f.Player.Position;
+            if(d.Length<.09f)return;
+            V input=d.Unit.Turn(-f.Player.Yaw);
+            f.Explore(1f/60,input.x,input.z,false,false);
+        }
+        throw new Exception("Blocked willow lane at "+f.Player.Position.x+", "+f.Player.Position.z);
+    }
+    static void CheckFlood()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+                Hunt=QuestStage.Complete,Guest=QuestStage.Complete,Side=QuestStage.Ready,TotalXp=1610,Potions=18};
+            var f=new Encounter(false,q.TotalXp,true);
+            f.Player.Position=FerryQuests.Healer;
+            Require(!q.AdvanceFlood(f),"Willow locked");
+            q.Lights=CrossingStep.Complete;
+            Require(!q.AdvanceFlood(f),"other side of river");
+            f.Player.Position=FerryQuests.Pier;
+            Require(q.Land(f) && !q.AdvanceFlood(f),"ferry arrival");
+            WalkWillow(f,1.72f,45.7f);
+            Require(q.AdvanceFlood(f) && !q.AdvanceFlood(f),"healer once");
+            WalkWillow(f,1.72f,48.7f);
+            WalkWillow(f,4,49);
+            Require(!q.AdvanceFlood(f),"dark bowl");
+            f.LightLantern(true);
+            Require(q.AdvanceFlood(f) && !q.FoundSister && q.StartNets(f)==null,"bowl only");
+            WalkWillow(f,-.9f,51.6f);
+            f.LightLantern(false);
+            Require(!q.AdvanceFlood(f),"dark ribbon");
+            f.LightLantern(true);
+            Require(q.AdvanceFlood(f) && !q.AdvanceFlood(f),"ribbon once");
+            var a=q.StartNets(f);
+            Require(a!=null && a.Nets && a.Player.Willow && a.Alive==2 && !a.Lives(-1),"spawn two crabs");
+            for(int i=0;i<rate*10 && a.Alive==2;i++)a.Tick(dt,0,0,false,false,true,i==0,false);
+            q.Record(a);
+            Require(a.Alive==1 && q.NetsCleared!=0 && q.TotalXp==1655 && !q.FoundSister,"save one kill");
+            a.Health=1;
+            for(int i=0;i<12*rate && !a.Finished;i++)a.Tick(dt,0,0,false,false,false);
+            q.Record(a);
+            Require(a.State==ActionState.Fallen && !q.FoundSister,"defeat preserves quest");
+            var retry=q.StartNets(f);
+            Require(retry.Alive==1 && retry.Hero.Total==1655,"killed crab stays dead");
+            for(int i=0;i<rate*20 && !retry.Finished;i++)retry.Tick(dt,0,0,false,false,true,i%rate==0,i==0);
+            q.Record(retry);
+            Require(q.FoundSister && q.TotalXp==1700 && q.StartNets(f)==null,"find survivor");
+            f=new Encounter(false,q.TotalXp,true);
+            f.Player.Willow=true;
+            f.Player.Position=WillowBank.Landing;
+            WalkWillow(f,1.72f,46);
+            Require(!q.AdvanceFlood(f),"cannot skip survivor");
+            WalkWillow(f,1.72f,55.9f);
+            WalkWillow(f,.22f,56.05f);
+            Require(q.AdvanceFlood(f) && !q.AdvanceFlood(f),"sister report");
+            WalkWillow(f,1.72f,53);
+            WalkWillow(f,1.72f,46);
+            Require(q.AdvanceFlood(f) && !q.AdvanceFlood(f) && q.TotalXp==2050 && q.Potions==22,"payout once");
+            WalkWillow(f,-.9f,51.6f);
+            var hunt=q.StartNets(f);
+            Require(hunt.Alive==2,"optional hunt");
+            for(int i=0;i<rate*20 && !hunt.Finished;i++)hunt.Tick(dt,0,0,false,false,true,i%rate==0,i==0);
+            q.Record(hunt);
+            Require(q.Flood==FloodStep.Complete && q.Side==QuestStage.Ready && q.Potions==22 &&
+                q.TotalXp==2140,"repeat hunt gives only kill XP");
+        }
+        Console.WriteLine("PASS: Willow route, lantern, partial defeat, retry, single payout and repeat hunt at 6 rates");
+    }
     static void CheckLights()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -590,6 +663,7 @@ static class Check
     }
     static void Main()
     {
+        CheckFlood();
         CheckLights();
         CheckGuest();
         CheckFlower();

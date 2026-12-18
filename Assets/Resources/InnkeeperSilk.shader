@@ -14,7 +14,7 @@ Shader "GYH/InnkeeperSilk"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _Silks;
-            float _MirrorPass, _Sister, _Spirit, _SpiritTime;
+            float _MirrorPass, _Sister, _Willow, _Spirit, _SpiritTime;
             float4 _FabricMotion[192];
             struct App { float4 p:POSITION;float3 n:NORMAL;float3 uv:TEXCOORD0;float4 cloth:TEXCOORD1; };
             struct Data { float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 uv:TEXCOORD2; };
@@ -78,6 +78,14 @@ Shader "GYH/InnkeeperSilk"
                 if(kind==1)base=float3(.122,.048,.052)+silk*float3(.81,1.42,1.15);
                 if(_Sister>.5 && kind==0)base=float3(.09,.16,.34)+silk.g*float3(.38,.68,1.25);
                 if(_Sister>.5 && kind==1)base=float3(.34,.145,.052)+silk.r*float3(1.31,1.02,.61);
+                if(_Willow>.5)
+                {
+                    if(kind==0)base=_Willow<1.5?float3(.085,.3,.24)+silk.g*float3(.69,1.37,1.14):
+                        float3(.38,.061,.11)+silk.g*float3(1.45,.56,.36);
+                    if(kind==1)base=_Willow<1.5?float3(.123,.076,.21)+silk.r*float3(.84,.72,1.33):
+                        float3(.08,.148,.24)+silk.r*float3(.47,.92,1.09);
+                    if(kind==5)base=silk;
+                }
                 if(kind==2)base=silk*float3(1.08,1.11,1.14);
                 if(kind==3)base=silk*float3(1.23,1.31,1.28);
                 if(kind==4)base=float3(.88,.59,.226)+.36*gloss;

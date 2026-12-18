@@ -87,20 +87,21 @@ namespace GYH
             new V(17,0,56),new V(-18,0,47),new V(17,0,42),new V(-19,0,58)};
         public static readonly V[] Trees={
             new V(-4.1f,0,40),new V(7.42f,0,41),new V(-4,0,57),new V(12,0,53)};
-        static bool Blocked(V p)
+        static bool Blocked(V p,bool survivor)
         {
             if(p.z<39.45f || p.z>59.2f || Math.Abs(p.x)>14.5f)return true;
             if(p.z<44.5f && Math.Abs(p.x-Landing.x)>1.64f)return true;
+            if((p-FerryQuests.Healer).Length<.76f || (survivor && (p-FerryQuests.Survivor).Length<.76f))return true;
             foreach(V h in Houses)
                 if(Math.Abs(p.x-h.x)<2.68f && Math.Abs(p.z-h.z)<4.22f)return true;
             foreach(V tree in Trees)if((p-tree).Length<1.24f)return true;
             if(Math.Abs(p.z-43.85f)<.68f && Math.Abs(p.x-Landing.x)>1.28f)return true;
             return Math.Abs(p.z-53)<.72f && Math.Abs(Math.Abs(p.x-1)-2.49f)<.62f;
         }
-        public static V Slide(V old,V next)
+        public static V Slide(V old,V next,bool survivor=false)
         {
-            if(Blocked(new V(next.x,0,old.z)))next.x=old.x;
-            if(Blocked(next))next.z=old.z;
+            if(Blocked(new V(next.x,0,old.z),survivor))next.x=old.x;
+            if(Blocked(next,survivor))next.z=old.z;
             return next;
         }
         public static float CameraPitch(V origin,V behind)

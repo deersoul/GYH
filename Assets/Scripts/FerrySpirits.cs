@@ -36,6 +36,7 @@ public sealed partial class FerryGame
     void AnimateSpirits(float t,float dt)
     {
         soulInk.SetFloat("_Clock",t);
+        if(WillowActors(t,dt))return;
         int other=-1;
         for(int i=1;i<souls.Length;i++)if(apparitions[i].activeSelf)other=i;
         for(int j=0;j<2;j++)

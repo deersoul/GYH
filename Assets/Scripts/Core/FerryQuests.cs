@@ -161,6 +161,7 @@ namespace GYH
         public void Record(Encounter fight)
         {
             TotalXp=fight.Hero.Total;
+            if(fight.Nets){RecordNets(fight);return;}
             if(fight.Rescue)
             {
                 if(LightsUnlocked && Lights==CrossingStep.Defend && fight.State==ActionState.Cleared && fight.Alive==0)
