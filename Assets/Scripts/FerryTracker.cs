@@ -110,11 +110,11 @@ public sealed partial class FerryGame
     {
         // Most layouts have room for three full rows even above combat skills.
         float y=Mathf.Max(8,Mathf.Min(20,sightButton.y-202));
-        QuestStage main=quests.ShrineOpen?quests.ShrineStage:quests.CanSail?quests.FloodStage:quests.LightsUnlocked?LightStage:quests.GuestUnlocked?quests.Guest:quests.HuntUnlocked?quests.Hunt:quests.Stage(true);
+        QuestStage main=quests.EchoOpen?quests.EchoStage:quests.ShrineOpen?quests.ShrineStage:quests.CanSail?quests.FloodStage:quests.LightsUnlocked?LightStage:quests.GuestUnlocked?quests.Guest:quests.HuntUnlocked?quests.Hunt:quests.Stage(true);
         for(int rank=0;rank<4;rank++)
         {
             if(Priority(main)==rank)
-                y=Card(s,y,"메인",quests.ShrineOpen?FerryQuests.ShrineTitle:quests.CanSail?FerryQuests.FloodTitle:quests.LightsUnlocked?FerryQuests.LightsTitle:quests.GuestUnlocked?FerryQuests.GuestTitle:quests.HuntUnlocked?FerryQuests.HuntTitle:FerryQuests.Name(true,quests.SecondChapter),
+                y=Card(s,y,"메인",quests.EchoOpen?FerryQuests.EchoTitle:quests.ShrineOpen?FerryQuests.ShrineTitle:quests.CanSail?FerryQuests.FloodTitle:quests.LightsUnlocked?FerryQuests.LightsTitle:quests.GuestUnlocked?FerryQuests.GuestTitle:quests.HuntUnlocked?FerryQuests.HuntTitle:FerryQuests.Name(true,quests.SecondChapter),
                     main,Goal(true),amber);
             if(Priority(quests.Side)==rank)
                 y=Card(s,y,"서브",FerryQuests.Name(false),quests.Side,Goal(false),jade);

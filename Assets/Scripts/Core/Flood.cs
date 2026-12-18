@@ -86,8 +86,8 @@ namespace GYH
     {
         public bool Nets {get;private set;}
         public const int CrabHp=56,CrabXp=45;
-        public float StrikeRadius {get {return Nets?2.08f:Drowned.Reach;}}
-        public float WindupTime {get {return Nets?1.16f:Drowned.Windup;}}
+        public float StrikeRadius {get {return EchoFight?1.91f:Nets?2.08f:Drowned.Reach;}}
+        public float WindupTime {get {return EchoFight?(Repeating?.81f:1.11f):Nets?1.16f:Drowned.Windup;}}
         public static readonly V NetStart=new V(.54f,0,50.83f);
 
         public static Encounter NetCrabs(int xp,int health,int defeated)

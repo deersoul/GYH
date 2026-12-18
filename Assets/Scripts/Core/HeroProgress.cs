@@ -43,7 +43,7 @@ namespace GYH
 
         void RewardKill(int id)
         {
-            GrantExperience(Nets?CrabXp:Tiger?HeroProgress.TigerXp:id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
+            GrantExperience(EchoFight?EchoKillXp:Nets?CrabXp:Tiger?HeroProgress.TigerXp:id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
         }
         internal void GrantExperience(int amount)
         {

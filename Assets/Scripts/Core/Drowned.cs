@@ -37,7 +37,7 @@ namespace GYH
         public bool InRange {get {return Training && (Ground(Nearest())-Player.Position).Length<=6;}}
         public Encounter(bool withMobs=false,int totalXp=0,bool training=false)
             :this(withMobs,totalXp,training,false){}
-        Encounter(bool withMobs,int totalXp,bool training,bool netFight)
+        Encounter(bool withMobs,int totalXp,bool training,bool netFight,bool echoFight=false)
         {
             if(training)
             {
@@ -50,7 +50,14 @@ namespace GYH
             StartingLevel=Hero.Level;
             Health=Hero.MaxHealth;
             // Three inside the opening seal and one approaching from the back.
-            if(netFight)
+            if(echoFight)
+            {
+                EchoFight=true;
+                Spirit=0;
+                State=ActionState.Skirmish;
+                Mobs=new[]{new Drowned(0,0,.72f){Position=Hill.Ground(0,76.48f),Hp=EchoHp}};
+            }
+            else if(netFight)
             {
                 Nets=true;
                 Spirit=0;

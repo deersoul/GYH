@@ -125,10 +125,10 @@ public sealed partial class FerryGame
     void ConfirmFlood()
     {
         if(page==Page.FloodReward || floodTarget!=quests.FloodNear(fight)){Open(Page.Play);return;}
-        if(floodTarget==FloodTarget.Nest){StartNets(quests.StartNets(fight));return;}
+        if(floodTarget==FloodTarget.Nest){StartWillowBattle(quests.StartNets(fight));return;}
         if(!quests.AdvanceFlood(fight)){Open(Page.Play);return;}
         SaveBook();
-        if(quests.Flood==FloodStep.Fight){StartNets(quests.StartNets(fight));return;}
+        if(quests.Flood==FloodStep.Fight){StartWillowBattle(quests.StartNets(fight));return;}
         if(quests.Flood==FloodStep.Complete)
         {
             Open(Page.FloodReward);
@@ -208,7 +208,7 @@ public sealed partial class FerryGame
         else if(floodTarget==FloodTarget.Nest || floodTarget==FloodTarget.Ribbon)
             s.Text(626,469,19,"그물귀 한 마리당 경험치 "+Encounter.CrabXp,jade);
     }
-    void StartNets(Encounter next)
+    void StartWillowBattle(Encounter next)
     {
         if(next==null){Open(Page.Play);return;}
         village=portrait=inspectKeeper=false;
@@ -219,7 +219,7 @@ public sealed partial class FerryGame
     }
     void RetryNets()
     {
-        StartNets(Encounter.NetCrabs(quests.TotalXp,0,quests.Flood==FloodStep.Fight?quests.NetsCleared:0));
+        StartWillowBattle(Encounter.NetCrabs(quests.TotalXp,0,quests.Flood==FloodStep.Fight?quests.NetsCleared:0));
     }
     bool EndNetsIfNeeded()
     {
@@ -256,7 +256,8 @@ public sealed partial class FerryGame
     }
     void FloodMarkers(StoryCanvas s)
     {
-        if(quests.ShrineOpen)ShrineMarkers(s);
+        if(quests.EchoOpen)EchoMarkers(s);
+        else if(quests.ShrineOpen)ShrineMarkers(s);
         else Card(s,20,"메인",FerryQuests.FloodTitle,quests.FloodStage,FloodGoal(),amber);
         FloodStep step=quests.Flood;
         if(step==FloodStep.Offer || step==FloodStep.Report || (motor.Position-FerryQuests.Healer).Length<2.26f)
@@ -267,7 +268,7 @@ public sealed partial class FerryGame
         if(!quests.ShrineOpen && (step==FloodStep.Find || quests.FoundSister && (motor.Position-FerryQuests.Survivor).Length<5))
             ResidentMark(s,FerryQuests.Survivor,"다래",step==FloodStep.Find?"!":"");
         FloodTarget target=quests.FloodNear(fight);
-        if(quests.ShrineNear(fight)!=ShrinePoint.None || target==FloodTarget.None || quests.ByFerry(fight))return;
+        if(quests.EchoNear(fight)!=EchoPoint.None || quests.ShrineNear(fight)!=ShrinePoint.None || target==FloodTarget.None || quests.ByFerry(fight))return;
         string verb=target==FloodTarget.Healer?"채령과 대화":target==FloodTarget.Survivor?"다래와 대화":
             target==FloodTarget.Nest?"그물 살펴보기":!fight.LanternLit?"등불 켜기":target==FloodTarget.Bowl?"죽그릇 살펴보기":"붉은 천 살펴보기";
         Button(s,interact,(Application.isMobilePlatform?"":"F    ")+verb,amber);

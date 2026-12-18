@@ -157,7 +157,8 @@ namespace GYH
                 if(State==ActionState.Skirmish && Spirit>0 &&
                     (Alive==0 || toGhost.Length<=5 || Spirit<MaxSpirit || (aiming && target<0)))
                     Enter(ActionState.Pursuit,0);
-                if(Mobs.Length>0) TickMobs(step);
+                if(EchoFight)TickEcho(step);
+                else if(Mobs.Length>0) TickMobs(step);
                 if(Finished)return;
                 if(cast && !TigerHidden && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {

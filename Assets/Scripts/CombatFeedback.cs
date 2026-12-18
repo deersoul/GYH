@@ -160,6 +160,23 @@ sealed class CombatFeedback : MonoBehaviour
         return target+up*(id<0?1.49f+.05f*Mathf.Sin(2.9f*f.Time):.92f+.079f*Mathf.Sin(id*1.92f+f.Time*2.75f))
             +toward*(id<0?.445f:.34f);
     }
+    // Project the warning circle onto both the incline and the level courtyard.
+    void CryRing(Vector3 p,float r,Color tint,float opacity)
+    {
+        if(r<.001f)return;
+        float cut=Mathf.Clamp(72.5f,p.z-r,p.z+r);
+        for(int i=0;i<2;i++)
+        {
+            float lo=i==0?p.z-r:cut,hi=i==0?cut:p.z+r;
+            if(hi-lo<.001f || count>=Capacity)continue;
+            float y0=Hill.Height(lo)+.142f,y1=Hill.Height(hi)+.142f;
+            int n=count*4;
+            Quad(new Vector3(p.x,(y0+y1)*.5f,(lo+hi)*.5f),Vector3.right*r,
+                new Vector3(0,(y1-y0)*.5f,(hi-lo)*.5f),tint,opacity,3);
+            uv[n].y=uv[n+1].y=(lo-p.z)/r;
+            uv[n+2].y=uv[n+3].y=(hi-p.z)/r;
+        }
+    }
     void DrownedEffects(Encounter f)
     {
         for(int i=0;i<f.Mobs.Length;i++)
@@ -171,8 +188,8 @@ sealed class CombatFeedback : MonoBehaviour
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
-            float ratio=m.Hp/(float)(f.Nets?Encounter.CrabHp:Encounter.Drowned.MaxHp);
-            Vector3 top=origin+up*1.98f;
+            float ratio=m.Hp/(float)(f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:Encounter.Drowned.MaxHp);
+            Vector3 top=origin+up*(f.EchoFight?2.88f:1.98f);
             Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
             Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
                 m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);
@@ -182,8 +199,18 @@ sealed class CombatFeedback : MonoBehaviour
                 float u=m.Warning>0?1-m.Warning/f.WindupTime:1;
                 Vector3 mark=P(m.Strike)+up*.091f;
                 float size=f.StrikeRadius/.84f;
-                FloorRing(mark,size,0,fire,.79f);
-                FloorRing(mark,size*u,0,gold,.68f);
+                if(f.EchoFight)
+                {
+                    CryRing(mark,size,fire,.79f);
+                    CryRing(mark,size*u,gold,.68f);
+                    CryRing(mark,size*(.5f+.5f*u),f.Repeating?pool:fire,.54f);
+                    FloorRing(origin+up*1.62f,.48f+u*.88f,0,pool,.66f);
+                }
+                else
+                {
+                    FloorRing(mark,size,0,fire,.79f);
+                    FloorRing(mark,size*u,0,gold,.68f);
+                }
                 if(f.Nets)
                 {
                     // Tighten a glowing diamond mesh over the exact impact disc.

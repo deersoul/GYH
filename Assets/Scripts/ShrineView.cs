@@ -54,7 +54,7 @@ public sealed partial class FerryGame
     }
     void SyncShrine()
     {
-        bool active=motor.Willow && village && quests.ShrineOpen && page!=Page.Sailing;
+        bool active=motor.Willow && (village || fight.EchoFight) && quests.ShrineOpen && page!=Page.Sailing;
         if(!prints)
         {
             if(!active)return;
@@ -65,7 +65,7 @@ public sealed partial class FerryGame
         DisplayHill(folded,lit && quests.Shrine==ShrineStep.Trail && fight.Reveals(Hill.Boat));
         DisplayHill(lamps[0],active && quests.WestLit);
         DisplayHill(lamps[1],active && quests.EastLit);
-        bool show=active && quests.Shrine>=ShrineStep.Children;
+        bool show=active && village && quests.Shrine>=ShrineStep.Children;
         motor.ChildrenHome=show && quests.Shrine>=ShrineStep.Report && descent<=0;
         if(show && !children[0])SetupChildren();
         if(!children[0])return;

@@ -330,6 +330,65 @@ static class Check
         }
         throw new Exception("Blocked willow lane at "+f.Player.Position.x+", "+f.Player.Position.z);
     }
+    static void CheckEcho()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+                Hunt=QuestStage.Complete,Guest=QuestStage.Complete,Side=QuestStage.Ready,
+                Lights=CrossingStep.Complete,TotalXp=2450,Potions=26,Across=true,Flood=FloodStep.Complete,
+                Shrine=ShrineStep.Report};
+            var f=new Encounter(false,q.TotalXp,true);
+            f.Player.Willow=f.Player.SurvivorVisible=f.Player.ChildrenHome=true;
+            f.Player.Position=new V(1.5f,0,56.45f);
+            Require(!q.AdvanceEcho(f),"shrine before echoes");
+            q.Shrine=ShrineStep.Complete;
+            Require(q.AdvanceEcho(f) && !q.AdvanceEcho(f),"accept echo once");
+            WalkWillow(f,1.64f,61);
+            WalkWillow(f,.4f,72);
+            WalkWillow(f,.4f,76.78f);
+            Require(!q.AdvanceEcho(f),"dark chime");
+            f.LightLantern(true);
+            Require(q.AdvanceEcho(f) && !q.AdvanceEcho(f),"investigate chime once");
+            float x=rate>=60?1.44f:-1.44f;
+            WalkWillow(f,x,74.7f);
+            Require(q.AdvanceEcho(f) && !q.AdvanceEcho(f) && q.Echo==EchoStep.Listen,"no duplicate voices");
+            WalkWillow(f,-x,74.7f);
+            Require(q.AdvanceEcho(f) && q.Echo==EchoStep.Choose,"both voices");
+            WalkWillow(f,1.44f,74.7f);
+            Require(!q.AdvanceEcho(f) && q.StartEcho(f)==null && q.Echo==EchoStep.Choose,"wrong seal");
+            WalkWillow(f,-1.44f,74.7f);
+            f.LightLantern(false);
+            Require(!q.AdvanceEcho(f),"light required to seal");
+            f.LightLantern(true);
+            Require(q.AdvanceEcho(f) && q.Echo==EchoStep.Battle,"seal west");
+            var lose=q.StartEcho(f);
+            for(int i=0;i<rate*30 && !lose.Finished;i++)lose.Tick(dt,0,0,false,false,false);
+            q.Record(lose);
+            Require(lose.State==ActionState.Fallen && q.Echo==EchoStep.Battle && q.TotalXp==2450,"loss and retry");
+            var win=q.StartEcho(f);
+            for(int i=0;i<rate*4 && win.Waves<1;i++)win.Tick(dt,0,0,false,false,false);
+            V first=win.Mobs[0].Strike;
+            int hp=win.Health;
+            for(int i=0;i<rate*2 && win.Waves<2;i++)win.Tick(dt,1,0,false,i==0,false);
+            Require(win.Waves==2 && hp==win.Health && (win.Mobs[0].Strike-first).Length<.001f,"repeat at first mark");
+            for(int i=0;i<rate*30 && !win.Finished;i++)win.Tick(dt,0,0,false,false,true,false,i==0);
+            q.Record(win);
+            Require(q.Echo==EchoStep.Farewell && q.TotalXp==2630 && q.StartEcho(f)==null,"one kill");
+            f=new Encounter(false,q.TotalXp,true);
+            f.Player.Willow=f.Player.SurvivorVisible=f.Player.ChildrenHome=true;
+            f.Player.Position=Hill.Ground(0,76.5f);
+            f.LightLantern(true);
+            Require(q.AdvanceEcho(f) && q.EchoStage==QuestStage.Ready,"hear mother");
+            WalkWillow(f,0,62);
+            WalkWillow(f,1.67f,59.3f);
+            WalkWillow(f,1.67f,57);
+            Require(q.AdvanceEcho(f) && !q.AdvanceEcho(f) && q.TotalXp==3080 && q.Potions==31 &&
+                q.Side==QuestStage.Ready && q.Shrine==ShrineStep.Complete,"one echo payout");
+        }
+        Console.WriteLine("PASS: echo clue order, wrong seal, defeat, two pulses, dodge, retry and payout at six rates");
+    }
     static void CheckShrine()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -714,6 +773,7 @@ static class Check
     {
         CheckFlood();
         CheckShrine();
+        CheckEcho();
         CheckLights();
         CheckGuest();
         CheckFlower();

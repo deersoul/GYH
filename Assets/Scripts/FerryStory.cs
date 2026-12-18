@@ -23,7 +23,7 @@ public sealed partial class FerryGame
         if(!smokeTest && frameRun==null) StoreBook(BookKey,quests);
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -191,9 +191,10 @@ public sealed partial class FerryGame
     bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward || page==Page.GuestReward;}}
     V Speaker {get {return WithSoul?souls[speakerId]:VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
     bool InspectingItem {get {return page==Page.Letter || page==Page.Bell;}}
-    bool Talking {get {return ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    bool Talking {get {return EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
+        if(EchoTalk){EchoCamera();return;}
         if(ShrineTalk){ShrineCamera();return;}
         if(FloodTalk){FloodCamera();return;}
         if(WithSoul){SoulCamera();return;}
@@ -291,7 +292,13 @@ public sealed partial class FerryGame
     void Interact()
     {
         if(quests.ByFerry(fight)){InteractFerry();return;}
-        if(motor.Willow){if(quests.ShrineNear(fight)!=ShrinePoint.None)VisitShrine();else VisitFlood();return;}
+        if(motor.Willow)
+        {
+            if(quests.EchoNear(fight)!=EchoPoint.None)VisitEcho();
+            else if(quests.ShrineNear(fight)!=ShrinePoint.None)VisitShrine();
+            else VisitFlood();
+            return;
+        }
         if(TrySpirit())return;
         Landmark near=quests.Nearby(motor.Position);
         if(near==Landmark.Inn){Open(AskHost?Page.RiverHost:Page.Menu);return;}
@@ -327,6 +334,7 @@ public sealed partial class FerryGame
     }
     void Confirm()
     {
+        if(EchoTalk){ConfirmEcho();return;}
         if(ShrineTalk){ConfirmShrine();return;}
         if(FloodTalk){ConfirmFlood();return;}
         if(ConfirmLights())return;
@@ -419,11 +427,12 @@ public sealed partial class FerryGame
         }
         if(fight.Finished)
         {
-            if(fight.Rescue || fight.Nets)
+            if(fight.Rescue || fight.Nets || fight.EchoFight)
             {
                 if(f || Input.GetKeyDown(KeyCode.R) || Pressed(interact))
                 {
-                    if(fight.Nets)RetryNets();else StartAmbush();
+                    if(fight.EchoFight)StartWillowBattle(Encounter.EchoCourt(quests.TotalXp,0));
+                    else if(fight.Nets)RetryNets();else StartAmbush();
                 }
                 else if(esc || enter || Pressed(exitAmbush))Scene(true);
                 return true;
@@ -446,7 +455,7 @@ public sealed partial class FerryGame
         {
             if(Input.GetKeyDown(KeyCode.I)){StartOpening(true);return true;}
             if(!motor.Rolling && (f || Pressed(interact)) &&
-                (quests.ByFerry(fight) || quests.ShrineNear(fight)!=ShrinePoint.None || quests.FloodNear(fight)!=FloodTarget.None || quests.Nearby(motor.Position)!=Landmark.None || CloseSoul()>=0 || quests.AtShoes(fight) || quests.AtBell(fight)))
+                (quests.ByFerry(fight) || quests.EchoNear(fight)!=EchoPoint.None || quests.ShrineNear(fight)!=ShrinePoint.None || quests.FloodNear(fight)!=FloodTarget.None || quests.Nearby(motor.Position)!=Landmark.None || CloseSoul()>=0 || quests.AtShoes(fight) || quests.AtBell(fight)))
             {Interact();return true;}
         }
         if(!village && Input.GetKeyDown(KeyCode.B) && fight.State==ActionState.Waiting)
@@ -513,7 +522,7 @@ public sealed partial class FerryGame
     void QuestButton(StoryCanvas s,int row,string title)
     {
         bool menu=page==Page.Menu;
-        bool main=menu?row==1:ShrineTalk || FloodTalk || GuestDialogue || (!WithSoul && !InspectingItem && (page==Page.Knot || VisitingYeoni || mainTopic));
+        bool main=menu?row==1:EchoTalk || ShrineTalk || FloodTalk || GuestDialogue || (!WithSoul && !InspectingItem && (page==Page.Knot || VisitingYeoni || mainTopic));
         Rect r=row==1?primary:secondary;
         bool down=heldRow==row && insideRow;
         bool hot=focusedRow==row || (!Application.isMobilePlatform && r.Contains(s.Local(Input.mousePosition)));
@@ -555,6 +564,7 @@ public sealed partial class FerryGame
     }
     string Goal(bool main)
     {
+        if(main && quests.EchoOpen)return EchoGoal();
         if(main && quests.ShrineOpen)return ShrineGoal();
         if(main && quests.CanSail)return FloodGoal();
         if(main && quests.LightsUnlocked)return LightGoal();
@@ -588,7 +598,7 @@ public sealed partial class FerryGame
     void TalkArt(StoryCanvas s)
     {
         bool knotPage=page==Page.Knot;
-        var tip=s.Project(ShrineTalk?ShrineFocus:FloodTalk?FloodFocus:RiverTalk?GilsangPoint:knotPage?World(guide.Face):World(Speaker)+Vector3.up*1.62f);
+        var tip=s.Project(EchoTalk?EchoFocus:ShrineTalk?ShrineFocus:FloodTalk?FloodFocus:RiverTalk?GilsangPoint:knotPage?World(guide.Face):World(Speaker)+Vector3.up*1.62f);
         if(ShrineTalk && shrineTarget==ShrinePoint.Children){tip.x=sanTalking?392:198;tip.y=sanTalking?215:154;}
         else if(!knotPage)tip.y+=56;
         float tx=Mathf.Min(tip.x+(knotPage?53:93),558);
@@ -597,10 +607,15 @@ public sealed partial class FerryGame
         Color body=new Color(.037f,.076f,.101f,1);
         s.Round(new Rect(582,68,587,546),24,body);
         s.Triangle(new Vector2(tx+8,tip.y),new Vector2(621,187),new Vector2(621,248),body);
-        s.Text(626,113,20,ShrineTalk?ShrineSpeaker:FloodTalk?FloodSpeaker:RiverTalk?"선착장    /    길상":knotPage?"선착장    /    윤소하":VisitingYeoni?"솔재마을    /    연이":"나루 주막    /    주모",amber);
+        s.Text(626,113,20,EchoTalk?EchoSpeaker:ShrineTalk?ShrineSpeaker:FloodTalk?FloodSpeaker:RiverTalk?"선착장    /    길상":knotPage?"선착장    /    윤소하":VisitingYeoni?"솔재마을    /    연이":"나루 주막    /    주모",amber);
         string title,a,b,c,action;
         var stage=quests.Stage(mainTopic);
-        if(ShrineTalk)
+        if(EchoTalk)
+        {
+            title=FerryQuests.EchoTitle;
+            EchoBriefing(s,out a,out b,out c,out action);
+        }
+        else if(ShrineTalk)
         {
             title=FerryQuests.ShrineTitle;
             ShrineBriefing(s,out a,out b,out c,out action);
@@ -742,7 +757,7 @@ public sealed partial class FerryGame
         QuestButton(s,1,action);
         if(page!=Page.Receipt)
         {
-            string back=ShrineTalk || FloodTalk?"닫기":knotPage?"돌아가기":page==Page.Menu || VisitingYeoni || RiverTalk || page==Page.RiverHost?"대화 끝내기":"목록으로";
+            string back=EchoTalk || ShrineTalk || FloodTalk?"닫기":knotPage?"돌아가기":page==Page.Menu || VisitingYeoni || RiverTalk || page==Page.RiverHost?"대화 끝내기":"목록으로";
             Button(s,leave,(Application.isMobilePlatform?"":"Esc    ")+back,paper);
         }
     }
