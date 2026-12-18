@@ -4,7 +4,7 @@ namespace GYH
     {
         void ValeScenery()
         {
-            for(int i=-18;i<18;i++)Meadow(new V(i,0,-144),new V(i+1,0,-144),new V(0,0,-186));
+            for(int i=-31;i<18;i++)Meadow(new V(i,0,-144),new V(i+1,0,-144),new V(0,0,-186));
             Patch(new V(16.6f,.013f,-187),new V(29,.013f,-187),new V(29,.013f,-143),new V(16.6f,.013f,-143),0x14446c,Fabric.Water);
             V center=new V(0,0,-164);
             for(int i=0;i<64;i++)
@@ -12,13 +12,20 @@ namespace GYH
                 V a=center+Ring(i*Pi/32)*41,b=center+Ring((i+1)*Pi/32)*41;
                 Patch(a-Up*3,b-Up*3,b+Up*30,a+Up*30,0x183244,Fabric.Shore,i/20f,0,(i+1)/20f,1);
                 material=Fabric.Granite;
-                Oval(center+Ring(i*Pi/32)*30,6,Rand(4,11),7,0x313d51,7,3);
+                Oval(center+Ring(i*Pi/32)*38,6,Rand(4,11),7,0x313d51,7,3);
             }
-            for(int i=0;i<265;i++)
+            // Keep a clear bend for the tracks and frame the abandoned house with bamboo.
+            for(int i=0;i<384;i++)
             {
-                V p=new V(Rand(-24,24),0,Rand(-191,-138));
-                if((p.x>16 && p.x<23) || (p.z> -185 && p.z< -144 && p.x> -17 && p.x<17 &&
-                    (p.x> -13 || p.z> -151) && !(p.x>1 && p.x<4 && p.z< -153 && p.z> -163)))continue;
+                V p=new V(Rand(-34,24),0,Rand(-191,-138));
+                if(i<265 && ((p.x>16 && p.x<23) || (p.z> -185 && p.z< -144 && p.x> -30 && p.x<17 &&
+                    (p.x> -14 || p.x< -16 || (p.z> -154 && p.z< -149)) && !(p.x>1 && p.x<4 && p.z< -153 && p.z> -163))))continue;
+                if(i>=265)
+                {
+                    int bank=i%3;
+                    p=bank==0?new V(Rand(-31,-29),0,Rand(-185,-149)):
+                        bank==1?new V(Rand(-30,-15),0,Rand(-185,-181)):new V(Rand(-17,-14),0,Rand(-180,-155));
+                }
                 float h=Rand(5,10);
                 material=Fabric.Boundary;
                 V axis=Up+Right*Rand(-.11f,.11f)+North*Rand(-.12f,.12f);
@@ -50,13 +57,20 @@ namespace GYH
             }
             for(int i=0;i<435;i++)
             {
-                V p=new V(Rand(-17,17),0,Rand(-185,-145));
+                V p=new V(Rand(-30,17),0,Rand(-185,-145));
                 if((p-MistVale.Court).Length>5 && System.Math.Abs(p.x)>2)Grass(p,i);
             }
-            Shrine(MistVale.Shrine-North*1.26f,0x982239);
-            for(int j=0;j<2;j++)
+            for(int i=0;i<46;i++)
             {
-                V p=(j==0?MistVale.Elder:MistVale.Ribbon)-North*3.6f;
+                V p=i<23?new V(-29.6f,0,-150-i*1.47f):new V(-30+(i-23)*.69f,0,-181.3f);
+                material=Fabric.Granite;
+                Oval(p,Rand(.71f,1.63f),Rand(.72f,2.6f),Rand(.71f,1.41f),0x3a4557,9,4);
+            }
+            Shrine(MistVale.Shrine-North*1.26f,0x982239);
+            for(int j=0;j<4;j++)
+            {
+                V p=j==3?Hollow.House:(j==0?MistVale.Elder:j==2?Hollow.Shoe:MistVale.Ribbon)-North*3.6f;
+                bool intact=j==0 || j==2;
                 material=Fabric.Granite;
                 Box(p,6.45f,.48f,3.31f,0x60656a);
                 material=Fabric.Wood;
@@ -65,7 +79,7 @@ namespace GYH
                 {
                     V beam=p+Right*k;
                     Tube(beam+North,beam+North+Up*2.82f,.116f,.1f,0x67382c);
-                    if(j==0 && k!=0 && k!=3)
+                    if(intact && k!=0 && k!=3)
                     {
                         material=Fabric.Paper;
                         Box(beam+North*.92f+Up*1.55f+Right*.5f,.94f,1.69f,.04f,0xffbc66);
@@ -78,11 +92,11 @@ namespace GYH
                 material=Fabric.Plain;
                 for(int k=-20;k<=20;k++)for(int d=-1;d<=1;d+=2)
                 {
-                    if(j==1 && k> -6 && k<8)continue;
+                    if(!intact && k> -6 && k<8)continue;
                     Tube(p+Right*(k*.177f)+North*(d*1.88f)+Up*(2.83f+.00089f*k*k),
                         p+Right*(k*.159f)+Up*3.91f,.147f,.115f,k%2==0?0x243141:0x435164,6);
                 }
-                if(j==0)for(int d=-1;d<=1;d+=2)Lamp(p+Right*(d*1.48f)+North*1.67f+Up*1.91f,.81f);
+                if(intact)for(int d=-1;d<=1;d+=2)Lamp(p+Right*(d*1.48f)+North*1.67f+Up*1.91f,.81f);
             }
         }
     }
@@ -135,7 +149,7 @@ namespace GYH
                 Box(Up*1.22f+North*.05f,.048f,1.2f,.023f,0x841b14);
                 return;
             }
-            if(id>=7)
+            if(id>=7 && id!=9)
             {
                 material=Fabric.Light;
                 if(id==7)for(int i=-1;i<=1;i+=2)Tube(Up*.69f,Up*.16f+Right*(i*.2f),.099f,.065f,0xff2734,6);
@@ -145,7 +159,8 @@ namespace GYH
                 return;
             }
             bool boss=id==4,wood=id==3;
-            int robe=boss?0x181929:id==2?0xcbd2cb:id==1?0x524635:0x31414b;
+            bool lost=id==9;
+            int robe=lost?0x45263c:boss?0x181929:id==2?0xcbd2cb:id==1?0x524635:0x31414b;
             material=wood?Fabric.Wood:Fabric.Plain;
             if(wood)
             {
@@ -182,6 +197,20 @@ namespace GYH
                             j==0?0xcc4a26:0x997352,6,3);
                     }
                 }
+                if(lost)
+                {
+                    material=Fabric.Straw;
+                    Tube(Up*1.92f,Up*2.23f,.48f,.064f,0x6b5143,19);
+                    Tube(Up*1.89f,Up*1.93f,.49f,.48f,0x372327,19);
+                    for(int l=-2;l<=2;l++)
+                    {
+                        V q=Up*1.52f+Right*(l*.09f)+North*.31f;
+                        material=Fabric.Ribbon;
+                        Box(q,.071f,.44f,.018f,0x942f21);
+                        material=Fabric.Light;
+                        for(int j=0;j<4;j++)Box(q+Up*(.085f-.06f*j)+North*.011f,.045f,.013f,.008f,0xffb25b);
+                    }
+                }
                 if(id==2)
                     for(int j=0;j<12;j++)Tube(Up*1.82f+Ring(j*.52f)*.18f,Up*.59f+Ring(j*.52f)*.385f,.064f,.009f,0x191523,5);
                 if(id==1){material=Fabric.Granite;Oval(Up*1.51f-North*.37f,.48f,.66f,.395f,0x70625b,9,7);}
@@ -200,7 +229,7 @@ namespace GYH
                     Tube(a+North*.08f-Up*.064f,a+North*.054f-Up*.122f,.014f,.009f,0xa2988a,6);
                 }
                 material=Fabric.Light;
-                Tube(Up*1.718f+x*.052f+North*(wood?.37f:.204f),Up*1.749f+x*.162f+North*(wood?.34f:.167f),.021f,.008f,boss?0xff3118:0x66f6ed);
+                Tube(Up*1.718f+x*.052f+North*(wood?.37f:.204f),Up*1.749f+x*.162f+North*(wood?.34f:.167f),.021f,.008f,boss || lost?0xff3118:0x66f6ed);
                 if(boss)
                 {
                     material=Fabric.Metal;

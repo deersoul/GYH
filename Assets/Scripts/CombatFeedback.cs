@@ -225,8 +225,8 @@ sealed class CombatFeedback : MonoBehaviour
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
-            float ratio=m.Hp/(float)(f.Trial?(i==0?Encounter.WardenHp:Encounter.SealHp):f.Player.Vale?MistVale.Health[i]:f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
-            Vector3 top=origin+up*(f.Trial && i==0?3.53f:f.Player.Vale && i==3?2.41f:f.Player.Vale?2.08f:f.EchoFight?2.88f:1.98f);
+            float ratio=m.Hp/(float)(f.Trial?(i==0?Encounter.WardenHp:Encounter.SealHp):f.Player.Vale?Hollow.Strength(i):f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
+            Vector3 top=origin+up*(f.Trial && i==0?3.53f:f.Player.Vale && (i==3 || i>=Hollow.First)?(i==8?2.68f:2.41f):f.Player.Vale?2.08f:f.EchoFight?2.88f:1.98f);
             Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
             Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
                 m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);

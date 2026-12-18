@@ -51,13 +51,14 @@ public sealed partial class FerryGame
             new Speech("월령","나도 몰라. 등불을 두고 유천역으로 가는 뒷모습만 봤어."),
             new Speech(HeroName,"그럼 제가 직접 가서 여쭤볼게요. 유천역은 어디에 있죠?"),
             new Speech("월령","소하야. 유천역은 열두 해 전에 사라졌어.","네가 다시 숨을 쉬기 시작한 바로 그날 밤에.")},
-        new[]{new Speech(HeroName,"주모님이 그날 일을 기억하고 계셔.","유천역에 대해 여쭤봐야겠어.")}
+        new[]{new Speech(HeroName,"주모님한테 유천역 얘길 여쭤봐야겠어.","잠깐, 누가 월령 어르신을 부르는데?")}
     };
     static readonly string[] ledgerActions={"의뢰 수락","기억 찾기","댕기 챙기기","버선 챙기기","명부지기와 전투","다시 도전","보상 받기","대화 끝내기"};
     Speech[] LedgerLines=>ledgerLines[(int)reading];
     bool Flashback=>LedgerTalk && verse==1 && reading>=LedgerStep.Ribbon && reading<=LedgerStep.Shard;
     string LedgerGoal()
     {
+        if(quests.MissingOpen)return MissingGoal();
         if(quests.Across)return OldPier.BeyondBank(motor.Position)?"물길을 따라 버들마을로 돌아가기":"선착장에서 배 타고 주막으로";
         if(LedgerOffer)return "주모에게 검은 부적 보여주기";
         if(!motor.Vale)return "솔재 숲 끝에서 안개골로 이동";
@@ -83,6 +84,7 @@ public sealed partial class FerryGame
         V at=trial?MistVale.Court+new V(0,0,3.2f):MistVale.Exit-new V(0,0,3);
         fight=Encounter.ValeFight(quests.TotalXp,at,retry?0:fight.Health,trial);
         fight.LightLantern(!trial && lit);
+        quests.RestoreLost(fight);
         noticeTime=0;
         Open(Page.Play);RefreshHero();SaveBook();
     }
@@ -174,8 +176,9 @@ public sealed partial class FerryGame
             if(quests.Ledger!=LedgerStep.Complete && fight.LanternLit)
                 Mark(s,quests.LedgerTarget,2.1f,quests.Ledger==LedgerStep.Elder?"월령  !":quests.Ledger==LedgerStep.Return?"월령  ?":
                     quests.Ledger==LedgerStep.Ribbon?"붉은 댕기":quests.Ledger==LedgerStep.Stocking?"강가":"서낭당",amber);
-            if((motor.Position-MistVale.Exit).Length<10 || quests.Ledger==LedgerStep.Complete)
+            if((motor.Position-MistVale.Exit).Length<10 || quests.MissingStage==QuestStage.Complete)
                 Mark(s,MistVale.Exit,2,"솔재 숲",jade);
+            if(quests.MissingOpen)DrawMissingField(s);
             for(int i=0;i<4;i++)if(fight.Lives(i))Mark(s,fight.Mobs[i].Position,i==3?2.64f:2.21f,MistVale.Names[i],paper);
             if(AtValeGate || quests.AtLedger(fight))
                 Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(AtValeGate?"솔재 숲으로":!fight.LanternLit?"등불 켜기":

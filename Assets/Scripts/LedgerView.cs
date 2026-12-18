@@ -44,7 +44,8 @@ public sealed partial class FerryGame
     void PoseElder(float t,float dt)
     {
         if(!motor.Vale || !elderBody)return;
-        bool talk=LedgerTalk && LedgerLines[verse].who=="월령";
+        bool talk=LedgerTalk && LedgerLines[verse].who=="월령" || MissingTalk && missingLines[verse].who=="월령";
+        PoseResidents(t);
         bool close=(motor.Position-MistVale.Elder).Length<14;
         elderBody.Pose(t,pageTime,talk,talk,false,dt,close);
         elderFace.PoseHost(t,motor.Position,talk,false,elderBody,dt);
@@ -63,12 +64,13 @@ public sealed partial class FerryGame
         if(!valeRoot)BuildVale();
         if(!valeRoot.activeSelf)valeRoot.SetActive(true);
         bool lit=fight.LanternLit && !fight.Trial && !WardenAppears;
-        bool field=!fight.Trial && !LedgerTalk;
+        bool field=!fight.Trial && !LedgerTalk && !MissingTalk;
         Vector3 hero=World(motor.Position);
         float t=fight.Time;
         elderBody.gameObject.SetActive(lit);
         elderFace.gameObject.SetActive(lit);
-        props[6].gameObject.SetActive(lit);
+        props[6].gameObject.SetActive(lit && (!quests.MissingOpen || quests.Missing==MissingStep.Offer || quests.Missing==MissingStep.Report));
+        SyncMissing(lit,field);
         props[7].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Ribbon && !Flashback);
         props[8].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Stocking && fight.Mobs[0].Hp==0 && !Flashback);
         props[11].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Shard && !Flashback);

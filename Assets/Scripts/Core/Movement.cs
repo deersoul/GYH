@@ -45,6 +45,7 @@ namespace GYH
         // Tilt above the inn and ferry roof as the camera approaches from the river.
         float ViewPitch { get {
             V behind=Forward*(-Zoom);
+            if(Vale)return Math.Max(Pitch,Hollow.RoofPitch(Position,behind));
             if(Willow)return Math.Max(Pitch,WillowBank.CameraPitch(Position,behind));
             if(OpenField && Position.z<-10)return Math.Max(Pitch,Riverbank.CameraPitch(Position,behind));
             float side=Clamp((Math.Abs(Position.x+behind.x)-7.3f)/3.4f,0,1);

@@ -8,6 +8,8 @@ public sealed partial class FerryGame
         string key=BookKey+".tuho."+System.Guid.NewGuid().ToString("N");
         try
         {
+            // Test the empty purse on its own, independent of campaign rewards.
+            quests=new FerryQuests{TotalXp=quests.TotalXp};
             Scene(true);
             motor.Position=Tuho.Line;
             Interact();

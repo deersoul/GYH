@@ -163,6 +163,7 @@ namespace GYH
             TotalXp=fight.Hero.Total;
             if(fight.Player.Vale)
             {
+                RecordLost(fight);
                 if(LedgerOpen && Ledger==LedgerStep.Trial && fight.Trial && fight.State==ActionState.Cleared)
                     Ledger=LedgerStep.Return;
                 return;

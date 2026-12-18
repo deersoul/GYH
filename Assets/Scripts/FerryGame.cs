@@ -967,9 +967,10 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckPaperScene(end);
         yield return CheckSendScene(end);
         yield return CheckLedgerScene(end);
-        if(acceptChecks!=13 || completeChecks!=13 || !feedback.Muted)
+        yield return CheckMissingScene(end);
+        if(acceptChecks!=14 || completeChecks!=14 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
-        Debug.Log("GYH quest cues: 13 accepts, 13 completions, effects muted");
+        Debug.Log("GYH quest cues: 14 accepts, 14 completions, effects muted");
         yield return CheckTuho(end);
         quests=new FerryQuests();
         Scene(false);
@@ -1358,6 +1359,12 @@ public sealed partial class FerryGame : MonoBehaviour
         {
             int drops=quests.CollectHunt(fight,aliveBefore,coinDice);
             if(drops>0)Tell("엽전 "+drops+"개 획득");
+        }
+        if(motor.Vale && quests.FollowHooves(fight))
+        {
+            SaveBook();
+            if(quests.Hooves==4)Tell("대숲에서 망자들이 나타났어요.");
+            else if(quests.Missing!=MissingStep.Trail)Tell(MissingGoal());
         }
         if(fight.Trial && EndTrial())return;
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)

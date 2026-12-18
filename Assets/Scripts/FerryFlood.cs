@@ -259,7 +259,7 @@ public sealed partial class FerryGame
     {
         if(quests.LedgerOpen)
         {
-            Card(s,20,"메인",FerryQuests.LedgerTitle,quests.LedgerStage,LedgerGoal(),amber);
+            Card(s,20,"메인",quests.MissingOpen?FerryQuests.MissingTitle:FerryQuests.LedgerTitle,quests.MissingOpen?quests.MissingStage:quests.LedgerStage,LedgerGoal(),amber);
             if(OldPier.BeyondBank(motor.Position))Mark(s,OldPier.Launch,1.24f,"버들마을",jade);
         }
         else if(quests.SendOpen)SendMarkers(s);

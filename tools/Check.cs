@@ -385,6 +385,67 @@ static class Check
         Require(center>740 && center<850 && edge>430 && edge<570,"wind and aim");
         Console.WriteLine("PASS: patrols, drops, one coin per arrow, fox once. Center {0}/1000, edge {1}/1000",center,edge);
     }
+    static void CheckMissing()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,Flood=FloodStep.Complete,
+                Shrine=ShrineStep.Complete,Echo=EchoStep.Complete,Paper=PaperStep.Complete,Send=SendStep.Complete,TotalXp=6020};
+            var f=Encounter.ValeFight(q.TotalXp,MistVale.Elder,0,false);
+            f.LightLantern(true);
+            Require(!q.AtMissing(f),"locked before ledger");
+            q.Ledger=LedgerStep.Complete;
+            Require(q.AdvanceMissing(f,MissingStep.Offer) && !q.AdvanceMissing(f,MissingStep.Offer),"offer once");
+            f.Player.Position=Hollow.Witness;
+            Require(q.AdvanceMissing(f,MissingStep.Witness),"returned witness");
+            f.Player.Position=Hollow.Shoe;
+            Require(q.AdvanceMissing(f,MissingStep.Shoe),"sandal");
+            f.Player.Position=Hollow.Trail[3];
+            Require(!q.FollowHooves(f),"no shortcut");
+            for(int k=1;k<Hollow.Trail.Length;k++)
+            {
+                V a=Hollow.Trail[k-1],d=Hollow.Trail[k]-a;
+                for(int j=0;j<100;j++)a=MistVale.Slide(a,a+d*.01f);
+                Require((a-Hollow.Trail[k]).Length<.03f,"walkable hoof trail "+k);
+                f.Player.Position=a;f.LightLantern(false);
+                Require(!q.FollowHooves(f),"dark trail");
+                f.LightLantern(true);
+                Require(q.FollowHooves(f) && !q.FollowHooves(f),"lit trail "+k);
+            }
+            Require(q.Missing==MissingStep.Hunt && !q.AtMissing(f),"guarded house");
+            for(int j=0;j<5;j++)
+            {
+                if((q.LostSlain&(1<<j))!=0)continue;
+                f=Encounter.ValeFight(q.TotalXp,Hollow.Guards[j]+new V(0,0,1),0,false);
+                q.RestoreLost(f);
+                Require(f.Alive==9-Hollow.Count(q.LostSlain),"kill persistence");
+                for(int tick=0;tick<rate*10 && f.Mobs[4+j].Hp>0 && !f.Finished;tick++)
+                    f.Tick(1f/rate,0,0,false,false,true,tick==2,tick==6);
+                q.Record(f);
+                Require((q.LostSlain&(1<<j))!=0,"lost fight "+rate+" "+j);
+            }
+            Require(q.Missing==MissingStep.Rescue && q.LostSlain==31,"open rescue");
+            f=Encounter.ValeFight(q.TotalXp,Hollow.Sister,0,false);
+            f.LightLantern(true);
+            Require(!q.AdvanceMissing(f,MissingStep.Sister),"no early sister");
+            foreach(int index in new[]{2,0,1})
+            {
+                f.Player.Position=Hollow.Captives[index];
+                Require(q.AdvanceMissing(f,MissingStep.Rescue) && !q.AdvanceMissing(f,MissingStep.Rescue),"individual rescue");
+            }
+            f.Player.Position=Hollow.Sister;
+            f.LightLantern(false);
+            Require(!q.AdvanceMissing(f,MissingStep.Sister),"dark charm");
+            f.LightLantern(true);
+            Require(q.AdvanceMissing(f,MissingStep.Sister),"sister safe");
+            int xp=q.TotalXp,hp=q.Potions,coins=q.Coins;
+            f.Player.Position=MistVale.Elder;
+            Require(q.AdvanceMissing(f,MissingStep.Report) && !q.AdvanceMissing(f,MissingStep.Report) &&
+                q.TotalXp==xp+900 && q.Coins==coins+2 && q.Potions==hp+6,"missing paid once");
+        }
+        Console.WriteLine("PASS: missing villagers, dark trail, ordered hoofprints, five ghosts, three rescues, sister and reward at six rates");
+    }
     static void CheckLedger()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -1019,6 +1080,7 @@ static class Check
         CheckPaper();
         CheckSendAndField();
         CheckLedger();
+        CheckMissing();
         CheckTuho();
         CheckLights();
         CheckGuest();

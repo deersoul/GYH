@@ -40,7 +40,7 @@ public sealed partial class FerryGame
         }
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss, Send, Ledger }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss, Send, Ledger, Missing }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -214,9 +214,10 @@ public sealed partial class FerryGame
     bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward || page==Page.GuestReward;}}
     V Speaker {get {return WithSoul?souls[speakerId]:VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
     bool InspectingItem {get {return page==Page.Letter || page==Page.Bell;}}
-    bool Talking {get {return LedgerTalk || InCourt || SendTalk || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    bool Talking {get {return MissingTalk || LedgerTalk || InCourt || SendTalk || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
+        if(MissingTalk){MissingCamera();return;}
         if(LedgerTalk && motor.Vale){LedgerCamera();return;}
         if(InCourt){CourtCamera();return;}
         if(SendTalk){SendCamera();return;}
@@ -328,6 +329,7 @@ public sealed partial class FerryGame
             else VisitFlood();
             return;
         }
+        if(quests.AtMissing(fight)){VisitMissing();return;}
         if(AtValeGate || quests.AtLedger(fight)){VisitLedger();return;}
         if(NearCourt){OpenCourt();return;}
         if(TrySpirit())return;
@@ -365,6 +367,7 @@ public sealed partial class FerryGame
     }
     void Confirm()
     {
+        if(MissingTalk){ConfirmMissing();return;}
         if(LedgerTalk){ConfirmLedger();return;}
         if(SendTalk){ConfirmSend();return;}
         if(PaperTalk){ConfirmPaper();return;}
@@ -441,6 +444,12 @@ public sealed partial class FerryGame
         bool enter=Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
         bool one=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool two=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
+        if(MissingTalk)
+        {
+            if(esc || Pressed(sendClose))Open(Page.Play);
+            else if(f || enter || Input.GetKeyDown(KeyCode.Space) || Pressed(sendNext))ConfirmMissing();
+            return true;
+        }
         if(LedgerTalk){LedgerInput(esc,f || enter);return true;}
         if(SendTalk){SendInput(esc,f || enter);return true;}
         if(InCourt){CourtInput(esc,f || enter);return true;}
@@ -490,8 +499,8 @@ public sealed partial class FerryGame
             ResultInput(enter,esc,f);
             return true;
         }
-        if(page==Page.Play && !motor.Rolling && (AtValeGate || quests.AtLedger(fight)) && (f || Pressed(interact)))
-        {VisitLedger();return true;}
+        if(page==Page.Play && !motor.Rolling && (AtValeGate || quests.AtLedger(fight) || quests.AtMissing(fight)) && (f || Pressed(interact)))
+        {Interact();return true;}
         if(village && !fight.Roaming && !portrait && !inspectKeeper)
         {
             if(Input.GetKeyDown(KeyCode.I)){StartOpening(true);return true;}
@@ -947,6 +956,7 @@ public sealed partial class FerryGame
         }
         if(ResultOpen){DrawResult(s);return;}
         if(page==Page.Intro){IntroArt(s);return;}
+        if(MissingTalk){DrawMissing(s);return;}
         if(LedgerTalk){DrawLedger(s);return;}
         if(SendTalk){DrawSend(s);return;}
         if(InCourt){DrawCourt(s);return;}

@@ -13,7 +13,10 @@ namespace GYH
         public static readonly string[] Names={"무덤귀","등짐귀","처녀귀","장승귀"};
         static bool Blocked(V p)
         {
-            if(Math.Abs(p.x)>16 || p.z< -182.6f || p.z> -145.5f || (p-Elder).Length<.86f)return true;
+            if(p.x< -29 || p.x>16 || p.z< -182.6f || p.z> -145.5f || (p-Elder).Length<.86f)return true;
+            if(p.x< -16 && (p.z> -148 || p.z< -181))return true;
+            if(Math.Abs(p.x+22)<3.48f && p.z< -177)return true;
+            if(Math.Abs(p.x-5)<3.35f && p.z< -152 && p.z> -156.3f)return true;
             if(Math.Abs(p.x+8)<3.35f && p.z< -157 && p.z> -161.3f)return true;
             if(Math.Abs(p.x-10)<3.28f && p.z< -158 && p.z> -161.6f)return true;
             return false;
@@ -169,10 +172,10 @@ namespace GYH
             if(Trial){TickWarden(dt);return;}
             Slow=Cool(Slow,dt);
             Pursuers=0;
-            for(int i=0;i<4 && !Finished;i++)
+            for(int i=0;i<Mobs.Length && !Finished;i++)
             {
                 var m=Mobs[i];
-                V home=MistVale.Haunts[i],d=Player.Position-m.Position;
+                V home=Hollow.Home(i),d=Player.Position-m.Position;
                 float distance=d.Length;
                 m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
                 if(m.Hp<=0){m.DeathAge+=dt;continue;}
@@ -185,7 +188,7 @@ namespace GYH
                 if(m.Temperament==Temper.Return)
                 {
                     m.Position+=(home-m.Position).Unit*Math.Min((home-m.Position).Length,dt*4.8f);
-                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=MistVale.Health[i];}
+                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=Hollow.Strength(i);}
                     continue;
                 }
                 if(m.Temperament!=Temper.Chase)continue;
@@ -195,11 +198,11 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning>0)continue;
                     m.Splash=.26f;
-                    m.Ready=i==3?1.21f:1.54f;
+                    m.Ready=i>=Hollow.First?1.27f:i==3?1.21f:1.54f;
                     if((Player.Position-m.Strike).Length<=StrikeRadius && Hurt<.07f)
                     {
                         if(i==2 && !Player.Evading)Slow=1.66f;
-                        ReceiveStrike(i==3?35:i==2?20:i==1?25:22);
+                        ReceiveStrike(i>=Hollow.First?(i==8?38:28):i==3?35:i==2?20:i==1?25:22);
                     }
                     continue;
                 }
@@ -211,7 +214,19 @@ namespace GYH
                     m.Strike=Player.Position;
                     m.Warning=WindupTime;
                 }
-                else if(distance>(i==1?5:1.22f))m.Position+=d.Unit*(dt*(i==3?2.38f:3.14f));
+                else if(distance>(i==1?5:1.22f))
+                {
+                    V delta=d.Unit*(dt*(i==3?2.38f:3.14f));
+                    if(i>=Hollow.First)
+                    {
+                        for(int j=Hollow.First;j<Mobs.Length;j++)
+                        {
+                            V gap=m.Position-Mobs[j].Position;
+                            if(i!=j && Mobs[j].Hp>0 && gap.Length<1.22f)delta+=gap.Unit*((1.22f-gap.Length)*dt*5);
+                        }
+                    }
+                    m.Position+=delta;
+                }
             }
         }
     }
