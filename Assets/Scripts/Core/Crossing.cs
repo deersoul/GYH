@@ -86,9 +86,10 @@ namespace GYH
             new V(-5,0,45),new V(8.5f,0,48),new V(-10,0,55),new V(5,0,58),
             new V(17,0,56),new V(-18,0,47),new V(17,0,42),new V(-19,0,58)};
         public static readonly V[] Trees={
-            new V(-4.1f,0,40),new V(7.42f,0,41),new V(-4,0,57),new V(12,0,53)};
-        static bool Blocked(V p,bool survivor,bool children)
+            new V(-9.45f,0,40),new V(7.42f,0,41),new V(-4,0,57),new V(12,0,53)};
+        static bool Blocked(V p,bool survivor,bool children,bool paperPath)
         {
+            if(paperPath && p.z<44.6f && p.x<-.42f && OldPier.Walkable(p))return false;
             if(p.z>59.2f)return Hill.Blocked(p);
             if(children && Math.Abs(p.z-Hill.HomeZ)<.52f && Math.Abs(Math.Abs(p.x)-Hill.HomeX)<.52f)return true;
             if(p.z<39.45f || Math.Abs(p.x)>14.5f)return true;
@@ -100,12 +101,19 @@ namespace GYH
             if(Math.Abs(p.z-43.85f)<.68f && Math.Abs(p.x-Landing.x)>1.28f)return true;
             return Math.Abs(p.z-53)<.72f && Math.Abs(Math.Abs(p.x-1)-2.49f)<.62f;
         }
-        public static V Slide(V old,V next,bool survivor=false,bool children=false)
+        public static V Slide(V old,V next,bool survivor=false,bool children=false,bool paperPath=false)
         {
             // A child may finish walking where Soha is standing. Let her step clear.
             if(children && Math.Abs(old.z-Hill.HomeZ)<.52f && Math.Abs(Math.Abs(old.x)-Hill.HomeX)<.52f)children=false;
-            if(Blocked(new V(next.x,0,old.z),survivor,children))next.x=old.x;
-            if(Blocked(next,survivor,children))next.z=old.z;
+            if(Blocked(new V(next.x,0,old.z),survivor,children,paperPath))next.x=old.x;
+            // Slide with the bend even when walking straight forward using the stick.
+            if(paperPath && OldPier.BeyondBank(old) && next.z>28.82f && next.z<44.5f &&
+                (old.z>28.82f || Math.Abs(next.x-OldPier.Center(next.z))<.81f))
+            {
+                float x=OldPier.Center(next.z);
+                next.x=Movement.Clamp(next.x,x-.76f,x+.76f);
+            }
+            if(Blocked(next,survivor,children,paperPath))next.z=old.z;
             next.y=Hill.Height(next.z);
             return next;
         }

@@ -69,6 +69,19 @@ Shader "GYH/GuideSkin"
                     m.x*=1-lerp(.058,.015,_Hostess)*jaw;
                     m.z-=2.1*front*exp(-sq(m.x/28)-sq((m.y+96)/13));
                     m.y+=2.2*jaw;
+                    if(_Hostess<.5)
+                    {
+                        // Soha alone. Carry the animated eye surface, lash line and lids
+                        // through a single deformation, preserving their depth order.
+                        m.x+=sign(m.x)*.12*(a-34)*eye;
+                        m.y+=eye*(.274*m.y+.049*(a-34)-.8);
+                        float cheek=exp(-sq((m.y+39)/17))*smoothstep(30,63,a);
+                        m.x*=1-.046*cheek-.052*jaw;
+                        m.y+=jaw*5.1+lip*1.9+alar*1.42;
+                        m.z+=tip*1.64+.92*front*exp(-sq(m.x/8)-sq((m.y+17)/22));
+                        m.x*=1-.048*lip;
+                        m.y+=1.16*lip*smoothstep(5,14,a);
+                    }
                     if(_Child>.5)
                     {
                         // Fuller cheeks and rounder eye contours on the two younger faces.
@@ -144,6 +157,7 @@ Shader "GYH/GuideSkin"
                 float t=saturate((x-12)/47);
                 float browY=17.7+.4*t+4.88*sin(3.08*t)+_Hostess*(3.6-7*t);
                 float w=(2.5-1.76*t)*smoothstep(0,.13,t)*(1-smoothstep(.86,1,t));
+                if(_Hostess<.5){browY+=1.9+2.4*t-1.66*sin(3.08*t);w*=.75;}
                 if(_Child>1.5){browY=17+4*t+2*sin(3.08*t);w*=1.48;}
                 float brow=1-smoothstep(-.24,.48,abs(y-browY)-w);
                 skin=lerp(skin,float3(.21,.126,.11),front*brow*smoothstep(0,.29,w));
@@ -194,14 +208,27 @@ Shader "GYH/GuideSkin"
                     skin*=float3(.958,.923,.915);
                     skin-=float3(.064,.021,.016)*rose*front;
                 }
-                float excess=max(0,skin.r-.765);
+                if(_Hostess<.5)
+                {
+                    // Cool pearl in the shadows, plum at the lids and lip edge.
+                    skin=skin*float3(1,.975,.97)+float3(.026,.038,.084);
+                    float flush=front*exp(-sq((x-43)/19)-sq((y+16)/12));
+                    skin+=float3(.013,-.025,-.012)*flush;
+                    float petal=exp(-sq(x/16.5)-sq(lipY/4.43))*front;
+                    skin=lerp(skin,float3(.84,.203,.315),.51*petal);
+                    skin+=float3(.28,.17,.13)*exp(-sq((x-3)/5)-sq((lipY+2.8)/.76))*front;
+                    skin-=float3(.041,.083,.038)*lid;
+                    skin+=float3(.072,.064,.054)*front*exp(-sq(x/2.6)-sq((y+32)/8));
+                }
+                float excess=max(0,skin.r-(_Hostess<.5?.784:.765));
                 return skin*(1-excess*excess/((.058+excess)*max(.01,skin.r)));
             }
             float3 paintedEye(float2 uv,float3 local,float3 view,int kind)
             {
                 float3 white=lerp(float3(.819,.731,.652),float3(.495,.342,.282),smoothstep(-4,6,local.y));
+                if(_Hostess<.5)white+=float3(.028,.059,.078);
                 if(kind==1) return white;
-                float2 q=(uv-.5)*2.27;
+                float2 q=(uv-.5)*(_Hostess<.5?2.09:2.27);
                 q.x*=sign(local.x);
                 q.y+=.057;
                 float r=length(q);
@@ -209,8 +236,18 @@ Shader "GYH/GuideSkin"
                 float3 iris=lerp(float3(.486,.222,.08),float3(.212,.087,.048),smoothstep(-.76,.17,q.y));
                 iris+=float3(.142,.124,.049)*exp(-sq((r-.71)/.14))*(1-smoothstep(-.62,.1,q.y));
                 iris=lerp(ink,iris,smoothstep(.47,.535,r)*(1-smoothstep(.835,.96,r)));
+                if(_Hostess<.5)
+                {
+                    float rays=sin(atan2(q.y,q.x+.0001)*32+4*r);
+                    float ring=exp(-sq((r-.69)/.22));
+                    float3 jewel=lerp(float3(.062,.093,.157),float3(.108,.478,.505),saturate(.35-q.y));
+                    jewel+=float3(.67,.374,.13)*exp(-sq((r-.535)/.106))*saturate(.49-q.y);
+                    jewel+=float3(.141,.203,.198)*ring*(.64+.36*rays)*saturate(.33-q.y);
+                    iris=lerp(float3(.054,.027,.081),jewel,smoothstep(.41,.492,r)*(1-smoothstep(.81,.996,r)));
+                    iris+=float3(.67,.84,.83)*(1-smoothstep(.033,.104,length(q-float2(.29,-.596))));
+                }
                 float2 glint=q-float2(-.31,.238)-float2(dot(view,cross(_Up,_Front)),dot(view,_Up))*.12;
-                iris=lerp(iris,float3(1,.992,.942),1-smoothstep(.072,.139,length(glint)));
+                iris=lerp(iris,float3(1,.992,.942),1-smoothstep(.072,_Hostess<.5?.199:.139,length(glint)));
                 iris+=.53*(1-smoothstep(.044,.105,length(glint-float2(.41,-.102))));
                 return lerp(iris,white,smoothstep(.965,1.035,r));
             }
@@ -242,7 +279,7 @@ Shader "GYH/GuideSkin"
                     }
                     if(kind==0) return float4(paintedSkin(uv,local,rim,sky,warm),1);
                     if(kind==1 || kind==2 || kind==9) return float4(paintedEye(uv,local,view,kind),1);
-                    if(kind==3) return float4(.128,.054,.037,1);
+                    if(kind==3) return _Hostess<.5?float4(.086,.035,.079,1):float4(.128,.054,.037,1);
                     if(kind==4) return float4(.536,.275,.193,1);
                     if(kind==8) return float4(.413,.133,.149,1);
                 }

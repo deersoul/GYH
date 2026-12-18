@@ -330,6 +330,87 @@ static class Check
         }
         throw new Exception("Blocked willow lane at "+f.Player.Position.x+", "+f.Player.Position.z);
     }
+    sealed class TenRolls:Random
+    {
+        public int Calls;
+        public override int Next(int max)
+        {
+            Require(max==10,"coin roll must be one in ten");
+            return Calls++%max;
+        }
+    }
+    static void CheckTuho()
+    {
+        int day=FerryQuests.KoreaDay(new DateTime(2026,12,18,14,59,59,DateTimeKind.Utc));
+        Require(FerryQuests.KoreaDay(new DateTime(2026,12,18,15,0,0,DateTimeKind.Utc))==day+1,"KST rollover");
+        var q=new FerryQuests();
+        var dice=new TenRolls();
+        var field=new Encounter(true,0);
+        var practice=new Encounter(false,0,true);
+        var boss=Encounter.EchoCourt(0,0);
+        Require(q.CollectHunt(practice,3,dice)==0 && q.CollectHunt(boss,2,dice)==0 && dice.Calls==0,"no boss or dummy coins");
+        var round=new Tuho();
+        Require(!round.Toss(q) && round.Throws==0,"no free arrow");
+        for(int j=0;j<3;j++)
+        {
+            Require(q.AcceptPatrol(day) && !q.AcceptPatrol(day),"patrol acceptance");
+            q.CollectHunt(field,field.Alive+2,dice);
+            Require(!q.ClaimPatrol(day),"partial patrol");
+            q.CollectHunt(field,field.Alive+2,dice);
+            Require(q.ClaimPatrol(day) && !q.ClaimPatrol(day),"patrol reward once");
+        }
+        Require(dice.Calls==12 && q.Coins==5 && !q.AcceptPatrol(day),"daily cap and independent drops");
+        Require(q.AcceptPatrol(day+1) && q.PatrolCount==0 && q.PatrolKills==0,"new day");
+        foreach(var aim in new[]{0f,.99f,-1.48f})
+        {
+            round.Clock=((float)Math.Asin(aim/1.53f)+1.33f)/1.79f;
+            Require(round.Toss(q) && !round.Toss(q) && !round.Tick(.44f,q),"one arrow in flight");
+            Require(round.Tick(.46f,q),"lands once");
+        }
+        Require(q.Coins==4 && q.HasFox && q.TuhoBest==13 && !round.Toss(q),"pet, fee and score");
+        Console.WriteLine("PASS: KST, three patrols, 1/10 rolls, dummy exclusion, single fee, fox");
+    }
+    static void CheckPaper()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
+                Hunt=QuestStage.Complete,Guest=QuestStage.Complete,Lights=CrossingStep.Complete,
+                TotalXp=3080,Potions=31,Across=true,Flood=FloodStep.Complete,Shrine=ShrineStep.Complete};
+            var f=new Encounter(false,q.TotalXp,true);
+            var player=f.Player;
+            player.Willow=player.SurvivorVisible=player.ChildrenHome=true;
+            player.Position=WillowBank.Landing;
+            WalkWillow(f,1.56f,57.25f);
+            Require(!q.AdvancePaper(f),"paper locked before Echo");
+            q.Echo=EchoStep.Complete;
+            Require(q.AdvancePaper(f) && !q.AdvancePaper(f),"paper accept once");
+            WalkWillow(f,1.56f,49);
+            WalkWillow(f,-1.45f,45.5f);
+            for(int i=0;i<rate;i++)player.Tick(1f/rate,0,-1,false,i==0);
+            Require(player.Position.z>=44.5f && !q.AdvancePaper(f),"no rolling or launching in darkness");
+            f.LightLantern(true);
+            Require(q.AdvancePaper(f),"launch letter");
+            player.PaperPath=true;
+            for(int i=0;i<rate*4;i++)
+            {
+                player.Tick(1f/rate,0,-1,false,i==0);
+                if(i==rate)f.LightLantern(false);
+            }
+            Require(f.LanternLit && OldPier.OnDeck(player.Position) && q.AdvancePaper(f),"arrive at child");
+            WalkWillow(f,-8.26f,24.1f);
+            Require(q.AdvancePaper(f) && !q.AdvancePaper(f),"one lost name tag");
+            WalkWillow(f,-6.02f,27);
+            Require(q.AdvancePaper(f),"return tag");
+            for(int i=0;i<rate*4;i++)player.Tick(1f/rate,0,1,false,false);
+            f.LightLantern(false);
+            Require(!f.LanternLit && !player.PaperPath,"return and turn off "+player.Position.x+", "+player.Position.z);
+            WalkWillow(f,1.56f,49);
+            WalkWillow(f,1.56f,57.22f);
+            Require(q.AdvancePaper(f) && !q.AdvancePaper(f) && q.TotalXp==3580 && q.Potions==36,"paper payout");
+        }
+        Console.WriteLine("PASS: paper path, roll, light lock, lost tag and reply at 6 rates");
+    }
     static void CheckEcho()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -774,6 +855,8 @@ static class Check
         CheckFlood();
         CheckShrine();
         CheckEcho();
+        CheckPaper();
+        CheckTuho();
         CheckLights();
         CheckGuest();
         CheckFlower();

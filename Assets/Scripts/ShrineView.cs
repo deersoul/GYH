@@ -87,8 +87,8 @@ public sealed partial class FerryGame
             if(!waiting)x+=.32f*Mathf.Sin((z-58)*.4f)*(1-home);
             Vector3 p=World(Hill.Ground(x,z));
             p.y+=.327f*Mathf.Clamp01((z-77.72f)/.42f)+Mathf.Abs(step)*.046f+.008f*Mathf.Sin(t*2)+.076f*home;
-            children[i].transform.SetPositionAndRotation(p,Quaternion.Euler(0,180+side*(waiting?12:home*32),step*3));
-            childFaces[i].PoseChild(t,i==(sanTalking?1:0) && ShrineTalk && shrineTarget==ShrinePoint.Children);
+            children[i].transform.SetPositionAndRotation(p,Quaternion.Euler(0,PaperTalk && paperTarget==PaperPoint.San && i==1?171:180+side*(waiting?12:home*32),step*3));
+            childFaces[i].PoseChild(t,PaperTalk?i==1 && paperTarget==PaperPoint.San:i==(sanTalking?1:0) && ShrineTalk && shrineTarget==ShrinePoint.Children);
             for(int k=0;k<2;k++)
             {
                 float sign=k==0?-1:1;

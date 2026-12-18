@@ -254,7 +254,7 @@ public sealed partial class FerryGame : MonoBehaviour
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
             AnimateChildren(time,dt);
-            bool atInn=Talking && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
+            bool atInn=Talking && !InCourt && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
@@ -932,9 +932,11 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckFloodScene(end);
         yield return CheckShrineScene(end);
         yield return CheckEchoScene(end);
-        if(acceptChecks!=10 || completeChecks!=10 || !feedback.Muted)
+        yield return CheckPaperScene(end);
+        if(acceptChecks!=11 || completeChecks!=11 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
-        Debug.Log("GYH quest cues: 10 accepts, 10 completions, effects muted");
+        Debug.Log("GYH quest cues: 11 accepts, 11 completions, effects muted");
+        yield return CheckTuho(end);
         quests=new FerryQuests();
         Scene(false);
         // Other camera and animation checks use the isolated ferryman.
@@ -1314,7 +1316,13 @@ public sealed partial class FerryGame : MonoBehaviour
         if(cast || roll || lotus || brand || move.sqrMagnitude>.0025f) portrait=inspectKeeper=false;
         int beforeXp=fight.Hero.Total;
         bool walking=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+        int aliveBefore=fight.Alive;
         fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
+        if(fight.Alive<aliveBefore)
+        {
+            int drops=quests.CollectHunt(fight,aliveBefore,coinDice);
+            if(drops>0)Tell("엽전 "+drops+"개 획득");
+        }
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             fight.TrackTiger(dt);
         if(fight.EchoFight)
@@ -1329,7 +1337,7 @@ public sealed partial class FerryGame : MonoBehaviour
         }
         if(fight.Nets && EndNetsIfNeeded())return;
         if(fight.Rescue && fight.State==ActionState.Cleared){EndAmbush();return;}
-        if(fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
+        if(fight.Alive<aliveBefore || fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
         if(fight.Tiger && !fight.Finished && (motor.Position-Encounter.Den).Length>12.5f)
         {
             Scene(true,true);
@@ -1372,6 +1380,8 @@ public sealed partial class FerryGame : MonoBehaviour
         if(tiger)tiger.Sync(fight);
         drowned.Sync(fight,portrait || inspectKeeper || fight.EchoFight);
         SyncEcho();
+        SyncPaper();
+        SyncCourt();
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper);
         if(RiverCamera())return;
         if(Talking){TalkCamera();return;}
@@ -1575,6 +1585,9 @@ public sealed partial class FerryGame : MonoBehaviour
         foreach(var prop in floodMeshes)Destroy(prop);
         foreach(var prop in hillMeshes)Destroy(prop);
         ReleaseEcho();
+        ReleasePaper();
+        foreach(var mesh in courtMeshes)Destroy(mesh);
+        Destroy(foxFur);
         Destroy(skiffMesh); Destroy(willowMesh);
         Destroy(bankMesh); Destroy(stageMesh); Destroy(playerMesh); Destroy(ink); Destroy(disc); Destroy(korean);
     }

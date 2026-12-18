@@ -40,7 +40,7 @@ public sealed partial class FerryGame
         }
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -103,7 +103,13 @@ public sealed partial class FerryGame
     }
     void ToggleLantern()
     {
+        if(motor.Willow && OldPier.BeyondBank(motor.Position) && fight.LanternLit)
+        {
+            Tell("버들마을에 도착하면 등불을 끌 수 있어요.");
+            return;
+        }
         fight.LightLantern(!fight.LanternLit);
+        SyncPaper();
         noticeTime=0;
     }
     Texture2D warmLamp,blueLamp;
@@ -208,9 +214,11 @@ public sealed partial class FerryGame
     bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward || page==Page.GuestReward;}}
     V Speaker {get {return WithSoul?souls[speakerId]:VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
     bool InspectingItem {get {return page==Page.Letter || page==Page.Bell;}}
-    bool Talking {get {return EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    bool Talking {get {return InCourt || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
+        if(InCourt){CourtCamera();return;}
+        if(PaperTalk){PaperCamera();return;}
         if(EchoTalk){EchoCamera();return;}
         if(ShrineTalk){ShrineCamera();return;}
         if(FloodTalk){FloodCamera();return;}
@@ -311,11 +319,13 @@ public sealed partial class FerryGame
         if(quests.ByFerry(fight)){InteractFerry();return;}
         if(motor.Willow)
         {
-            if(quests.EchoNear(fight)!=EchoPoint.None)VisitEcho();
+            if(quests.PaperNear(fight)!=PaperPoint.None)VisitPaper();
+            else if(quests.EchoNear(fight)!=EchoPoint.None)VisitEcho();
             else if(quests.ShrineNear(fight)!=ShrinePoint.None)VisitShrine();
             else VisitFlood();
             return;
         }
+        if(NearCourt){OpenCourt();return;}
         if(TrySpirit())return;
         Landmark near=quests.Nearby(motor.Position);
         if(near==Landmark.Inn){Open(AskHost?Page.RiverHost:Page.Menu);return;}
@@ -351,6 +361,7 @@ public sealed partial class FerryGame
     }
     void Confirm()
     {
+        if(PaperTalk){ConfirmPaper();return;}
         if(EchoTalk){ConfirmEcho();return;}
         if(ShrineTalk){ConfirmShrine();return;}
         if(FloodTalk){ConfirmFlood();return;}
@@ -424,6 +435,7 @@ public sealed partial class FerryGame
         bool enter=Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
         bool one=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool two=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
+        if(InCourt){CourtInput(esc,f || enter);return true;}
         if(page==Page.Intro){OpeningInput(enter,esc);return true;}
         if(RiverInput(f || enter,esc))return true;
         if(page!=Page.Play)
@@ -472,7 +484,7 @@ public sealed partial class FerryGame
         {
             if(Input.GetKeyDown(KeyCode.I)){StartOpening(true);return true;}
             if(!motor.Rolling && (f || Pressed(interact)) &&
-                (quests.ByFerry(fight) || quests.EchoNear(fight)!=EchoPoint.None || quests.ShrineNear(fight)!=ShrinePoint.None || quests.FloodNear(fight)!=FloodTarget.None || quests.Nearby(motor.Position)!=Landmark.None || CloseSoul()>=0 || quests.AtShoes(fight) || quests.AtBell(fight)))
+                (NearCourt || quests.ByFerry(fight) || quests.PaperNear(fight)!=PaperPoint.None || quests.EchoNear(fight)!=EchoPoint.None || quests.ShrineNear(fight)!=ShrinePoint.None || quests.FloodNear(fight)!=FloodTarget.None || quests.Nearby(motor.Position)!=Landmark.None || CloseSoul()>=0 || quests.AtShoes(fight) || quests.AtBell(fight)))
             {Interact();return true;}
         }
         if(!village && Input.GetKeyDown(KeyCode.B) && fight.State==ActionState.Waiting)
@@ -539,7 +551,7 @@ public sealed partial class FerryGame
     void QuestButton(StoryCanvas s,int row,string title)
     {
         bool menu=page==Page.Menu;
-        bool main=menu?row==1:EchoTalk || ShrineTalk || FloodTalk || GuestDialogue || (!WithSoul && !InspectingItem && (page==Page.Knot || VisitingYeoni || mainTopic));
+        bool main=menu?row==1:PaperTalk || EchoTalk || ShrineTalk || FloodTalk || GuestDialogue || (!WithSoul && !InspectingItem && (page==Page.Knot || VisitingYeoni || mainTopic));
         Rect r=row==1?primary:secondary;
         bool down=heldRow==row && insideRow;
         bool hot=focusedRow==row || (!Application.isMobilePlatform && r.Contains(s.Local(Input.mousePosition)));
@@ -581,6 +593,7 @@ public sealed partial class FerryGame
     }
     string Goal(bool main)
     {
+        if(main && quests.PaperOpen)return PaperGoal();
         if(main && quests.EchoOpen)return EchoGoal();
         if(main && quests.ShrineOpen)return ShrineGoal();
         if(main && quests.CanSail)return FloodGoal();
@@ -615,7 +628,7 @@ public sealed partial class FerryGame
     void TalkArt(StoryCanvas s)
     {
         bool knotPage=page==Page.Knot;
-        var tip=s.Project(EchoTalk?EchoFocus:ShrineTalk?ShrineFocus:FloodTalk?FloodFocus:RiverTalk?GilsangPoint:knotPage?World(guide.Face):World(Speaker)+Vector3.up*1.62f);
+        var tip=s.Project(PaperTalk?PaperFocus:EchoTalk?EchoFocus:ShrineTalk?ShrineFocus:FloodTalk?FloodFocus:RiverTalk?GilsangPoint:knotPage?World(guide.Face):World(Speaker)+Vector3.up*1.62f);
         if(ShrineTalk && shrineTarget==ShrinePoint.Children){tip.x=sanTalking?392:198;tip.y=sanTalking?215:154;}
         else if(!knotPage)tip.y+=56;
         float tx=Mathf.Min(tip.x+(knotPage?53:93),558);
@@ -624,10 +637,15 @@ public sealed partial class FerryGame
         Color body=new Color(.037f,.076f,.101f,1);
         s.Round(new Rect(582,68,587,546),24,body);
         s.Triangle(new Vector2(tx+8,tip.y),new Vector2(621,187),new Vector2(621,248),body);
-        s.Text(626,113,20,EchoTalk?EchoSpeaker:ShrineTalk?ShrineSpeaker:FloodTalk?FloodSpeaker:RiverTalk?"선착장    /    길상":knotPage?"선착장    /    윤소하":VisitingYeoni?"솔재마을    /    연이":"나루 주막    /    주모",amber);
+        s.Text(626,113,20,PaperTalk?PaperSpeaker:EchoTalk?EchoSpeaker:ShrineTalk?ShrineSpeaker:FloodTalk?FloodSpeaker:RiverTalk?"선착장    /    길상":knotPage?"선착장    /    윤소하":VisitingYeoni?"솔재마을    /    연이":"나루 주막    /    주모",amber);
         string title,a,b,c,action;
         var stage=quests.Stage(mainTopic);
-        if(EchoTalk)
+        if(PaperTalk)
+        {
+            title=FerryQuests.PaperTitle;
+            PaperBriefing(s,out a,out b,out c,out action);
+        }
+        else if(EchoTalk)
         {
             title=FerryQuests.EchoTitle;
             EchoBriefing(s,out a,out b,out c,out action);
@@ -774,7 +792,7 @@ public sealed partial class FerryGame
         QuestButton(s,1,action);
         if(page!=Page.Receipt)
         {
-            string back=EchoTalk || ShrineTalk || FloodTalk?"닫기":knotPage?"돌아가기":page==Page.Menu || VisitingYeoni || RiverTalk || page==Page.RiverHost?"대화 끝내기":"목록으로";
+            string back=PaperTalk || EchoTalk || ShrineTalk || FloodTalk?"닫기":knotPage?"돌아가기":page==Page.Menu || VisitingYeoni || RiverTalk || page==Page.RiverHost?"대화 끝내기":"목록으로";
             Button(s,leave,(Application.isMobilePlatform?"":"Esc    ")+back,paper);
         }
     }
@@ -837,12 +855,23 @@ public sealed partial class FerryGame
     internal void DrawStory(StoryCanvas s)
     {
         if(page==Page.Intro){IntroArt(s);return;}
+        if(InCourt){DrawCourt(s);return;}
+        if(page==Page.Play && !portrait && !inspectKeeper)
+        {
+            string text="엽전 "+quests.Coins+"개";
+            if(quests.Patrolling)text+=quests.PatrolKills>=3?"   ·   투호장에 보고":"   ·   순찰 "+quests.PatrolKills+" / 3";
+            float width=quests.Patrolling?232:112;
+            s.Round(new Rect(36,139,width,34),12,inkBlue);
+            s.Text(36+width*.5f,156,16,text,amber,true);
+        }
         if(DrawRiver(s))return;
         if(WithSoul || InspectingItem){SpiritTalk(s);return;}
         if(page!=Page.Play){TalkArt(s);return;}
         if(village)
         {
             HostMarker(s);
+            if((motor.Position-Tuho.Line).Length<22 || quests.Patrolling)
+                Mark(s,Tuho.Center,2.16f,quests.Patrolling && quests.PatrolKills>=3?"투호장  ?":"투호장",amber);
             SpiritMarkers(s);
             if(!fight.InRange && (motor.Position-Riverbank.PracticeSpot).Length<18)
                 Mark(s,Riverbank.PracticeSpot,1.9f,"수련장",amber);
@@ -865,7 +894,8 @@ public sealed partial class FerryGame
             int soul=CloseSoul();
             bool find=quests.AtShoes(fight);
             bool bellHere=quests.AtBell(fight);
-            if(ferry || near!=Landmark.None || soul>=0 || find || bellHere)
+            if(NearCourt)Button(s,interact,(Application.isMobilePlatform?"":"F    ")+"투호와 일일 의뢰",amber);
+            else if(ferry || near!=Landmark.None || soul>=0 || find || bellHere)
             {
                 string verb=ferry?PierVerb:bellHere?"놋방울 살펴보기":find?"꽃신과 편지 살펴보기":soul>=0?soulNames[soul]+" 대화":near==Landmark.Tracks?(fight.LanternLit?"발자국 조사 · 장산범 전투":"등불 켜기"):near==Landmark.Yeoni?"연이와 대화":near==Landmark.Pass?"마을 입구 살펴보기":near==Landmark.Inn?"주모와 대화":near==Landmark.Lantern?"등롱 줍기":
                     quests.Main==QuestStage.Accepted || quests.Main==QuestStage.Investigated?"붉은 매듭 조사":"나루터 전투";

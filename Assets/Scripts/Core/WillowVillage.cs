@@ -91,6 +91,7 @@ namespace GYH
                 float s=i%2==0?1:-1;
                 float x=1.72f+s*Rand(2.42f,19);
                 material=Fabric.Granite;
+                if(System.Math.Abs(x-OldPier.Launch.x)<1.89f)x-=2.47f;
                 Oval(new V(x,-.37f,43.91f),Rand(.57f,1.15f),Rand(.48f,.95f),.84f,0x616672,8,5);
             }
             material=Fabric.Granite;

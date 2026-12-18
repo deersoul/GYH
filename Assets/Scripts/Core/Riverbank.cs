@@ -51,6 +51,7 @@ namespace GYH
             if(Math.Abs(p.z-FerryQuests.Pass.z)<.76f && Math.Abs(Math.Abs(p.x)-2.14f)<.69f)return true;
             if(Math.Abs(p.z-FerryQuests.BlueShrine.z)<1.38f &&
                Math.Abs(Math.Abs(p.x)-FerryQuests.BlueShrine.x)<1.82f)return true;
+            if(Math.Abs(p.x-Tuho.Center.x)<2.26f && Math.Abs(p.z-Tuho.Center.z)<.71f)return true;
             foreach(V dummy in Dummies)if(Dist2(p,dummy)<.46f)return true;
             foreach(V h in Houses)
             {

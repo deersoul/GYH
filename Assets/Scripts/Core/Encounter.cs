@@ -29,6 +29,8 @@ namespace GYH
         public void LightLantern(bool lit)
         {
             if(Finished || lit==LanternLit)return;
+            if(!lit && Player.Willow && OldPier.BeyondBank(Player.Position))return;
+            if(!lit)Player.PaperPath=false;
             LanternLit=lit;
             if(lit)LitAt=Time;
         }

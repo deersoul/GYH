@@ -62,6 +62,10 @@ sealed class CombatFeedback : MonoBehaviour
     {
         audioBus.PlayOneShot(sounds[(int)cue],gain*.75f);
     }
+    public void TuhoSound(int points)
+    {
+        Play(points<0?Cue.Throw:points==10?Cue.QuestComplete:points==3?Cue.Strike:Cue.Step,.73f);
+    }
     public void QuestSound(bool completed)
     {
         Play(completed?Cue.QuestComplete:Cue.QuestAccept,completed?.86f:.74f);
