@@ -236,16 +236,6 @@ Shader "GYH/GuideSkin"
                 float3 iris=lerp(float3(.486,.222,.08),float3(.212,.087,.048),smoothstep(-.76,.17,q.y));
                 iris+=float3(.142,.124,.049)*exp(-sq((r-.71)/.14))*(1-smoothstep(-.62,.1,q.y));
                 iris=lerp(ink,iris,smoothstep(.47,.535,r)*(1-smoothstep(.835,.96,r)));
-                if(_Hostess<.5)
-                {
-                    float rays=sin(atan2(q.y,q.x+.0001)*32+4*r);
-                    float ring=exp(-sq((r-.69)/.22));
-                    float3 jewel=lerp(float3(.062,.093,.157),float3(.108,.478,.505),saturate(.35-q.y));
-                    jewel+=float3(.67,.374,.13)*exp(-sq((r-.535)/.106))*saturate(.49-q.y);
-                    jewel+=float3(.141,.203,.198)*ring*(.64+.36*rays)*saturate(.33-q.y);
-                    iris=lerp(float3(.054,.027,.081),jewel,smoothstep(.41,.492,r)*(1-smoothstep(.81,.996,r)));
-                    iris+=float3(.67,.84,.83)*(1-smoothstep(.033,.104,length(q-float2(.29,-.596))));
-                }
                 float2 glint=q-float2(-.31,.238)-float2(dot(view,cross(_Up,_Front)),dot(view,_Up))*.12;
                 iris=lerp(iris,float3(1,.992,.942),1-smoothstep(.072,_Hostess<.5?.199:.139,length(glint)));
                 iris+=.53*(1-smoothstep(.044,.105,length(glint-float2(.41,-.102))));

@@ -350,7 +350,8 @@ static class Check
         var boss=Encounter.EchoCourt(0,0);
         Require(q.CollectHunt(practice,3,dice)==0 && q.CollectHunt(boss,2,dice)==0 && dice.Calls==0,"no boss or dummy coins");
         var round=new Tuho();
-        Require(!round.Toss(q) && round.Throws==0,"no free arrow");
+        var wind=new Random(1);
+        Require(!round.Toss(q,wind) && !round.Flying,"no free arrow");
         for(int j=0;j<3;j++)
         {
             Require(q.AcceptPatrol(day) && !q.AcceptPatrol(day),"patrol acceptance");
@@ -361,14 +362,28 @@ static class Check
         }
         Require(dice.Calls==12 && q.Coins==5 && !q.AcceptPatrol(day),"daily cap and independent drops");
         Require(q.AcceptPatrol(day+1) && q.PatrolCount==0 && q.PatrolKills==0,"new day");
-        foreach(var aim in new[]{0f,.99f,-1.48f})
+        int paid=0;
+        foreach(var aim in new[]{0f,.99f,-1.48f,0f})
         {
+            round=new Tuho();
             round.Clock=((float)Math.Asin(aim/1.53f)+1.33f)/1.79f;
-            Require(round.Toss(q) && !round.Toss(q) && !round.Tick(.44f,q),"one arrow in flight");
-            Require(round.Tick(.46f,q),"lands once");
+            Require(round.Toss(q,wind) && !round.Toss(q,wind) && !round.Tick(.44f,q),"one arrow in flight");
+            float landing=round.Offset;
+            Require(round.Tick(.46f,q) && !round.Tick(1,q) && round.Done && !round.Toss(q,wind),"lands once");
+            Require(landing==round.Offset && round.Hit==Tuho.Points(landing) && round.Won==(paid==0),"flight and reward once");
+            Require(q.Coins==5-++paid && q.HasFox && q.TuhoBest==10,"fee, pet and best score");
         }
-        Require(q.Coins==4 && q.HasFox && q.TuhoBest==13 && !round.Toss(q),"pet, fee and score");
-        Console.WriteLine("PASS: KST, three patrols, 1/10 rolls, dummy exclusion, single fee, fox");
+        int center=0,edge=0;
+        for(int i=0;i<2000;i++)
+        {
+            var test=new Tuho();
+            test.Clock=((float)Math.Asin(i%2==0?0:Tuho.Radius/1.53f)+1.33f)/1.79f;
+            q.Coins=1;
+            Require(test.Toss(q,wind) && test.Tick(1,q) && !test.Won && q.Coins==0,"repeat paid shot");
+            if(test.Hit==10){if(i%2==0)center++;else edge++;}
+        }
+        Require(center>740 && center<850 && edge>430 && edge<570,"wind and aim");
+        Console.WriteLine("PASS: patrols, drops, one coin per arrow, fox once. Center {0}/1000, edge {1}/1000",center,edge);
     }
     static void CheckPaper()
     {

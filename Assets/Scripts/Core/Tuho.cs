@@ -54,28 +54,25 @@ namespace GYH
 
     public sealed class Tuho
     {
-        public const int Limit=3;
-        public const float Spread=.99f,Radius=.211f,Rim=.94f,Flight=.88f;
+        public const float Spread=.99f,Radius=.211f,Rim=.94f,Flight=.88f,MaxDrift=.265f;
         public static readonly V Center=new V(-4.62f,0,-15.27f),Line=Center-new V(0,0,3.42f);
-        public int Throws,Score;
-        public bool Won;
-        public float Clock,Age,Offset;
+        public bool Won {get;private set;}
+        public float Clock,Age;
+        public float Release {get;private set;}
+        public float Drift {get;private set;}
+        public float Offset {get{return Release+Drift;}}
         public bool Flying {get;private set;}
-        public bool Done {get{return Throws==Limit && !Flying;}}
+        public bool Done {get;private set;}
         public float Aim {get{return (float)Math.Sin(Clock*1.79f-1.33f)*1.53f;}}
         public int Hit {get;private set;}
-        public bool Toss(FerryQuests book)
+        public bool Toss(FerryQuests book,Random wind)
         {
-            if(Flying || Done)return false;
-            if(Throws==0)
-            {
-                if(book.Coins<1)return false;
-                book.Coins--;
-            }
-            Offset=Aim;
-            Age=0;
+            if(Flying || Done || book.Coins<=0)return false;
+            // Draw just once per paid shot. Its path and the final score share this sample.
+            Release=Aim;
+            Drift=(float)(wind.NextDouble()*2-1)*MaxDrift;
+            book.Coins--;
             Flying=true;
-            Throws++;
             return true;
         }
         public static int Points(float x)
@@ -91,21 +88,21 @@ namespace GYH
             if(Age<Flight)return false;
             Flying=false;
             Hit=Points(Offset);
-            Score+=Hit;
+            Done=true;
             if(Hit==10)
             {
-                Won=!book.HasFox || Won;
+                Won=!book.HasFox;
                 book.HasFox=true;
             }
-            book.TuhoBest=Math.Max(Score,book.TuhoBest);
+            book.TuhoBest=Math.Max(Hit,book.TuhoBest);
             return true;
         }
     }
 
-    public sealed class TuhoArt:Shapes
+    public sealed partial class TuhoArt:Shapes
     {
-        public enum Part { Court, Arrow, Fox, Tail, Paw }
-        const int Snow=0xffefd6,Red=0xbc2733,Gold=0xefbc5c,Black=0x271832;
+        public enum Part { Court, Arrow, Fox, Tail, Paw, Head }
+        const int Red=0xbc2733,Gold=0xefbc5c;
         public TuhoArt(Part part)
         {
             if(part==Part.Court)
@@ -145,52 +142,10 @@ namespace GYH
                 Tube(new V(),Up*.103f,.025f,.024f,0x4b2930);
                 Tube(Up*.713f,Up*.758f,.022f,.022f,Gold);
             }
-            if(part==Part.Fox)Fox();
-            if(part==Part.Paw)
-            {
-                Oval(new V(0,-.078f,0),.054f,.108f,.054f,Snow);
-                Oval(new V(0,-.173f,.021f),.053f,.046f,.075f,0xf7be89);
-            }
-            if(part==Part.Tail)
-            {
-                for(int i=0;i<18;i++)
-                for(int j=0;j<12;j++)
-                {
-                    float a=i/18f,b=(i+1)/18f,u=j*Pi/6,v=(j+1)*Pi/6;
-                    Quad(Tail(a,u),Tail(a,v),Tail(b,v),Tail(b,u),Tint(i>12?0x95ebea:Snow,.85f+.14f*Sin(u)));
-                }
-            }
-        }
-        V Tail(float t,float a)
-        {
-            float r=.011f+.154f*Sin(t*Pi);
-            return new V(Cos(a)*r,.37f*t*t+Sin(a)*r,-.54f*t);
-        }
-        void Fox()
-        {
-            Oval(Up*.266f,.151f,.161f,.254f,Snow,16,9);
-            V head=Up*.473f+North*.192f;
-            Oval(head,.207f,.183f,.18f,Snow,22,11);
-            Oval(head+new V(0,-.049f,.153f),.117f,.077f,.093f,0xfff8ec,14,8);
-            Oval(head+new V(0,-.03f,.237f),.033f,.024f,.019f,Black);
-            for(int s=-1;s<=1;s+=2)
-            {
-                V tip=head+new V(.195f*s,.318f,-.032f);
-                Tube(head+Right*(s*.129f)+Up*.09f,tip,.089f,.008f,Snow,10);
-                Tri(head+Right*(s*.067f)+Up*.125f+North*.081f,
-                    head+Right*(s*.196f)+Up*.104f+North*.071f,tip+North*.024f,0xdd806e);
-                V eye=head+new V(.095f*s,.004f,.158f);
-                Oval(eye,.031f,.04f,.021f,Black,12,7);
-                Oval(eye+new V(-.006f,.014f,.021f),.009f,.011f,.006f,0xffffee);
-                for(int i=0;i<2;i++)
-                    Tube(eye+new V(.031f*s,-.04f-i*.022f,-.01f),eye+new V(.079f*s,-.019f-i*.024f,-.038f),.009f,.003f,Red,6);
-            }
-            material=Fabric.Light;
-            V gem=head+Up*.075f+North*.177f;
-            Quad(gem-Right*.021f,gem+Up*.047f,gem+Right*.021f,gem-Up*.033f,0x41bcbd);
-            material=Fabric.Plain;
-            Tube(Up*.324f+North*.123f,Up*.359f+North*.143f,.16f,.16f,Red,18);
-            Oval(Up*.283f+North*.286f,.034f,.042f,.037f,Gold);
+            if(part==Part.Fox)FoxBody();
+            if(part==Part.Head)FoxHead();
+            if(part==Part.Paw)FoxPaw();
+            if(part==Part.Tail)FoxTail();
         }
         void Pot(V p)
         {

@@ -4,15 +4,16 @@ using GYH;
 public sealed partial class FerryGame
 {
     readonly System.Random coinDice=new System.Random();
+    System.Random windDice=new System.Random();
     Tuho round;
     bool InCourt {get{return page==Page.Court || page==Page.Toss;}}
     bool NearCourt {get{return village && !motor.Willow && ((motor.Position-Tuho.Line).Length<=2.16f || (motor.Position-Tuho.Center).Length<=2.23f);}}
     static int Today {get{return FerryQuests.KoreaDay(System.DateTime.UtcNow);}}
     static readonly Rect throwButton=new Rect(455,592,370,72),courtExit=new Rect(50,605,182,56),
-        courtPlay=new Rect(255,532,365,63),courtQuest=new Rect(660,532,365,63);
-    readonly Mesh[] courtMeshes=new Mesh[5];
-    Transform court,fox,tail;
-    readonly Transform[] arrows=new Transform[3],paws=new Transform[4];
+        courtPlay=new Rect(339,546,290,63),courtQuest=new Rect(651,546,290,63);
+    readonly Mesh[] courtMeshes=new Mesh[(int)TuhoArt.Part.Head+1];
+    Transform court,fox,foxHead,arrow;
+    readonly Transform[] tails=new Transform[3],paws=new Transform[4];
     float strideFox;
     Material foxFur;
 
@@ -33,22 +34,28 @@ public sealed partial class FerryGame
         {
             court=CourtPiece(TuhoArt.Part.Court);
             court.position=World(Tuho.Center);
-            arrows[0]=CourtPiece(TuhoArt.Part.Arrow);
-            for(int j=1;j<3;j++)arrows[j]=Instantiate(arrows[0],transform);
+            arrow=CourtPiece(TuhoArt.Part.Arrow);
         }
         if(court)
         {
             DisplayHill(court.gameObject,show);
-            if(page!=Page.Toss)foreach(var a in arrows)DisplayHill(a.gameObject,false);
+            if(page!=Page.Toss)DisplayHill(arrow.gameObject,false);
         }
-        bool companion=quests.HasFox && !portrait && !inspectKeeper && (page==Page.Play || InCourt);
+        bool companion=!portrait && !inspectKeeper && (page==Page.Court || (quests.HasFox && (page==Page.Play || InCourt)));
         if(!fox && companion)
         {
             foxFur=new Material(Resources.Load<Shader>("Fox"));
             fox=CourtPiece(TuhoArt.Part.Fox);
-            tail=CourtPiece(TuhoArt.Part.Tail);
-            tail.SetParent(fox,false);
-            tail.localPosition=new Vector3(0,.249f,-.168f);
+            foxHead=CourtPiece(TuhoArt.Part.Head);
+            foxHead.SetParent(fox,false);
+            foxHead.localPosition=new Vector3(0,.50f,.198f);
+            tails[0]=CourtPiece(TuhoArt.Part.Tail);
+            for(int j=0;j<tails.Length;j++)
+            {
+                if(j!=0)tails[j]=Instantiate(tails[0]);
+                tails[j].SetParent(fox,false);
+                tails[j].localPosition=new Vector3(0,.249f,-.168f);
+            }
             paws[0]=CourtPiece(TuhoArt.Part.Paw);
             for(int i=0;i<4;i++)
             {
@@ -69,7 +76,7 @@ public sealed partial class FerryGame
             goal.z=Mathf.Clamp(goal.z,28.84f,44.42f);
             goal.x=OldPier.Center(goal.z)+.42f;
         }
-        if(InCourt)goal=court.position+new Vector3(1.67f,0,-.84f);
+        if(InCourt)goal=court.position+new Vector3(1.86f,0,-.89f);
         Vector3 pos=fox.position;
         pos.y=goal.y;
         float dt=Mathf.Min(.07f,Time.deltaTime);
@@ -77,12 +84,20 @@ public sealed partial class FerryGame
         float speed=Mathf.Min(6.8f,delta.magnitude*7);
         if(reset || InCourt || delta.sqrMagnitude>25){pos=goal;speed=0;}
         else pos=Vector3.MoveTowards(pos,goal,dt*speed);
-        if(InCourt)fox.rotation=Quaternion.Euler(0,217,0);
+        if(InCourt)fox.rotation=Quaternion.Euler(0,214,0);
         else if(speed>.44f)fox.rotation=Quaternion.Slerp(fox.rotation,Quaternion.LookRotation(delta),dt*12);
         strideFox+=speed*dt*4.12f;
         float run=Mathf.Clamp01(speed*.33f);
         fox.position=pos+Vector3.up*(.036f+.013f*Mathf.Sin(t*3)+run*Mathf.Abs(Mathf.Sin(strideFox))*.082f);
-        tail.localRotation=Quaternion.Euler(3+Mathf.Sin(t*3)*9,Mathf.Sin(t*4)*27+16,0);
+        fox.localScale=Vector3.one*(InCourt?1.17f:1);
+        foxFur.SetFloat("_Clock",t);
+        foxHead.localRotation=Quaternion.Euler((InCourt?-19:-5)+3*Mathf.Sin(t*2.6f),5*Mathf.Sin(t*1.6f),4*Mathf.Sin(t));
+        for(int j=0;j<tails.Length;j++)
+        {
+            int side=j==0?0:j==1?-1:1;
+            tails[j].localRotation=Quaternion.Euler((j==0?13:-14)+6*Mathf.Sin(t*3+j),
+                side*46+Mathf.Sin(t*3.2f+j)*12,side*15);
+        }
         for(int i=0;i<4;i++)
             paws[i].localRotation=Quaternion.Euler(run*Mathf.Sin(strideFox)*43*(i==0 || i==3?1:-1),0,0);
     }
@@ -128,26 +143,26 @@ public sealed partial class FerryGame
         if(toss && !round.Flying)
         {
             if(round.Done){OpenCourt();return;}
-            if(round.Toss(quests))
+            if(round.Toss(quests,windDice))
             {
-                if(round.Throws==1)SaveBook();
+                SaveBook();
                 feedback.TuhoSound(-1);
             }
         }
-        if(round.Throws==0 || !round.Flying){round.Tick(dt,quests);return;}
-        Transform shaft=arrows[round.Throws-1];
+        if(!round.Flying){round.Tick(dt,quests);return;}
+        Transform shaft=arrow;
         DisplayHill(shaft.gameObject,true);
         bool scored=round.Tick(dt,quests);
         float u=Mathf.Clamp01(round.Age/Tuho.Flight);
-        Vector3 point=new Vector3(round.Offset*u,Mathf.Lerp(1.24f,Tuho.Rim,u)+4*.92f*u*(1-u),-3.42f*(1-u));
-        Vector3 axis=new Vector3(-round.Offset,.30f-3.68f*(1-2*u),-3.42f);
+        Vector3 point=new Vector3((round.Release+round.Drift*u)*u,Mathf.Lerp(1.24f,Tuho.Rim,u)+4*.92f*u*(1-u),-3.42f*(1-u));
+        Vector3 axis=new Vector3(-round.Release-2*round.Drift*u,.30f-3.68f*(1-2*u),-3.42f);
         if(scored)
         {
             if(round.Hit>0)
             {
-                point.x=round.Hit==10?0:Mathf.Sign(round.Offset)*Tuho.Spread;
+                point.x=Mathf.Lerp(round.Offset,round.Hit==10?0:Mathf.Sign(round.Offset)*Tuho.Spread,.53f);
                 point.y-=.49f;
-                axis=new Vector3((round.Throws-2)*.19f,1,-.13f);
+                axis=new Vector3(-round.Drift*.45f,1,-.13f);
             }
             else
             {
@@ -182,35 +197,45 @@ public sealed partial class FerryGame
     {
         bool phone=Application.isMobilePlatform;
         s.Round(new Rect(315,22,650,102),16,inkBlue);
-        s.Text(640,53,28,"주막 마당  ·  투호",amber,true,true);
-        s.Text(640,94,19,"엽전 "+quests.Coins+"개     ·     최고 "+quests.TuhoBest+"점     ·     "+
-            (quests.HasFox?"여우 정령 동행 중":"가운데 적중 시 여우 정령 획득"),paper,true);
+        s.Text(640,51,20,"주막 투호     ·     엽전 "+quests.Coins+"개     ·     최고 기록 "+quests.TuhoBest+"점",paper,true);
+        s.Text(640,93,25,quests.HasFox?"여우 정령 펫과 동행 중":"가운데 붉은 항아리에 넣으면 여우 정령 펫 획득!",amber,true,true);
         Button(s,courtExit,phone?"나가기":"Esc   나가기",paper);
         if(page==Page.Court)
         {
-            s.Round(new Rect(233,418,814,191),17,inkBlue);
-            s.Text(640,449,21,"첫 발에 엽전 1개 차감   ·   세 발 도전   ·   가운데 10점   ·   양옆 3점",paper,true);
-            s.Text(640,492,18,"일일 의뢰    나루 순찰    /    물귀나 그물귀 3마리 처치    /    보상 엽전 1개    /    오늘 "+quests.PatrolCount+" / 3회",jade,true);
+            if(!quests.HasFox)
+            {
+                s.Text(1096,182,19,"보상 미리보기",Color.black,true,true);
+                s.Text(1095,180,19,"보상 미리보기",amber,true,true);
+            }
+            s.Round(new Rect(323,446,634,178),17,inkBlue);
+            s.Text(640,475,21,"엽전 1개로 1발 도전    ·    가운데 10점    ·    양옆 3점",paper,true);
+            s.Text(640,514,18,"나루 순찰   ·   물귀나 그물귀 3마리   ·   보상 엽전 1개   ·   오늘 "+quests.PatrolCount+" / 3회",jade,true);
             Button(s,courtPlay,(phone?"":"1    ")+"투호 도전   ·   엽전 1개",amber);
             string daily=quests.PatrolCount>=3?"오늘 3회 완료":!quests.Patrolling?"순찰 의뢰 수락":
                 quests.PatrolKills>=3?"순찰 보상 받기":"나루로 출발   "+quests.PatrolKills+" / 3";
             Button(s,courtQuest,(phone?"":"2    ")+daily,jade);
-            s.Text(640,647,19,noticeTime>0?notice:"매일 한국 시간 자정에 순찰 횟수가 초기화돼요.",amber,true);
+            s.Text(640,660,19,noticeTime>0?notice:"바람에 따라 화살이 매번 조금씩 휘어요.",amber,true);
             return;
         }
-        s.Round(new Rect(346,455,588,121),15,inkBlue);
-        string result=round.Flying?"화살이 날아가는 중":round.Throws==0?"금빛 표식이 붉은 칸에 올 때 던지세요":
-            round.Hit==10?"정중앙!  +10점":round.Hit==3?"적중!  +3점":"아쉽게 빗나갔어요";
-        if(round.Won && !round.Flying)result="여우 정령이 소하를 따라옵니다!";
-        s.Text(640,480,19,result,amber,true);
-        s.Text(640,514,18,"남은 화살   "+(3-round.Throws)+" / 3      ·      "+round.Score+"점",paper,true);
-        if(!round.Done)
+        if(round.Done)
         {
+            s.Round(new Rect(346,455,588,103),15,inkBlue);
+            string result=round.Won?"가운데 적중!  여우 정령 펫 획득":round.Hit==10?"가운데 적중!  10점":
+                round.Hit==3?"옆 항아리 적중!  3점":"아쉽게 빗나갔어요";
+            s.Text(640,486,26,result,amber,true,true);
+            s.Text(640,527,19,round.Won?"10점  ·  이제 여우 정령이 소하를 따라다녀요.":
+                round.Hit==10?"이미 여우 정령과 함께하고 있어요.":"다시 도전하려면 엽전 1개가 필요해요.",paper,true);
+        }
+        else
+        {
+            s.Round(new Rect(346,455,588,121),15,inkBlue);
+            s.Text(640,480,20,round.Flying?"화살이 날아가는 중":"금빛 표식이 붉은 칸에 올 때 던지세요",amber,true);
+            s.Text(640,514,18,"바람에 따라 화살이 좌우로 조금씩 휘어요.",paper,true);
             s.Round(new Rect(388,542,504,12),6,new Color(.23f,.29f,.33f));
             for(int i=-1;i<=1;i++)
                 s.Box(new Rect(640+(Tuho.Spread*i-Tuho.Radius)*164,539,Tuho.Radius*328,18),i==0?new Color(.83f,.2f,.13f):jade);
-            Diamond(s,640+164*(round.Flying?round.Offset:round.Aim),548,11,amber);
+            Diamond(s,640+164*(round.Flying?round.Release:round.Aim),548,11,amber);
         }
-        Button(s,throwButton,(phone?"":"Space    ")+(round.Done?"결과 확인":round.Flying?"투척 중":"화살 던지기"),amber);
+        Button(s,throwButton,(phone?"":"Space    ")+(round.Done?"투호장으로":round.Flying?"투척 중":"1발 던지기  ·  엽전 1개"),amber);
     }
 }

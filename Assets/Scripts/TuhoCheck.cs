@@ -15,6 +15,7 @@ public sealed partial class FerryGame
             if(page!=Page.Court || quests.Coins!=0)
             {Debug.LogError("GYH tuho free entry");Application.Quit(86);yield break;}
             PatrolButton();
+            SyncCourt();
             yield return end;
             CaptureScene("tuho");
             PatrolButton();
@@ -34,21 +35,37 @@ public sealed partial class FerryGame
             if(quests.Coins!=prior+1 || quests.PatrolCount!=1 || quests.Patrolling)
             {Debug.LogError("GYH tuho patrol");Application.Quit(87);yield break;}
             StartRound();
-            round.Clock=.54f;
+            CourtInput(true,false);
+            if(quests.Coins!=prior+1 || quests.HasFox || fox.gameObject.activeSelf)
+            {Debug.LogError("GYH tuho preview or cancel");Application.Quit(90);yield break;}
+            Interact();
+            StartRound();
+            windDice=new System.Random(1);
+            round.Clock=1.33f/1.79f;
+            SyncCourt();
             yield return end;
             CaptureScene("tuho-aim");
             AdvanceRound(.36f,true);
+            AdvanceRound(.02f,true);
             yield return end;
             CaptureScene("tuho-flight");
             AdvanceRound(.62f,false);
-            round.Clock=1.33f/1.79f;
-            AdvanceRound(.94f,true);
             yield return end;
             CaptureScene("tuho-fox");
-            round.Clock=1.55f;
-            AdvanceRound(.91f,true);
-            if(!round.Done || !round.Won || quests.Coins!=prior || !quests.HasFox)
+            if(!round.Done || !round.Won || quests.Coins!=prior || !quests.HasFox || round.Hit!=10)
             {Debug.LogError("GYH tuho result");Application.Quit(88);yield break;}
+            var at=fox.position+Vector3.up*.49f;
+            var bloom=cam.GetComponent<LanternBloom>();
+            var ui=bloom.story;
+            try
+            {
+                bloom.story=null;
+                cam.transform.position=at+new Vector3(-1.18f,.87f,-2.46f);
+                cam.transform.LookAt(at+Vector3.up*.08f);
+                cam.fieldOfView=29;
+                CaptureScene("tuho-portrait");
+            }
+            finally{bloom.story=ui;CourtCamera();}
             StoreBook(key,quests);
             quests=LoadBook(key);
             CourtInput(true,false);
@@ -61,7 +78,7 @@ public sealed partial class FerryGame
             CaptureScene("tuho-follow");
             if(!quests.HasFox || !fox.gameObject.activeSelf || quests.TuhoBest<10)
             {Debug.LogError("GYH tuho reload");Application.Quit(89);yield break;}
-            Debug.Log("GYH tuho: entry fee, patrol, three arrows, bullseye, fox and score reload passed");
+            Debug.Log("GYH tuho: entry fee, patrol, free cancellation, single arrow, bullseye, fox and score reload passed");
         }
         finally{PlayerPrefs.DeleteKey(key);PlayerPrefs.Save();}
     }
