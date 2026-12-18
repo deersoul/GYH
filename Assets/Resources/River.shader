@@ -83,6 +83,11 @@ Shader "GYH/River"
             }
             float3 night(float3 rgb,float3 pos,float dist)
             {
+                if(pos.z< -130)
+                {
+                    float mist=smoothstep(5,32,dist)*(.78+.18*exp(-abs(pos.y)*.57));
+                    return lerp(rgb*float3(.79,.86,.96),float3(.112,.19,.244),mist);
+                }
                 float fog=saturate((dist-9)*.026)*(.63+.37*exp(-abs(pos.y)*.64));
                 return lerp(rgb,float3(.063,.153,.232),fog*.79);
             }

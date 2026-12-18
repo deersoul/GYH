@@ -385,6 +385,66 @@ static class Check
         Require(center>740 && center<850 && edge>430 && edge<570,"wind and aim");
         Console.WriteLine("PASS: patrols, drops, one coin per arrow, fox once. Center {0}/1000, edge {1}/1000",center,edge);
     }
+    static void CheckLedger()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,Flood=FloodStep.Complete,
+                Shrine=ShrineStep.Complete,Echo=EchoStep.Complete,Paper=PaperStep.Complete,TotalXp=4420};
+            var f=new Encounter(false,q.TotalXp,true);
+            f.Player.Position=FerryQuests.Inn;
+            Require(!q.AdvanceLedger(f,LedgerStep.Offer),"sendoff prerequisite");
+            q.Send=SendStep.Complete;
+            Require(q.AdvanceLedger(f,LedgerStep.Offer),"hostess offer");
+            f=Encounter.ValeFight(q.TotalXp,MistVale.Elder,0,false);
+            Require(!q.AdvanceLedger(f,LedgerStep.Elder),"dark memory");
+            f.LightLantern(true);
+            Require(q.AdvanceLedger(f,LedgerStep.Elder),"elder");
+            f.Player.Position=MistVale.Ribbon;
+            Require(q.AdvanceLedger(f,LedgerStep.Ribbon),"ribbon");
+            f.Player.Position=MistVale.River;
+            Require(!q.AdvanceLedger(f,LedgerStep.Stocking),"guarded river");
+            for(int j=0;j<rate*8 && f.Mobs[0].Hp>0;j++)f.Tick(dt,0,0,false,false,true,j==2,j==3);
+            Require(q.AdvanceLedger(f,LedgerStep.Stocking),"retrieved stocking");
+            f.Player.Position=MistVale.Shrine;
+            Require(q.AdvanceLedger(f,LedgerStep.Shard) && !q.AdvanceLedger(f,LedgerStep.Trial),"no trial bypass");
+            V at=MistVale.Court+new V(0,0,3.2f);
+            for(int attempt=0;attempt<2;attempt++)
+            {
+                var b=Encounter.ValeFight(q.TotalXp,at,0,true);
+                int before=q.TotalXp;
+                bool clone=false;
+                for(int j=0;j<rate*70 && !b.Finished;j++)
+                {
+                    if(b.Veiled){clone=true;b.LightLantern(true);}
+                    bool dodge=b.Mobs[0].Warning>0 && b.Mobs[0].Warning<.23f;
+                    bool cast=attempt>0 || !b.Sealed;
+                    b.Tick(dt,0,0,false,dodge,cast,cast && j%rate==0,cast && j%rate==1);
+                }
+                q.Record(b);
+                if(attempt==0)Require(b.Health==0 && b.Judgments==1 && q.Ledger==LedgerStep.Trial && before==q.TotalXp,"seal timeout");
+                else Require(b.State==ActionState.Cleared && clone && b.BrokenSeals==2 && b.Earned==Encounter.WardenXp &&
+                    q.Ledger==LedgerStep.Return,"warden clear "+rate+" "+b.State+" hp="+b.Health+" seals="+b.BrokenSeals+" calls="+b.Calls);
+            }
+            int earned=q.TotalXp,stock=q.Potions;
+            f=Encounter.ValeFight(earned,MistVale.Elder,0,false);
+            f.LightLantern(true);
+            Require(q.AdvanceLedger(f,LedgerStep.Return) && !q.AdvanceLedger(f,LedgerStep.Return) &&
+                q.TotalXp==earned+FerryQuests.LedgerXp && q.Potions==stock+FerryQuests.LedgerPotions,"ledger paid once");
+            for(int i=0;i<4;i++)
+            {
+                f=Encounter.ValeFight(earned,MistVale.Haunts[i]+new V(0,0,1),0,false);
+                for(int j=0;j<rate*2;j++)f.Tick(dt,0,0,false,false,false);
+                Require(f.Health<f.Hero.MaxHealth && (i!=2 || f.Slow>0),"vale strike "+i);
+                f.Player.Position=MistVale.Exit;
+                for(int j=0;j<rate*4;j++)f.Tick(dt,0,0,false,false,false);
+                Require(f.Pursuers==0 && f.Mobs[i].Temperament==Encounter.Temper.Watch,"vale return");
+            }
+        }
+        Console.WriteLine("PASS: ledger, four spirits, veil, failed sentence, two seals and single payout at six rates");
+    }
     static void CheckSendAndField()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -958,6 +1018,7 @@ static class Check
         CheckEcho();
         CheckPaper();
         CheckSendAndField();
+        CheckLedger();
         CheckTuho();
         CheckLights();
         CheckGuest();

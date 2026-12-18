@@ -1,0 +1,170 @@
+using UnityEngine;
+using GYH;
+
+public sealed partial class FerryGame
+{
+    readonly System.Collections.Generic.List<Mesh> valeMeshes=new System.Collections.Generic.List<Mesh>();
+    GameObject valeRoot;
+    readonly Transform[] props=new Transform[14],copies=new Transform[2];
+    InnkeeperBody elderBody;
+    GuideHead elderFace,youngFace;
+    readonly Transform[] youngFeet=new Transform[2];
+
+    Transform ValeObject(string title,Shapes shape)
+    {
+        valeMeshes.Add(MakeMesh(title,shape,false));
+        Transform node=transform.Find(title);
+        node.SetParent(valeRoot.transform,false);
+        return node;
+    }
+    void BuildVale()
+    {
+        valeRoot=new GameObject("안개골");
+        valeRoot.transform.SetParent(transform,false);
+        ValeObject("대숲과 서낭당",new Ferry(vale:true));
+        for(int i=0;i<props.Length;i++)if(i!=9)
+            props[i]=ValeObject("안개골 소품 "+i,new ValeProp(i));
+        ValeObject("어린 소하의 한복",new ShrineProps(ShrineProps.Piece.Older)).SetParent(props[12],false);
+        youngFace=hostHead.Child(props[12],false);
+        for(int k=0;k<2;k++)
+        {
+            youngFeet[k]=ValeObject("어린 소하의 발 "+k,new ShrineProps(ShrineProps.Piece.Foot));
+            youngFeet[k].SetParent(props[12],false);
+        }
+        for(int i=0;i<2;i++)copies[i]=Instantiate(props[4],valeRoot.transform);
+        elderBody=InnkeeperBody.Create(valeRoot.transform,World(MistVale.Elder));
+        elderBody.transform.rotation=Quaternion.identity;
+        elderBody.WillowOutfit(3);
+        elderFace=GuideHead.CreateHost(valeRoot.transform);
+        elderFace.Elder();
+        props[7].position=World(MistVale.Ribbon);
+        props[8].position=World(MistVale.River);
+        props[11].position=World(MistVale.Shrine);
+    }
+    void PoseElder(float t,float dt)
+    {
+        if(!motor.Vale || !elderBody)return;
+        bool talk=LedgerTalk && LedgerLines[verse].who=="월령";
+        bool close=(motor.Position-MistVale.Elder).Length<14;
+        elderBody.Pose(t,pageTime,talk,talk,false,dt,close);
+        elderFace.PoseHost(t,motor.Position,talk,false,elderBody,dt);
+    }
+    static void FaceVale(Transform node,Vector3 position,Vector3 viewer,float scale)
+    {
+        Vector3 offset=viewer-position;offset.y=0;
+        if(offset.sqrMagnitude<.0001f)offset=Vector3.forward;
+        node.SetPositionAndRotation(position,Quaternion.LookRotation(offset));
+        node.localScale=Vector3.one*scale;
+    }
+    bool WardenAppears=>LedgerTalk && reading==LedgerStep.Shard && verse>=2;
+    void SyncVale()
+    {
+        if(!motor.Vale){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
+        if(!valeRoot)BuildVale();
+        if(!valeRoot.activeSelf)valeRoot.SetActive(true);
+        bool lit=fight.LanternLit && !fight.Trial && !WardenAppears;
+        bool field=!fight.Trial && !LedgerTalk;
+        Vector3 hero=World(motor.Position);
+        float t=fight.Time;
+        elderBody.gameObject.SetActive(lit);
+        elderFace.gameObject.SetActive(lit);
+        props[6].gameObject.SetActive(lit);
+        props[7].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Ribbon && !Flashback);
+        props[8].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Stocking && fight.Mobs[0].Hp==0 && !Flashback);
+        props[11].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Shard && !Flashback);
+        for(int i=0;i<4;i++)
+        {
+            Transform node=props[i];
+            bool show=field && fight.Mobs[i].Hp>0;
+            node.gameObject.SetActive(show);
+            if(!show)continue;
+            var m=fight.Mobs[i];
+            float raise=i==0?Mathf.Clamp01((6.25f-(motor.Position-m.Position).Length)*.83f):1;
+            Vector3 ground=World(m.Position)+Vector3.up*((raise-1)*1.91f+.057f*Mathf.Sin(3*t+i));
+            FaceVale(node,ground,hero,i==3?1.04f:.94f);
+            node.Rotate(-m.Warning*16,0,0);
+        }
+        bool rock=field && fight.Mobs[1].Warning>0;
+        props[10].gameObject.SetActive(rock);
+        if(rock)
+        {
+            var m=fight.Mobs[1];float u=1-m.Warning/fight.WindupTime;
+            props[10].position=Vector3.Lerp(World(m.Position)+Vector3.up*1.8f,World(m.Strike),u)+Vector3.up*(7*u*(1-u));
+        }
+        props[4].gameObject.SetActive(fight.Trial || WardenAppears);
+        props[5].gameObject.SetActive(fight.Sealed);
+        if(fight.Sealed)FaceVale(props[5],World(fight.Mobs[1].Position),hero,1);
+        if(fight.Trial || WardenAppears)
+        {
+            Vector3 center=World(WardenAppears?MistVale.Shrine:fight.Mobs[0].Position);
+            Vector3 viewer=WardenAppears?center+Vector3.forward:hero;
+            float rise=WardenAppears && verse==2?Mathf.Clamp01(pageTime):1;
+            FaceVale(props[4],center+Vector3.up*(.13f*Mathf.Sin(t*2)+.21f-3.6f*(1-rise)),viewer,1.42f);
+        }
+        for(int j=0;j<2;j++)
+        {
+            copies[j].gameObject.SetActive(fight.Trial && fight.Mirage>0);
+            if(!copies[j].gameObject.activeSelf)continue;
+            Vector3 p=World(MistVale.Court)+new Vector3(j==0?0:(fight.Mobs[0].Position.x>0?-3:3),.21f+.13f*Mathf.Sin(t*2),j==0?-3:-1);
+            FaceVale(copies[j],p,hero,fight.LanternLit?.85f:1.42f);
+        }
+        props[12].gameObject.SetActive(Flashback);
+        props[13].gameObject.SetActive(Flashback && reading==LedgerStep.Shard);
+        if(Flashback)
+        {
+            float u=Mathf.SmoothStep(0,1,pageTime/2.8f);
+            bool falling=reading!=LedgerStep.Ribbon;
+            Vector3 bank=new Vector3(17,.075f,-174);
+            Vector3 child=bank+new Vector3(falling?1.25f:-1.53f+1.01f*u,falling?-.17f-u*.71f:.055f*Mathf.Abs(Mathf.Sin(pageTime*8)),0);
+            float step=falling?0:Mathf.Sin(10*pageTime);
+            props[12].SetPositionAndRotation(child,Quaternion.Euler(falling?-43*u:0,falling?-58:49,falling?14:step*4));
+            youngFace.PoseChild(pageTime,!falling,falling?1:0);
+            for(int i=0;i<2;i++)
+            {
+                float side=i==0?-1:1;
+                youngFeet[i].localPosition=new Vector3(.078f*side,.056f*Mathf.Max(0,step*side),.16f*step*side);
+            }
+            props[13].position=bank+new Vector3(.39f,.82f-.57f*u,0);
+        }
+    }
+    void LedgerCamera()
+    {
+        if(!motor.Vale)return;
+        Vector3 focus,offset;
+        if(Flashback)
+        {
+            focus=props[12].position+Vector3.up*.47f;
+            if(reading==LedgerStep.Shard)focus+=new Vector3(-.52f,.41f,0);
+            offset=new Vector3(-.51f,1.13f,4.12f);
+        }
+        else if(WardenAppears)
+        {
+            focus=World(MistVale.Shrine)+Vector3.up*1.91f;
+            offset=new Vector3(-2.09f,-.22f,7.51f);
+        }
+        else if(reading>=LedgerStep.Ribbon && reading<=LedgerStep.Trial)
+        {
+            focus=World(quests.LedgerTarget)+Vector3.up*.28f;
+            offset=new Vector3(-.48f,.59f,1.67f);
+        }
+        else
+        {
+            focus=World(MistVale.Elder)+Vector3.up*1.35f;
+            offset=new Vector3(-.47f,.19f,2.13f);
+        }
+        cam.transform.position=focus+offset;
+        cam.transform.LookAt(focus);cam.fieldOfView=35;
+    }
+    bool EndTrial()
+    {
+        if(!fight.Trial || fight.State!=ActionState.Cleared)return false;
+        SaveBook();
+        int hp=fight.Health;
+        fight=Encounter.ValeFight(quests.TotalXp,MistVale.Court+new V(1.35f,0,4),hp,false);
+        fight.LightLantern(true);
+        motor.Facing=motor.Yaw=-.38f;
+        RefreshHero();
+        Tell("명부지기 처치   ·   월령에게 돌아가세요.");
+        return true;
+    }
+}

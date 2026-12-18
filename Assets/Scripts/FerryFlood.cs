@@ -257,7 +257,12 @@ public sealed partial class FerryGame
     }
     void FloodMarkers(StoryCanvas s)
     {
-        if(quests.SendOpen)SendMarkers(s);
+        if(quests.LedgerOpen)
+        {
+            Card(s,20,"메인",FerryQuests.LedgerTitle,quests.LedgerStage,LedgerGoal(),amber);
+            if(OldPier.BeyondBank(motor.Position))Mark(s,OldPier.Launch,1.24f,"버들마을",jade);
+        }
+        else if(quests.SendOpen)SendMarkers(s);
         else if(quests.PaperOpen)PaperMarkers(s);
         else if(quests.EchoOpen)EchoMarkers(s);
         else if(quests.ShrineOpen)ShrineMarkers(s);

@@ -80,6 +80,7 @@ sealed class GuideHead : MonoBehaviour
     {
         return Make(parent,portrait,guide,"GuideHead");
     }
+    public void Elder(){material.SetFloat("_Elder",1);}
     public static GuideHead CreateHost(Transform parent)
     {
         var head=Make(parent,null,null,"Innkeeper");

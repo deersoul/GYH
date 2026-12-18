@@ -190,6 +190,7 @@ sealed class CombatFeedback : MonoBehaviour
         for(int i=0;i<f.Mobs.Length;i++)
         {
             var m=f.Mobs[i];
+            if(f.Veiled || (f.Player.Vale && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
             if(f.Surge && i==0)
             {
                 Vector3 basePoint=P(m.Position)+up*.135f;
@@ -224,8 +225,8 @@ sealed class CombatFeedback : MonoBehaviour
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
-            float ratio=m.Hp/(float)(f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
-            Vector3 top=origin+up*(f.EchoFight?2.88f:1.98f);
+            float ratio=m.Hp/(float)(f.Trial?(i==0?Encounter.WardenHp:Encounter.SealHp):f.Player.Vale?MistVale.Health[i]:f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
+            Vector3 top=origin+up*(f.Trial && i==0?3.53f:f.Player.Vale && i==3?2.41f:f.Player.Vale?2.08f:f.EchoFight?2.88f:1.98f);
             Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
             Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
                 m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);
@@ -235,7 +236,16 @@ sealed class CombatFeedback : MonoBehaviour
                 float u=m.Warning>0?1-m.Warning/f.WindupTime:1;
                 Vector3 mark=P(m.Strike)+up*.091f;
                 float size=f.StrikeRadius/.84f;
-                if(f.EchoFight)
+                if(f.Trial && f.Chains)
+                {
+                    Vector3 axis=P(f.ChainAxis),side=Vector3.Cross(up,axis);
+                    Vector3 start=P(f.ChainOrigin)+up*.1f;
+                    Quad(start+axis*6.3f,axis*6.7f,side*1.12f,fire,.26f,5);
+                    for(int j=-1;j<=1;j+=2)
+                        Quad(start+axis*6.3f+side*(j*1.12f),axis*6.7f,side*.047f,fire,.94f,5);
+                    for(int j=0;j<26*u;j++)Glow(start+axis*(j*.5f),.2f,gold,.82f);
+                }
+                else if(f.EchoFight)
                 {
                     CryRing(mark,size,fire,.79f);
                     CryRing(mark,size*u,gold,.68f);
@@ -493,7 +503,7 @@ sealed class CombatFeedback : MonoBehaviour
         mesh.SetColors(colors,0,count*4);
         mesh.SetUVs(0,uv,0,count*4);
         mesh.SetIndices(indices,0,count*6,MeshTopology.Triangles,0,false);
-        mesh.bounds=new Bounds(new Vector3(0,1,-20),new Vector3(72,17,216));
+        mesh.bounds=new Bounds(new Vector3(18,1,-46),new Vector3(110,17,300));
     }
     void OnDestroy(){ Destroy(silhouette);Destroy(lightInk);Destroy(mesh);Destroy(echoInk); }
 }

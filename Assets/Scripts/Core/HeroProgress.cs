@@ -46,6 +46,8 @@ namespace GYH
 
         void RewardKill(int id)
         {
+            if(Trial){if(id==0)GrantExperience(WardenXp);return;}
+            if(Player.Vale){GrantExperience(id==3?85:55);return;}
             if(Surge){if(id==0)GrantExperience(SurgeXp);return;}
             GrantExperience(EchoFight?EchoKillXp:Nets?CrabXp:Tiger?HeroProgress.TigerXp:id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
         }

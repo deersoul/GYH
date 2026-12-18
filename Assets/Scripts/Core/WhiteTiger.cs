@@ -120,8 +120,24 @@ namespace GYH
         static float FaceZ(float x,float y)
         {
             float z=.473f*Root(1-Sq(y/.505f))*Root(1-Sq(x/Math.Max(.001f,Width(y))));
-            float bridge=Sat(1-Math.Abs(x)*5.5f)*Sat((.18f-y)*4)*Sat((y+.4f)*4);
-            return z+.102f*bridge+.031f*Sat(1-6*Math.Abs(y-.14f))*Sat(1-Math.Abs(x-.23f)*3.3f);
+            float bridge=Sat(1-Sq(x/.184f))*Sat((.22f-y)*3.6f)*Sat((y+.4f)*5);
+            float temple=Sat(1-Sq((x-.216f)/.192f));
+            float brow=Sat(1-Sq((y-.07f-x*.297f)/.076f));
+            float socket=Sat(1-Sq((y-.032f)/.055f));
+            float wrinkle=.01f*Sin(y*119+5*x)*Sat(1-Math.Abs(y)*7);
+            return z+(.116f+wrinkle)*bridge+temple*(.065f*brow-.019f*socket);
+        }
+        // A single arched bridge fans out into both whisker pads and the raised lip.
+        static V Pad(float u,float v)
+        {
+            float a=Math.Abs(u),w=.385f-.208f*v;
+            float y=-.317f+.093f*a*a+.02f*Cos(a*6)+v*(.399f-.129f*a);
+            float edge=Sat((1-a)*2.1f),high=Sat((1-v)*1.94f);
+            float blend=edge*edge*(3-2*edge)*high*high*(3-2*high);
+            float z=FaceZ(w*a,y)-.006f;
+            float pad=.656f-.25f*a*a+.027f*Sin(a*7)*(1-v)-.12f*v*v;
+            z+=blend*Math.Max(0,pad-z);
+            return new V(w*u,y,z);
         }
         void Skull()
         {
@@ -138,54 +154,57 @@ namespace GYH
                 }
             }
             End(64);
-            Oval(new V(0,-.19f,.456f),.163f,.259f,.166f,Pearl,Finish.Fur,20,12);
-            Oval(new V(0,-.289f,.401f),.271f,.11f,.215f,0x180f1d,Finish.Inside,22,10);
+            Grid();
+            for(int j=0;j<=18;j++)for(int i=-24;i<=24;i++)
+                Point(Pad(i/24f,j/18f),i/24f,j/18f,Finish.Muzzle,Snow);
+            End(48,false);
+            Oval(new V(0,-.324f,.39f),.265f,.133f,.235f,0x180e14,Finish.Inside,26,12);
             for(int s=-1;s<=1;s+=2)
             {
                 V x=X*s;
                 // Rounded, dark-rimmed ears with the pale ocelli of a tiger.
-                V ear=x*.435f+Y*.346f-Z*.075f;
-                Oval(ear,.16f,.181f,.102f,Ink,Finish.Fur,20,12,s*.32f);
-                Oval(ear+Z*.031f,.13f,.139f,.091f,0x9b747a,Finish.Ear,18,10,s*.32f);
+                V ear=x*.454f+Y*.298f-Z*.118f;
+                Oval(ear,.148f,.139f,.089f,Ink,Finish.Fur,20,12,s*.32f);
+                Oval(ear+Z*.031f,.112f,.106f,.076f,0x9b747a,Finish.Ear,18,10,s*.32f);
                 Oval(ear-Z*.087f+Y*.025f,.096f,.065f,.022f,Snow);
                 for(int k=0;k<6;k++)
                 {
                     V a=ear+Z*.126f-x*.115f+Y*(k*.021f-.1f);
                     Lock(a,a+x*.055f+Y*.06f,a+x*(.067f+.046f*Cos(4*k))+Y*(.103f+.03f*Sin(k)),x*.021f,Z*.013f,Pearl);
                 }
-                // Ink outline and a separate convex eyeball with a vertical pupil.
+                // Ink outline and a separate convex eyeball with a round pupil.
                 for(int layer=0;layer<=1;layer++)
                 {
                     Grid();
                     for(int j=0;j<=8;j++)for(int i=0;i<=20;i++)
                     {
                         float u=(i-10)*.1f,v=(j-4)*.25f;
-                        float q=.225f+u*(layer==0?.125f:.094f);
+                        float q=.215f+u*(layer==0?.095f:.072f);
                         float width=Root(1-u*u*.999f)*(1-.28f*u*u);
-                        float y=.04f+.325f*(q-.225f)+.014f*u*u+width*v*(layer==0?.055f:.041f);
-                        float z=FaceZ(q,y)+.008f+layer*.012f+.026f*(1-u*u)*(1-v*v);
+                        float y=.031f+.234f*(q-.215f)+.014f*u*u+width*v*(layer==0?.042f:.031f);
+                        float z=FaceZ(q,y)+.015f+layer*.013f+.017f*(1-u*u)*(1-v*v);
                         Point(new V(q*s,y,z),u,v*width,layer==0?Finish.Inside:Finish.Eye,Ink);
                     }
                     End(20,false);
                 }
-                V lip=x*.12f+Z*.499f-Y*.205f;
-                Oval(lip,.169f,.132f,.166f,Snow,Finish.Muzzle,24,14,s*.205f);
-                Arc(x*.008f+Z*.639f-Y*.29f,x*.137f+Z*.606f-Y*.37f,x*.266f+Z*.538f-Y*.26f,
-                    .01f,.006f,Ink,Finish.Inside);
-                Arc(x*.188f+Z*.583f-Y*.27f,x*.204f+Z*.645f-Y*.402f,
-                    x*.173f+Z*.576f-Y*.502f,.046f,.002f,Ivory,Finish.Fang,12,8);
+                for(int j=0;j<6;j++)
+                {
+                    V a=Pad(s*j/6f,0),b=Pad(s*(j+1)/6f,0);
+                    Arc(a,Pad(s*(j+.5f)/6,0),b,.014f,.014f,0x231520,Finish.Inside,6,2);
+                }
+                Arc(x*.184f+Z*.578f-Y*.29f,x*.208f+Z*.641f-Y*.414f,
+                    x*.169f+Z*.54f-Y*.523f,.042f,.003f,Ivory,Finish.Fang,14,10);
                 for(int k=0;k<3;k++)
                 {
-                    V tooth=x*(.033f+k*.048f)+Z*.614f-Y*.304f;
-                    Arc(tooth,tooth-Y*.045f,tooth-Y*.056f-Z*.01f,.021f,.006f,Ivory,Finish.Fang);
+                    V tooth=x*(.023f+k*.043f)+Z*(.627f-.005f*k)-Y*(.293f+.009f*k);
+                    Arc(tooth,tooth-Y*.04f,tooth-Y*(.061f-.007f*k)-Z*.012f,.019f,.006f,Ivory,Finish.Fang);
                 }
-                for(int k=0;k<10;k++)
+                for(int k=0;k<15;k++)
                 {
-                    float dx=.041f+.022f*(k%4),dy=.042f-.035f*(k/4)-dx*.22f;
-                    V a=lip+x*dx+Y*dy+Z*(.166f*Root(1-Sq(dx/.169f)-Sq((dy-dx*.205f)/.132f)));
-                    Oval(a,.006f,.005f,.006f,0x453c46,Finish.Inside,6,4);
-                    Arc(a,a+x*.221f+Y*(.093f-.017f*k)+Z*.08f,
-                        a+x*(.41f+.09f*Cos(k*2.2f))+Y*(.145f-.042f*k)-Z*(.05f+.087f*Cos(k)),.0028f,.0004f,Pearl,Finish.Fang,4,6);
+                    V a=Pad(s*(.32f+.096f*(k%5)+.038f*(k/5)),.255f-.068f*(k/5)-.012f*(k%5))+Z*.002f;
+                    Oval(a,.006f,.005f,.004f,0x342c30,Finish.Inside,5,3);
+                    Arc(a,a+x*.226f+Y*(.087f-.014f*k)+Z*.09f,
+                        a+x*(.43f+.119f*Cos(k*2.2f))+Y*(.128f-.025f*k)-Z*(.11f+.096f*Cos(k)),.0023f,.00025f,Pearl,Finish.Fang,4,7);
                 }
                 for(int k=0;k<4;k++)
                 {
@@ -201,32 +220,15 @@ namespace GYH
                 float v=j/12f, r=Root(1-Sq(2*v-1)*.998f);
                 for(int k=0;k<=24;k++)
                 {
-                    float x=ring[k].x*r*(.071f+.099f*v);
-                    Point(new V(x,-.189f+.139f*v+.24f*Math.Abs(x),.668f+.068f*r*ring[k].z-.19f*Math.Abs(x)),k/24f,v,Finish.Leather,0x312333);
+                    float x=ring[k].x*r*(.086f+.102f*v);
+                    Point(new V(x,-.192f+.145f*v+.135f*Math.Abs(x),.668f+.068f*r*ring[k].z-.19f*Math.Abs(x)),k/24f,v,Finish.Leather,0x422c30);
                 }
             }
             End(24);
-            Arc(new V(0,-.158f,.69f),new V(0,-.212f,.646f),new V(0,-.295f,.647f),.012f,.01f,Ink,Finish.Inside);
+            Arc(new V(0,-.158f,.69f),new V(0,-.212f,.652f),new V(0,-.295f,.654f),.012f,.01f,Ink,Finish.Inside);
             for(int s=-1;s<=1;s+=2)
             {
-                Oval(new V(.079f*s,-.101f,.701f),.034f,.015f,.014f,0x130e19,Finish.Inside,14,7,s*.46f);
-                // Inlaid flame sigil on the forehead.
-                for(int k=0;k<2;k++)
-                {
-                    Grid();
-                    for(int j=0;j<=12;j++)
-                    {
-                        float v=j/12f,y=.164f+.181f*v-.025f*k;
-                        float width=Sin(Pi*v)*(.011f-.006f*k)+.0005f;
-                        float q=(.029f+.026f*k)*Sin(Pi*v)+k*.014f*v;
-                        for(int i=-1;i<=1;i+=2)
-                        {
-                            float x=q+i*width;
-                            Point(new V(s*x,y,FaceZ(x,y)+.012f),i,v,Finish.Jewel,0xff5c25);
-                        }
-                    }
-                    End(1,false);
-                }
+                Oval(new V(.088f*s,-.111f,.7f),.034f,.015f,.014f,0x130e19,Finish.Inside,14,7,s*.46f);
             }
         }
         void Jaw()
@@ -373,8 +375,8 @@ namespace GYH
                     float seed=i*2.4f+row*1.73f,flutter=Sin(t*4.3f+seed)*.038f;
                     float lower=Sat(.36f-n.y),side=1-Math.Abs(n.y);
                     V root=Mix(Head,chest,row*.295f)+n*(.397f+row*.047f)+Z*(.193f-.029f*row);
-                    float span=.147f+.078f*side+.07f*Cos(seed);
-                    V tip=root+n*span-Z*(.421f+.102f*row+.21f*jump+.164f*Cos(seed))
+                    float span=.11f+.043f*side+.051f*Cos(seed);
+                    V tip=root+n*span-Z*(.36f+.07f*row+.12f*jump+.104f*Cos(seed))
                         +across*(.052f*Sin(seed))-Y*(.105f+.21f*side+flutter-.095f*lower-.088f*jump);
                     V crest=Mix(root,tip,.53f)+n*(.091f+.043f*Sin(seed))+Z*.072f;
                     Lock(root,crest,tip,across*(.088f+.014f*row),n*.024f,
@@ -389,9 +391,9 @@ namespace GYH
                     float u=j/13f;
                     V a=Head+x*(.357f-.151f*u)+Y*(.16f-.468f*u)+Z*(.225f+.093f*u);
                     V b=a+x*(.183f+.044f*Sin(3*j))+Z*.038f-Y*(.025f+.094f*u);
-                    V tip=a+x*(.278f+.09f*Sin(u*Pi)+.063f*Cos(j*4))-Z*(.141f+.147f*jump)
-                        -Y*(.11f+.327f*u+.04f*Sin(t*4+j*.6f));
-                    Lock(a,b,tip,Y*.055f+Z*.026f,Z*.021f,j==3 || j==7?0x344361:Snow);
+                    V tip=a+x*(.206f+.079f*Sin(u*Pi)+.047f*Cos(j*4))-Z*(.141f+.147f*jump)
+                        -Y*(.112f+.24f*u+.04f*Sin(t*4+j*.6f));
+                    Lock(a,b,tip,Y*.049f+Z*.023f,Z*.017f,j==3 || j==7?0x344361:Snow);
                 }
             }
         }
@@ -408,9 +410,9 @@ namespace GYH
             V chest=new V(0,1.11f+breath-.31f*crouch,.53f+.073f*jump);
             V hip=new V(.041f*Sin(phase),1.04f-breath*.5f-.15f*crouch,-.67f-.08f*jump);
             float call=f.State==ActionState.Mimic?Sin(Pi*Sat(f.Remaining/Encounter.MimicDuration)):0;
-            Head=chest+new V(.042f*Sin(phase)*stride,.209f+.147f*call-.109f*crouch,.702f+.085f*jump);
-            float pitch=.085f+.177f*call-.142f*jump-.087f*crouch;
-            Face(pitch,.035f+.19f*call+.294f*jump+(f.Enraged?.084f:0)+.017f*Sin(5*t));
+            Head=chest+new V(.042f*Sin(phase)*stride,.166f+.182f*call-.109f*crouch,.702f+.085f*jump);
+            float pitch=-.064f+.271f*call-.142f*jump-.087f*crouch;
+            Face(pitch,.18f+.24f*call+.361f*jump+(f.Enraged?.084f:0)+.017f*Sin(5*t));
             Torso(hip,chest);
             Tail(hip,t,jump);
             for(int s=-1;s<=1;s+=2)

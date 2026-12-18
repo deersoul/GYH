@@ -1,0 +1,218 @@
+using System;
+namespace GYH
+{
+    public enum LedgerStep { Offer, Elder, Ribbon, Stocking, Shard, Trial, Return, Complete }
+
+    public static class MistVale
+    {
+        public static readonly V Gate=new V(0,0,-93), Exit=new V(0,0,-146),
+            Elder=new V(-8,0,-156), Ribbon=new V(10,0,-157), River=new V(13,0,-172),
+            Shrine=new V(0,0,-182), Court=new V(0,0,-176);
+        public static readonly V[] Haunts={River,new V(6,0,-162),new V(-9,0,-167),new V(-4,0,-176)};
+        public static readonly int[] Health={126,110,118,215};
+        public static readonly string[] Names={"무덤귀","등짐귀","처녀귀","장승귀"};
+        static bool Blocked(V p)
+        {
+            if(Math.Abs(p.x)>16 || p.z< -182.6f || p.z> -145.5f || (p-Elder).Length<.86f)return true;
+            if(Math.Abs(p.x+8)<3.35f && p.z< -157 && p.z> -161.3f)return true;
+            if(Math.Abs(p.x-10)<3.28f && p.z< -158 && p.z> -161.6f)return true;
+            return false;
+        }
+        public static V Slide(V p,V next)
+        {
+            if(Blocked(new V(next.x,0,p.z)))next.x=p.x;
+            if(Blocked(next))next.z=p.z;
+            return next;
+        }
+    }
+    public sealed partial class FerryQuests
+    {
+        public const string LedgerTitle="죽은 자의 명부";
+        public const int LedgerXp=750,LedgerPotions=6;
+        public LedgerStep Ledger;
+        public bool InVale;
+        public bool LedgerOpen {get{return SendOpen && Send==SendStep.Complete;}}
+        public QuestStage LedgerStage {get{return Ledger==LedgerStep.Offer?QuestStage.Available:
+            Ledger==LedgerStep.Return?QuestStage.Ready:Ledger==LedgerStep.Complete?QuestStage.Complete:QuestStage.Accepted;}}
+        public V LedgerTarget
+        {
+            get
+            {
+                switch(Ledger)
+                {
+                    case LedgerStep.Offer:return Inn;
+                    case LedgerStep.Ribbon:return MistVale.Ribbon;
+                    case LedgerStep.Stocking:return MistVale.River;
+                    case LedgerStep.Shard:case LedgerStep.Trial:return MistVale.Shrine;
+                    default:return MistVale.Elder;
+                }
+            }
+        }
+        public bool AtLedger(Encounter f)
+        {
+            if(!LedgerOpen || Across || f.Finished || f.Trial || f.Player.Willow || Ledger==LedgerStep.Complete)return false;
+            if(Ledger==LedgerStep.Offer)return f.Training && Nearby(f.Player.Position)==Landmark.Inn;
+            return f.Player.Vale && f.Pursuers==0 && (f.Player.Position-LedgerTarget).Length<=2.35f;
+        }
+        public bool AdvanceLedger(Encounter f,LedgerStep step)
+        {
+            if(step!=Ledger || !AtLedger(f) || step==LedgerStep.Trial)return false;
+            if(step!=LedgerStep.Offer && !f.LanternLit)return false;
+            if(step==LedgerStep.Stocking && f.Mobs[0].Hp>0)return false;
+            if(step==LedgerStep.Return)
+            {
+                Potions+=LedgerPotions;
+                f.GrantExperience(LedgerXp);
+                Record(f);
+            }
+            Ledger++;
+            return true;
+        }
+    }
+
+    public sealed partial class Encounter
+    {
+        public const int WardenHp=680,SealHp=64,WardenXp=300;
+        public bool Trial {get;private set;}
+        public float Slow,Sentence,Mirage;
+        public bool Chains;
+        public V ChainOrigin,ChainAxis;
+        public int Judgments,BrokenSeals;
+        public bool Veiled {get{return Trial && Mirage>0 && !LanternLit;}}
+        public bool Sealed {get{return Trial && Sentence>0;}}
+        public static Encounter ValeFight(int xp,V at,int hp,bool trial)
+        {
+            var f=new Encounter(false,xp,true);
+            f.Trial=trial;
+            f.Player.Vale=f.Roaming=true;
+            f.Player.BoundCourt=trial;
+            f.Player.Position=at;
+            f.Player.Facing=f.Player.Yaw=(float)Math.PI;
+            f.Player.Zoom=6.15f;
+            f.Player.Pitch=.36f;
+            f.Health=hp>0?Math.Min(hp,f.Hero.MaxHealth):f.Hero.MaxHealth;
+            f.State=ActionState.Skirmish;
+            f.Spirit=0;
+            if(trial)
+            {
+                f.Mobs=new[]{new Drowned(0,-178,.93f){Hp=WardenHp,Temperament=Temper.Chase},
+                    new Drowned(0,-175,0){Hp=0,DeathAge=10}};
+                f.Alive=f.Pursuers=1;
+            }
+            else
+            {
+                f.Mobs=new Drowned[4];
+                for(int i=0;i<4;i++)f.Mobs[i]=new Drowned(MistVale.Haunts[i].x,MistVale.Haunts[i].z,.43f){Hp=MistVale.Health[i]};
+                f.Alive=4;
+            }
+            return f;
+        }
+        public bool InChains(V p)
+        {
+            V d=p-ChainOrigin;
+            float along=V.Dot(d,ChainAxis);
+            return along>=-.4f && along<=13 && Math.Abs(d.x*ChainAxis.z-d.z*ChainAxis.x)<1.12f;
+        }
+        void TickWarden(float dt)
+        {
+            var m=Mobs[0];
+            m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
+            if(Sealed)
+            {
+                Mobs[1].Flash=Cool(Mobs[1].Flash,dt);
+                Sentence=Cool(Sentence,dt);
+                if(Sentence==0){Health=0;Enter(ActionState.Fallen,0);}
+                return;
+            }
+            if(Mirage>0)
+            {
+                Mirage=Cool(Mirage,dt);
+                if(Mirage==0 && !LanternLit)ReceiveStrike(55);
+                if(!LanternLit || Mirage>3)return;
+            }
+            if(m.Warning>0)
+            {
+                m.Warning=Cool(m.Warning,dt);
+                if(m.Warning>0)return;
+                m.Splash=.26f;
+                if(Chains?InChains(Player.Position):(Player.Position-m.Strike).Length<=StrikeRadius)ReceiveStrike(Chains?63:57);
+                Waves++;
+                m.Ready=m.Hp>WardenHp/2?.94f:.65f;
+                return;
+            }
+            if(m.Hp<=WardenHp*(Judgments==0?.68f:.28f) && Judgments<2)
+            {
+                Judgments++;
+                Sentence=5;
+                Mirage=0;
+                Mobs[1]=new Drowned(Judgments==1?2.5f:-2.5f,-175,0){Hp=SealHp,Temperament=Temper.Chase};
+                Alive=Pursuers=2;
+                BurnsLeft=0;
+                return;
+            }
+            m.Ready=Cool(m.Ready,dt);
+            if(m.Ready>0)return;
+            if(Waves%3==2 && Mirage==0 && Calls<=Waves/3)
+            {
+                Calls++;LightLantern(false);Mirage=4.2f;
+                m.Position=MistVale.Court+new V(Calls%2==1?3:-3,0,-1);
+                return;
+            }
+            Chains=Waves%2==1;
+            m.Strike=Player.Position;
+            ChainOrigin=m.Position;
+            ChainAxis=(Player.Position-m.Position).Length<.05f?new V(0,0,1):(Player.Position-m.Position).Unit;
+            m.Warning=WindupTime;
+        }
+        void TickVale(float dt)
+        {
+            if(Trial){TickWarden(dt);return;}
+            Slow=Cool(Slow,dt);
+            Pursuers=0;
+            for(int i=0;i<4 && !Finished;i++)
+            {
+                var m=Mobs[i];
+                V home=MistVale.Haunts[i],d=Player.Position-m.Position;
+                float distance=d.Length;
+                m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
+                if(m.Hp<=0){m.DeathAge+=dt;continue;}
+                if(m.Temperament==Temper.Watch && distance<6.25f)m.Temperament=Temper.Chase;
+                if(m.Temperament==Temper.Chase && (Player.Position-home).Length>10.5f)
+                {
+                    m.Temperament=Temper.Return;m.Warning=0;
+                    if(BrandTarget==i)BurnsLeft=0;
+                }
+                if(m.Temperament==Temper.Return)
+                {
+                    m.Position+=(home-m.Position).Unit*Math.Min((home-m.Position).Length,dt*4.8f);
+                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=MistVale.Health[i];}
+                    continue;
+                }
+                if(m.Temperament!=Temper.Chase)continue;
+                Pursuers++;
+                if(m.Warning>0)
+                {
+                    m.Warning=Cool(m.Warning,dt);
+                    if(m.Warning>0)continue;
+                    m.Splash=.26f;
+                    m.Ready=i==3?1.21f:1.54f;
+                    if((Player.Position-m.Strike).Length<=StrikeRadius && Hurt<.07f)
+                    {
+                        if(i==2 && !Player.Evading)Slow=1.66f;
+                        ReceiveStrike(i==3?35:i==2?20:i==1?25:22);
+                    }
+                    continue;
+                }
+                m.Ready=Cool(m.Ready,dt);
+                if(i==2 && m.Ready==0 && distance>2.1f)
+                    m.Position=MistVale.Slide(Player.Position,Player.Position-Player.Forward*1.45f);
+                if(m.Ready==0 && (i==1 || i==2 || distance<1.9f))
+                {
+                    m.Strike=Player.Position;
+                    m.Warning=WindupTime;
+                }
+                else if(distance>(i==1?5:1.22f))m.Position+=d.Unit*(dt*(i==3?2.38f:3.14f));
+            }
+        }
+    }
+}

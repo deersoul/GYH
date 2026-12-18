@@ -1,0 +1,92 @@
+using UnityEngine;
+using GYH;
+
+public sealed partial class FerryGame
+{
+    System.Collections.IEnumerator CheckLedgerScene(WaitForEndOfFrame end)
+    {
+        string testKey=BookKey+".Ledger."+System.Guid.NewGuid().ToString("N");
+        try
+        {
+            Scene(true);
+            motor.Position=FerryQuests.Inn+new V(1.4f,0,-1.23f);
+            RefreshHero();Interact();
+            if(!LedgerTalk || !LedgerOffer){Debug.LogError("GYH ledger legacy");Application.Quit(111);yield break;}
+            Open(Page.Play);
+            Interact();
+            yield return end;CaptureScene("ledger-inn");
+            while(LedgerTalk)ConfirmLedger();
+            motor.Position=MistVale.Gate;
+            Interact();
+            if(!motor.Vale || quests.Ledger!=LedgerStep.Elder){Debug.LogError("GYH vale entry");Application.Quit(112);yield break;}
+            fight.LightLantern(true);
+            motor.Yaw=-2.32f;
+            RefreshHero();yield return end;CaptureScene("vale");
+            for(int part=1;part<=4;part++)
+            {
+                motor.Position=quests.LedgerTarget+new V(0,0,1.61f);
+                if(part==3)
+                {
+                    for(int j=0;j<460 && fight.Mobs[0].Hp>0;j++)
+                    {
+                        fight.Tick(1f/30,0,0,false,false,true,j==2,j==5);
+                        if(j==16){RefreshHero();yield return end;CaptureScene("grave");}
+                    }
+                    if(fight.Mobs[0].Hp>0){Debug.LogError("GYH grave fight");Application.Quit(113);yield break;}
+                }
+                RefreshHero();Interact();
+                if(!LedgerTalk || reading!=(LedgerStep)part){Debug.LogError("GYH ledger dialog "+part+" "+quests.Ledger+" "+fight.Pursuers);Application.Quit(114);yield break;}
+                while(LedgerTalk)
+                {
+                    pageTime=1.7f;
+                    SyncVale();LedgerCamera();yield return end;
+                    if(verse==0 || Flashback || part==1 && verse==4 || part==4 && verse==3)
+                        CaptureScene("ledger-"+part+"-"+verse);
+                    ConfirmLedger();
+                }
+                StoreBook(testKey,quests);quests=LoadBook(testKey);
+            }
+            if(!fight.Trial){Debug.LogError("GYH no trial");Application.Quit(115);yield break;}
+            for(int k=0;k<750 && !fight.Finished;k++)fight.Tick(.05f,0,0,false,false,false);
+            if(fight.Health>0 || quests.Ledger!=LedgerStep.Trial){Debug.LogError("GYH death");Application.Quit(116);yield break;}
+            EnterVale(true,true);
+            bool mirage=false,sealSeen=false,chainSeen=false;
+            for(int j=0;j<2400 && !fight.Finished;j++)
+            {
+                if(fight.Veiled)
+                {
+                    RefreshHero();yield return end;CaptureScene("ledger-mirage");
+                    ToggleLantern();mirage=true;
+                }
+                bool dodge=fight.Mobs[0].Warning>0 && fight.Mobs[0].Warning<.23f;
+                fight.Tick(1f/30,0,0,false,dodge,true,j%12==0,j%12==0);
+                if(j==46 || (!sealSeen && fight.Sealed) || (!chainSeen && fight.Chains && fight.Mobs[0].Warning>.2f))
+                {
+                    RefreshHero();yield return end;
+                    CaptureScene(j==46?"warden":fight.Sealed?"ledger-seal":"ledger-chains");
+                    chainSeen|=fight.Chains;sealSeen|=fight.Sealed;
+                }
+            }
+            if(fight.BrokenSeals!=2 || !mirage || !chainSeen || !EndTrial())
+            {Debug.LogError("GYH warden fight "+fight.State+" "+fight.BrokenSeals+" "+fight.Calls+" "+fight.Health);Application.Quit(117);yield break;}
+            int award=quests.TotalXp;
+            int bottles=quests.Potions;
+            motor.Position=MistVale.Elder+new V(0,0,1.68f);
+            RefreshHero();Interact();
+            while(LedgerTalk)
+            {
+                if(reading==LedgerStep.Complete){yield return end;CaptureScene("ledger-end");}
+                ConfirmLedger();
+            }
+            StoreBook(testKey,quests);quests=LoadBook(testKey);
+            if(quests.Ledger!=LedgerStep.Complete || quests.TotalXp!=award+FerryQuests.LedgerXp ||
+                quests.Potions!=bottles+FerryQuests.LedgerPotions || quests.AdvanceLedger(fight,LedgerStep.Return))
+            {Debug.LogError("GYH ledger reward");Application.Quit(118);yield break;}
+            motor.Position=MistVale.Exit;
+            Interact();
+            if(motor.Vale || quests.InVale){Debug.LogError("GYH vale exit");Application.Quit(119);yield break;}
+            Debug.Log("GYH ledger: legacy, cancel, entry, memories, grave, fail, retry, chains, clones, seals, reward, reload, exit passed");
+        }
+        finally{PlayerPrefs.DeleteKey(testKey);PlayerPrefs.Save();}
+    }
+}

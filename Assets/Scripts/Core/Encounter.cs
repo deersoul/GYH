@@ -112,9 +112,10 @@ namespace GYH
         {
             if(Finished || dt<=0)return;
             awardedThisTick=false;
-            if(Targets!=null)FieldBoundary(dt);
+            if(Targets!=null && !Player.Vale)FieldBoundary(dt);
             if(Targets!=null && !InRange)cast=lotus=brand=false;
             // A hidden beast cannot be locked onto. In-flight hits and burns still resolve.
+            if(Veiled)cast=lotus=brand=false;
             if(TigerHidden || (Mist && !LanternLit))cast=brand=false;
             Skills(dt,lotus && !roll,brand && !roll);
             // Keep short button presses responsive even on a hit-stop frame.
@@ -143,6 +144,7 @@ namespace GYH
                 bool aiming=!TigerHidden && (cast || CastDelay>.09f || SkillAge<.38f);
                 int target=aiming?Nearest():-1;
                 V? aim=aiming ? (V?)(Ground(target)-Player.Position):null;
+                Player.Slowed=Slow>0;
                 Player.Tick(step,x,z,walk,roll,aim);
                 roll=false;
                 Hurt=Math.Max(0,Hurt-step);
@@ -160,12 +162,13 @@ namespace GYH
                 if(State==ActionState.Skirmish && Spirit>0 &&
                     (Alive==0 || toGhost.Length<=5 || Spirit<MaxSpirit || (aiming && target<0)))
                     Enter(ActionState.Pursuit,0);
-                if(Roaming)TickField(step);
+                if(Player.Vale)TickVale(step);
+                else if(Roaming)TickField(step);
                 else if(Surge)TickSurge(step);
                 else if(EchoFight)TickEcho(step);
                 else if(Mobs.Length>0) TickMobs(step);
                 if(Finished)return;
-                if(cast && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                if(cast && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {
                     for(int i=0;i<Charms.Length;i++)
                     {

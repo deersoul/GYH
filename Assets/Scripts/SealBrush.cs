@@ -24,10 +24,10 @@ public sealed partial class FerryGame
         int i=Mathf.Clamp(n*3,0,stroke.Length-3);
         return new Vector3(stroke[i],stroke[i+1],stroke[i+2]);
     }
-    static void BrushName(StoryCanvas s,float time)
+    static void BrushName(StoryCanvas s,float time,float x=640)
     {
         s.StartBrush();
-        Vector2 origin=new Vector2(640,154);
+        Vector2 origin=new Vector2(x,154);
         for(int i=0;i<signature.Length;i++)
         {
             float[] stroke=signature[i];

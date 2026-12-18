@@ -43,14 +43,15 @@ Shader "GYH/Tiger"
                 float3 n=normalize(i.n);
                 if(dot(n,v)<0)n=-n;
                 float rim=pow(saturate(1-dot(n,v)),2.8);
-                float3 spirit=lerp(float3(.11,.79,.91),float3(1,.28,.065),_Anger);
-                float3 stripe=float3(.067,.094,.156);
+                float3 spirit=lerp(float3(.64,.91,.81),float3(1,.28,.065),_Anger);
+                float3 stripe=float3(.032,.038,.048);
                 float3 coat=i.color.rgb;
                 int kind=(int)round(i.uv.z);
                 float2 uv=i.uv.xy;
                 float u=uv.x,y=uv.y;
                 float2 hair=uv;
-                if(kind==1)hair=float2(y+.165*u*u,u*.7);
+                if(kind==12)hair=float2(y*.43-.16*u*u+.022*(noise(uv*16)-.5),u*.93);
+                if(kind==1)hair=float2(u*(.61+.78*y)+.01*noise(uv*38),y*1.9);
                 if(kind==2)hair=uv.yx+float2(.054*sin(uv.x*21+uv.y*24),0);
                 float grain=noise(hair*float2(234,13));
                 float fine=noise(hair*float2(485,38));
@@ -58,9 +59,9 @@ Shader "GYH/Tiger"
                 if(kind==1)
                 {
                     // Stripes follow the skull, tapering towards the bridge and temple.
-                    float x=u+.013*sin(y*25+u*8);
+                    float x=u+.023*sin(y*33+u*9)+.014*sin(y*63-u*16);
                     float h=y+rag;
-                    float f=h-.116*x-.039*sin(10*x);
+                    float f=h-.092*x-.031*sin(14*x)+.012*cos(38*x);
                     float brow=ink(h-(.065+.25*x+.03*sin(8*x)),.014+.022*smoothstep(.17,.49,x))*smoothstep(.10,.24,x)*(1-smoothstep(.53,.79,x));
                     float mask=(1-smoothstep(.04,.144,abs(h-.04-.22*(x-.28))))*(1-smoothstep(.09,.27,abs(x-.282)));
                     float tear=ink(x-(.145-.46*h),.016)*(1-smoothstep(.03,.14,abs(h+.026)));
@@ -72,9 +73,12 @@ Shader "GYH/Tiger"
                     float whisk=ink(cheek+.076,.053)*smoothstep(.32,.63,x)
                               +ink(cheek+.22,.044)*smoothstep(.25,.53,x)
                               +ink(cheek-.075,.037)*smoothstep(.55,.84,x);
-                    float streak=max(max(max(a,b),c),whisk*(1-smoothstep(.89,1.34,x)));
+                    float crown=ink(x-.026*sin(25*h),.027+.025*sin(46*h))*smoothstep(.1,.29,h);
+                    float streak=max(crown,max(max(max(a,b),c),whisk*(1-smoothstep(.89,1.34,x))));
+                    float soot=(1-smoothstep(.04,.14,abs(h-.035-.23*(x-.26))))*(1-smoothstep(.092,.24,abs(x-.26)));
                     coat=lerp(float3(1,.979,.91),float3(.45,.53,.64),.72*mask+.24*smoothstep(.3,.97,x));
-                    coat=lerp(coat,stripe,saturate(max(max(brow,tear),max(wing,streak))));
+                    coat=lerp(coat,stripe,saturate(max(max(brow,tear),max(wing,streak))+.63*soot));
+                    coat*=.86+.12*noise(uv*19);
                 }
                 if(kind==2 || kind==3)
                 {
@@ -96,17 +100,17 @@ Shader "GYH/Tiger"
                 if(kind==5)
                 {
                     float lock=noise(float2(59*u+1.8*sin(y*4),3*y));
-                    clip(.694+.38*lock-y-.104*abs(2*u-1));
+                    clip(.55+.57*lock-y-.135*abs(2*u-1));
                     coat*=.48+.42*y+.24*lock+.12*grain;
                 }
                 if(kind==6)
                 {
-                    float2 p=float2(u*1.64+.15,y+.19*u);
+                    float2 p=float2(u*1.65+.14,y*.74+.41*u);
                     float d=length(p);
                     float iris=1-smoothstep(.76,1.09,d);
-                    float slit=1-smoothstep(.76,1,length(p*float2(4.7,1.28)));
+                    float slit=1-smoothstep(.76,1,length(p*float2(2.34,2.1)));
                     float fibres=noise(34*p/max(.02,d));
-                    float glow=(1.04-.47*y+.31*fibres)*(1-.47*smoothstep(.41,.9,d));
+                    float glow=(.74-.4*y+.28*fibres)*(1-.47*smoothstep(.41,.9,d));
                     float3 col=lerp(float3(.025,.065,.1),spirit*glow,iris);
                     col=lerp(col,float3(.01,.026,.06),slit);
                     col+=1.15*(1-smoothstep(.06,.19,length(p-float2(.29,.25))));
@@ -115,13 +119,22 @@ Shader "GYH/Tiger"
                 }
                 if(kind==9)return float4(lerp(float3(.67,.35,.13),float3(1.44,.99,.48),1-abs(u)),1);
                 if(kind==11)coat=lerp(float3(.102,.077,.128),float3(.55,.389,.409),smoothstep(.23,.89,y));
-                if(kind==12)coat*=.69+.28*smoothstep(.14,.76,y)+.08*grain;
+                if(kind==12)
+                {
+                    float mask=smoothstep(.29,.67,y)*(1-smoothstep(.22,.61,abs(u)));
+                    coat=lerp(float3(.993,.968,.912),float3(.75,.735,.715),mask);
+                    coat*=.85+.15*noise(uv*38);
+                    grain=lerp(grain,.5,.46);
+                    fine=lerp(fine,.5,.32);
+                }
+                if(kind==7)coat*=.5+.7*noise(uv*94);
+                if(kind==8)coat*=.62+.38*smoothstep(0,.4,y);
                 float sky=saturate(dot(n,normalize(float3(.41,.78,.47)))*.53+.47);
                 float3 moon=lerp(float3(.218,.291,.416),float3(.796,.853,.914),sky*sky);
                 moon+=float3(.28,.148,.061)*saturate(dot(n,normalize(float3(-.83,.16,-.36))));
-                float3 col=coat*moon*(.93+.081*grain+.067*fine);
+                float3 col=coat*moon*(.77+.244*grain+.16*fine);
                 float hairMask=(kind==7 || kind==8 || kind==10)?0:1;
-                col+=rim*(float3(.135,.18,.214)+spirit*(.08+.17*_Reveal))*hairMask;
+                col+=rim*(float3(.08,.11,.127)+spirit*(.021+.059*_Reveal))*hairMask;
                 if(kind==7 || kind==8)col+=pow(saturate(dot(n,normalize(v+float3(.36,.61,.51)))),27)*.33;
                 col*=.66+.34*smoothstep(.02,.51,i.p.y);
                 return float4(lerp(col,float3(1,.72,.42),_Hit*.51),1);

@@ -15,7 +15,7 @@ Shader "GYH/GuideSkin"
             sampler2D _Portrait;
             float3 _Lantern, _HeadOrigin, _Front, _Up;
             float3 _Collar, _CollarUp, _CollarFront;
-            float _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _Child;
+            float _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _Child, _Elder;
             float2 _Gaze;
             // Three batches of 32 tapered fibres with 28 contact planes each.
             float4 _Locks0[896], _Locks1[896], _Locks2[896];
@@ -267,8 +267,22 @@ Shader "GYH/GuideSkin"
                         float3 metal=lerp(float3(.44,.21,.047),float3(.967,.729,.326),saturate(.34+.4*sky+.29*uv.y+.44*rim));
                         return float4(metal*(.86+.19*smoothstep(.012,.106,vein)),1);
                     }
-                    if(kind==0) return float4(paintedSkin(uv,local,rim,sky,warm),1);
+                    if(kind==0)
+                    {
+                        float3 skin=paintedSkin(uv,local,rim,sky,warm);
+                        if(_Elder>.5)
+                        {
+                            float crease=exp(-sq((local.y+11-.18*abs(ax-31))/1.5))*exp(-sq((ax-36)/16));
+                            crease+=exp(-sq((ax-16+.28*(local.y+36))/2))*exp(-sq((local.y+48)/18));
+                            crease+=exp(-sq((local.y-32-.004*ax*ax)/1.3))*exp(-sq(ax/37));
+                            float corner=exp(-sq((ax-53)/8));
+                            crease+=corner*(.74*exp(-sq((local.y+3+.4*(ax-53))/1.4))+.46*exp(-sq((local.y+6+.55*(ax-53))/1.5)));
+                            skin=lerp(skin,float3(.61,.48,.406),.24)-.086*crease*smoothstep(12,39,local.z);
+                        }
+                        return float4(skin,1);
+                    }
                     if(kind==1 || kind==2 || kind==9) return float4(paintedEye(uv,local,view,kind),1);
+                    if(kind==3 && _Elder>.5) return float4(.264,.199,.169,1);
                     if(kind==3) return _Hostess<.5?float4(.086,.035,.079,1):float4(.128,.054,.037,1);
                     if(kind==4) return float4(.536,.275,.193,1);
                     if(kind==8) return float4(.413,.133,.149,1);
@@ -395,6 +409,7 @@ Shader "GYH/GuideSkin"
                     if(kind==10) hair+=float3(.033,.024,.016)*ridge;
                 }
                 else if(kind==10) discard;
+                if(_Elder>.5)hair=hair*1.52+float3(.514,.524,.53)*(.83+.31*sky);
                 return float4(hair,1);
             }
             float4 frag(Data i):SV_Target

@@ -86,6 +86,11 @@ Shader "GYH/InnkeeperSilk"
                         float3(.08,.148,.24)+silk.r*float3(.47,.92,1.09);
                     if(kind==5)base=silk;
                 }
+                if(_Willow>2.5)
+                {
+                    if(kind==0)base=float3(.24,.027,.056)+silk.g*float3(1.26,.23,.22);
+                    if(kind==1)base=float3(.052,.028,.074)+silk.r*float3(.58,.13,.19);
+                }
                 if(kind==2)base=silk*float3(1.08,1.11,1.14);
                 if(kind==3)base=silk*float3(1.23,1.31,1.28);
                 if(kind==4)base=float3(.88,.59,.226)+.36*gloss;

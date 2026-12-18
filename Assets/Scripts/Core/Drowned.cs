@@ -79,7 +79,7 @@ namespace GYH
             }:new Drowned[0];
             Alive=surge?1:Mobs.Length;
         }
-        public bool Lives(int id){return Roaming?id>=0 && Mobs[id].Hp>0 && Mobs[id].Temperament==Temper.Chase:Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
+        public bool Lives(int id){return Roaming?id>=0 && id<Mobs.Length && !(Trial && id==0 && Sealed) && Mobs[id].Hp>0 && Mobs[id].Temperament==Temper.Chase:Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
         public V Ground(int id){return id<0?Ghost:Training?Riverbank.Dummies[id]:Mobs[id].Position;}
         public V AimPoint(int id){return Ground(id)+new V(0,Training?1.15f:id<0?1.28f:.87f,0);}
         int Nearest()
@@ -120,7 +120,7 @@ namespace GYH
         }
         void Damage(int id,int amount,float flash)
         {
-            if(!Lives(id) || (id==0 && Mist && !LanternLit))return;
+            if(!Lives(id) || Veiled || (id==0 && Mist && !LanternLit))return;
             if(Training)
             {
                 Targets[id].LastDamage=amount;
@@ -140,7 +140,8 @@ namespace GYH
                 m.Hp=Math.Max(0,m.Hp-amount);
                 if(m.Hp==0)
                 {
-                    if(Roaming){FieldKills++;Pursuers--;}
+                    if(Trial && id==1){Sentence=0;BrokenSeals++;}
+                    if(Roaming){if(!Trial)FieldKills++;Pursuers--;}
                     Alive--;m.Warning=m.Splash=0;
                     if(Surge && id==0)
                     {
@@ -154,7 +155,7 @@ namespace GYH
                 RewardKill(id);
                 if(id==BrandTarget){BurnsLeft=0;BurnAge=10;}
             }
-            if(!Roaming && Spirit==0 && Alive==0) Enter(ActionState.Cleared,0);
+            if((!Roaming || Trial) && Spirit==0 && Alive==0) Enter(ActionState.Cleared,0);
         }
         void TickMobs(float step)
         {

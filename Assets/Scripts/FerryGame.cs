@@ -217,7 +217,12 @@ public sealed partial class FerryGame : MonoBehaviour
         if(!benchmark && !reel)
         {
             SetupStory();
-            if(!smokeTest){Scene(true);StartOpening();}
+            if(!smokeTest)
+            {
+                if(quests.LedgerOpen && quests.InVale && !quests.Across && quests.Ledger!=LedgerStep.Offer)EnterVale(false,true);
+                else Scene(true);
+                StartOpening();
+            }
         }
     }
 
@@ -254,8 +259,9 @@ public sealed partial class FerryGame : MonoBehaviour
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
             AnimateMother(time,dt);
+            PoseElder(time,dt);
             AnimateChildren(time,dt);
-            bool atInn=Talking && !InCourt && !SendTalk && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
+            bool atInn=Talking && !motor.Vale && !InCourt && !SendTalk && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
             hostHead.PoseHost(time,motor.Position,atInn,quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
@@ -960,9 +966,10 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckEchoScene(end);
         yield return CheckPaperScene(end);
         yield return CheckSendScene(end);
-        if(acceptChecks!=12 || completeChecks!=12 || !feedback.Muted)
+        yield return CheckLedgerScene(end);
+        if(acceptChecks!=13 || completeChecks!=13 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
-        Debug.Log("GYH quest cues: 12 accepts, 12 completions, effects muted");
+        Debug.Log("GYH quest cues: 13 accepts, 13 completions, effects muted");
         yield return CheckTuho(end);
         quests=new FerryQuests();
         Scene(false);
@@ -1192,7 +1199,7 @@ public sealed partial class FerryGame : MonoBehaviour
         int[] indices=new int[count];
         for(int i=0;i<count;i++)indices[i]=i;
         mesh.SetIndexBufferData(indices,0,0,count,StreamFlags);
-        var bounds=new Bounds(new Vector3(0,2,-20),new Vector3(72,17,216));
+        var bounds=new Bounds(new Vector3(18,2,-46),new Vector3(110,17,300));
         mesh.subMeshCount=1;
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,count){vertexCount=count,bounds=bounds},StreamFlags);
         mesh.bounds=bounds;
@@ -1352,8 +1359,14 @@ public sealed partial class FerryGame : MonoBehaviour
             int drops=quests.CollectHunt(fight,aliveBefore,coinDice);
             if(drops>0)Tell("엽전 "+drops+"개 획득");
         }
+        if(fight.Trial && EndTrial())return;
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             fight.TrackTiger(dt);
+        if(fight.Trial && !fight.Finished && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
+        {
+            V dir=fight.Mobs[fight.Sealed?1:0].Position-motor.Position;
+            if(dir.Length>1)motor.Yaw=Mathf.MoveTowardsAngle(motor.Yaw*Mathf.Rad2Deg,Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg,130*dt)*Mathf.Deg2Rad;
+        }
         if(fight.Surge || fight.EchoFight)
         {
             if(fight.Surge?EndSurge():EndEchoIfNeeded())return;
@@ -1407,7 +1420,8 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.fieldOfView=portrait?25:fight.Nets || fight.Surge?53:47;
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
-        drowned.Sync(fight,portrait || inspectKeeper || fight.EchoFight);
+        drowned.Sync(fight,portrait || inspectKeeper || fight.EchoFight || motor.Vale);
+        SyncVale();
         SyncEcho();
         SyncPaper();
         SyncSend();
@@ -1477,7 +1491,7 @@ public sealed partial class FerryGame : MonoBehaviour
     }
     void OnGUI()
     {
-        if(Event.current.type!=EventType.Repaint || page!=Page.Play || ResultOpen) return;
+        if(Event.current.type!=EventType.Repaint || page!=Page.Play || ResultOpen || (motor.Vale && fight.Finished)) return;
         float r=Radius;
         Color gold=new Color(1,.82f,.5f,.92f),blue=new Color(.03f,.075f,.135f,.78f);
         if(label==null) label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,font=korean};
@@ -1572,6 +1586,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ReleaseEcho();
         ReleasePaper();
         ReleaseSend();
+        foreach(var mesh in valeMeshes)Destroy(mesh);
         foreach(var mesh in courtMeshes)Destroy(mesh);
         Destroy(foxFur);
         Destroy(skiffMesh); Destroy(willowMesh);

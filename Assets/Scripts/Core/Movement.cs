@@ -29,6 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
+        public bool Vale, BoundCourt, Slowed;
         public bool OpenField, Willow, SurvivorVisible, ChildrenHome, PaperPath, BasinFight;
         public float Facing, Yaw, Pitch=.262f, Zoom=5.76f;
         public float Time, Stride, Travel, Speed;
@@ -70,7 +71,7 @@ namespace GYH
         public void Tick(float dt,float horizontal,float vertical,bool walk,bool roll,V? aim=null)
         {
             V wish=new V(horizontal,0,vertical).Turn(Yaw);
-            float strength=Math.Min(1,wish.Length);
+            float strength=Math.Min(1,wish.Length)*(Slowed?.48f:1);
             V direction=wish.Unit;
             if (roll && Cooldown<=0)
             {
@@ -117,6 +118,12 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(Vale)
+            {
+                V offsetVale=next-MistVale.Court;
+                Position=BoundCourt && offsetVale.Length>5.35f?MistVale.Court+offsetVale.Unit*5.35f:MistVale.Slide(Position,next);
+                return;
+            }
             if(BasinFight)
             {
                 V offset=next-Encounter.Basin;
