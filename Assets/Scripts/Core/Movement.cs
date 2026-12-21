@@ -50,7 +50,9 @@ namespace GYH
             if(Beyond)
             {
                 float edge=Clamp((Math.Abs(Position.x+behind.x)-(Position.z< -362?7.6f:5.7f))/2.4f,0,1);
-                return Math.Max(Pitch,.46f+.44f*edge);
+                // Open the view toward the mirror while approaching the sealed archive.
+                float court=TribunalHall && ArchiveShut?.24f:.46f;
+                return Math.Max(Pitch,court+(.9f-court)*edge);
             }
             if(Temple && GateOpen && Position.z<=-277)
             {

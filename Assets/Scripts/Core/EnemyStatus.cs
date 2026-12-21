@@ -21,7 +21,7 @@ namespace GYH
         public int MaximumHp(int id)
         {
             if(id<0)return Tiger?TigerHealth:MaxSpirit;
-            if(Sentencer || Jailers)return Sentencer?SentencerHp:JailerHp;
+            if(Sentencer || Jailers)return Sentencer?SentencerHp:GuardHealth;
             if(Oblivion)return OblivionHp;
             if(FareHunt)return WandererHp;
             if(Gatekeeper)return GatekeeperHp;
@@ -37,7 +37,7 @@ namespace GYH
         public string EnemyName(int id)
         {
             if(id<0)return Tiger?"장산범":"나루지기";
-            if(Sentencer || Jailers)return Sentencer?"형벌지기":"옥졸귀";
+            if(Sentencer || Jailers)return Sentencer?"형벌지기":ReleaseGuards?"봉인된 옥졸귀":"옥졸귀";
             if(Oblivion)return "망각귀";
             if(FareHunt)return "떠도는 망자";
             if(Gatekeeper)return "문지기 망령";

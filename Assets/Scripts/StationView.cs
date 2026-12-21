@@ -44,7 +44,7 @@ public sealed partial class FerryGame
         }
         boundMan=RoadObject("검은 도포",new StationArt(Part.Robe));
         boundMan.position=World(Yucheon.Father);
-        RoadObject("저승의 사슬",new StationArt(Part.Chains),boundMan);
+        fatherChains=RoadObject("저승의 사슬",new StationArt(Part.Chains),boundMan);
         fatherFace=hostHead.Villager(boundMan,3);
         fatherFace.name="소하의 아버지";
         fatherFace.transform.localPosition=new Vector3(0,1.223f,.015f);

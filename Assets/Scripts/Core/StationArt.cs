@@ -53,7 +53,7 @@ namespace GYH
 
     public sealed class StationArt : Shapes
     {
-        public enum Piece { Post, Seal, Gate, Guard, Mount, Thigh, Shin, Rider, Blade, Robe, Hat, Chains, Torch }
+        public enum Piece { Post, Seal, Gate, Guard, Mount, Thigh, Shin, Rider, Blade, Robe, Hat, Chains, Torch, Tying, Standing }
         const int Iron=0x283144,Edge=0xb98848,Silk=0x171427,Red=0x882138;
         public StationArt(Piece kind)
         {
@@ -88,7 +88,17 @@ namespace GYH
                 case Piece.Guard:Warrior(false);break;
                 case Piece.Rider:Warrior(true);break;
                 case Piece.Blade:Blade();break;
-                case Piece.Robe:Robe();break;
+                case Piece.Robe:Robe(false);break;
+                case Piece.Tying:
+                case Piece.Standing:
+                    Robe(kind==Piece.Tying);
+                    // Lengthen the folds below the sash, keeping the hem planted at the station.
+                    for(int i=0;i<Count;i++)
+                    {
+                        float lift=Movement.Clamp(Points[i].y/.49f,0,1);
+                        Points[i]=Points[i]*(.72f+.28f*lift)+Up*(.46f*lift);
+                    }
+                    break;
                 case Piece.Hat:Hat();break;
                 case Piece.Chains:Chains();break;
             }
@@ -247,7 +257,7 @@ namespace GYH
                 Tube(u,v,.013f,.011f,0xffdf9c,6);
             }
         }
-        void Robe()
+        void Robe(bool tying)
         {
             for(int i=0;i<56;i++)
             {
@@ -271,6 +281,7 @@ namespace GYH
                 Tube(fold+x*.045f,foldEnd+x*.046f,.033f,.033f,0x323145);
                 Tube(foldEnd+x*.046f,Up*.625f+North*.211f-x*.117f,.033f,.034f,0x323145);
                 V elbow=Up*.589f+x*.324f,hand=Up*.563f+x*.082f+North*.429f;
+                if(tying){elbow=Up*.691f+x*.307f+North*.274f;hand=Up*.755f+x*.082f+North*.515f;}
                 Tube(Up*.931f+x*.215f,elbow,.119f,.167f,Silk,16);
                 Tube(elbow,hand,.176f,.096f,0x25273f,16);
                 Tube(hand,hand+North*.046f,.104f,.102f,Edge,16);

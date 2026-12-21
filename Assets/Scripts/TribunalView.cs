@@ -6,7 +6,7 @@ public sealed partial class FerryGame
 {
     GameObject tribunalRoot;
     Transform returnGate,justiceGate,archiveSeal,judgement,judge,clerk,ironTrail,ironThorns;
-    Material sentenceInk;
+    Material sentenceInk,tribunalInk;
     readonly Transform[] jailers=new Transform[Tribunal.Watch.Length];
     void SyncTribunalGate()
     {
@@ -29,7 +29,11 @@ public sealed partial class FerryGame
         namesRoot.SetActive(false);
         tribunalRoot=new GameObject("저승 재판소");
         tribunalRoot.transform.SetParent(templeRoot.transform,false);
-        TempleObject("기록고와 판결대",new Ferry(tribunal:true),tribunalRoot.transform);
+        var court=TempleObject("기록고와 판결대",new Ferry(tribunal:true),tribunalRoot.transform);
+        tribunalInk=new Material(Resources.Load<Shader>("Tribunal"));
+        tribunalInk.SetTexture("_Atlas",ink.GetTexture("_Atlas"));
+        court.GetComponent<MeshRenderer>().sharedMaterial=tribunalInk;
+        if(smokeTest)Debug.Log("GYH tribunal vertices "+court.GetComponent<MeshFilter>().sharedMesh.vertexCount);
         returnGate=CourtPiece("마을로 가는 문",Piece.Gate,Tribunal.Exit+new V(0,0,1.25f));
         returnGate.localRotation=Quaternion.Euler(0,180,0);
         archiveSeal=CourtPiece("기록고 봉인",Piece.Seal,Tribunal.Seal);
@@ -53,19 +57,20 @@ public sealed partial class FerryGame
         if(!tribunalRoot)BuildTribunal();
         float t=Time.time;
         Vector3 hero=World(motor.Position);
+        tribunalInk.SetVector("_Bearer",new Vector4(hero.x,hero.y,hero.z,fight.LanternLit?1:0));
         VerdictStep step=quests.Verdict;
         returnGate.gameObject.SetActive(motor.Eye.z< -395.25f);
         archiveSeal.gameObject.SetActive(step==VerdictStep.Archive && fight.Reveals(Tribunal.Seal));
         archiveSeal.position=World(Tribunal.Seal)+Vector3.up*(.135f+.07f*Mathf.Sin(t*2));
         judgement.gameObject.SetActive(step==VerdictStep.Scroll);
-        clerk.gameObject.SetActive(step==VerdictStep.Archive || step>=VerdictStep.Scroll);
+        clerk.gameObject.SetActive(step==VerdictStep.Archive || step>=VerdictStep.Scroll && (!quests.AnswerOpen || quests.Answer>AnswerStep.Offer && quests.Answer<=AnswerStep.Mirror));
         Vector3 witness=step==VerdictStep.Archive?new Vector3(2.03f,0,-401.45f):new Vector3(-2.12f,0,-421.48f);
         FaceVale(clerk,witness,ReadingVerdict?witness+Vector3.forward:hero,1.12f);
         seoyulInk.SetFloat("_Speaking",ReadingVerdict && VerdictLines[verse].who=="서율"?1:0);
         for(int i=0;i<jailers.Length;i++)
         {
             Transform node=jailers[i];
-            bool alive=fight.Jailers && fight.Mobs[i].Hp>0;
+            bool alive=fight.Jailers && i<fight.Mobs.Length && fight.Mobs[i].Hp>0;
             node.gameObject.SetActive(alive);
             if(!alive)continue;
             var guard=fight.Mobs[i];

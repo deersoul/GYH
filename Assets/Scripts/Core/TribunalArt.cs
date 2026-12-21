@@ -4,119 +4,252 @@ namespace GYH
 {
     public sealed partial class Ferry
     {
+        const int Gilt=0xffc572,Oxide=0x6c352c,Ink=0x1c1725,SealRed=0x9e3026;
         void TribunalScenery()
         {
-            material=Fabric.Granite;
-            Box(new V(0,-.29f,-409),56,.51f,49,0x292738);
-            for(int iz=0;iz<25;iz++)
-            for(int ix=-6;ix<=6;ix++)
-            {
-                V p=new V(ix*1.58f,-.085f,-394-iz*1.3f);
-                Box(p,1.565f,.15f,1.286f,Tint(Math.Abs(ix)<=1?0x737684:0x494959,.86f+.12f*Cos(ix*43+iz*81)));
-            }
-            material=Fabric.Metal;
-            for(int k=-1;k<=1;k+=2)
-            {
-                Box(new V(k*2.37f,.001f,-409),.052f,.012f,30,0xb0824b);
-                Box(new V(k*2.52f,.001f,-409),.023f,.012f,30,0x99673b);
-            }
-            for(int ring=0;ring<3;ring++)
-            for(int i=0;i<72;i++)
-            {
-                float a=i*Pi/36,r=ring==0?5.1f:ring==1?4.84f:1.5f;
-                V dir=new V(Sin(a),0,Cos(a));
-                Box(Tribunal.Arena+dir*r+Up*.005f,r*.088f,.01f,.049f,0xad8148,a);
-                if(i%3==0)Box(Tribunal.Arena+dir*4.63f+Up*.005f,.13f,.01f,.13f,0xbc9958,a+.785f);
-            }
-            // Raised dais, tiers of black tile, gold lattice and vermilion colonnades.
+            // A single continuous pavement for the inlaid bronze lotus. Leave the fighting area clear.
+            Patch(new V(-30,-.01f,-434),new V(30,-.01f,-434),new V(30,-.01f,-387),new V(-30,-.01f,-387),0xffffff,Fabric.Deck);
             V hall=new V(0,0,-426);
             material=Fabric.Granite;
-            for(int i=0;i<4;i++)Box(hall+Up*(.13f+i*.26f),21-i*.32f,.265f,6.6f-i*.65f,0x706876);
-            material=Fabric.Wood;
-            Box(hall+Up*5,19,9,3,0x441b24);
+            for(int i=0;i<5;i++)
+            {
+                V tier=hall+Up*(.106f+i*.212f);
+                Box(tier,21-i*.33f,.212f,6.78f-i*.53f,0x867d82);
+                Box(tier+Up*.075f,21.06f-i*.33f,.057f,6.86f-i*.53f,0xc6baa3);
+            }
             GiwaRoof(hall+Up*6,11.4f,3.85f,2.14f,1.24f,42);
-            GiwaRoof(hall+Up*9,8.96f,3.4f,2.95f,1.42f,34);
+            GiwaRoof(hall+Up*9.52f,9.35f,3.4f,2.95f,1.42f,36);
             for(int level=0;level<2;level++)
             {
-                float y=level==0?3.32f:7.56f;
-                for(int i=-4+level;i<=4-level;i++)
+                bool top=level>0;
+                float y=top?7.85f:3.35f,h=top?2.55f:3.78f;
+                int bays=top?3:4;
+                material=Fabric.Wood;
+                Box(hall+Up*y,top?14.95f:18.48f,h+1.52f,3,Ink);
+                Box(hall+Up*(top?9.29f:5.8f),top?16.17f:19.86f,.48f,5.67f,0x572921);
+                for(int i=-bays;i<=bays;i++)
                 {
                     V p=hall+new V(i*2.04f,y,1.57f);
-                    float h=level==0?4.22f:2.43f;
-                    material=Fabric.Light;
-                    Box(p,1.86f,h,.09f,0x984324);
-                    material=Fabric.Wood;
-                    for(int j=-4;j<=4;j++)Box(p+new V(j*.206f,0,.08f),.052f,h,.09f,0x35181c);
-                    for(int j=-5;j<=5;j++)Box(p+new V(0,j*h*.087f,.1f),1.89f,.06f,.08f,0x35181c);
+                    if(top || Math.Abs(i)>0)
+                    {
+                        V w=Right*.936f,d=Up*(h*.5f);
+                        Patch(p-w-d,p+w-d,p+w+d,p-w+d,0xffffff,Fabric.Paper);
+                    }
+                    Box(p+Right*.986f,.115f,h+.37f,.19f,SealRed);
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        Box(p+Up*(side*h*.509f),2.06f,.162f,.26f,Oxide);
+                        V trim=p+North*.067f+Up*(side*h*.35f);
+                        Box(trim,1.88f,.094f,.1f,Ink);
+                        material=Fabric.Metal;
+                        Box(trim+North*.055f,1.89f,.019f,.036f,Gilt);
+                        material=Fabric.Wood;
+                    }
                 }
+                V beam=hall+new V(0,top?9.15f:5.54f,2.43f);
+                float length=top?14.97f:19.16f;
+                Box(beam,length,.62f,.56f,Oxide);
+                V e=Right*(length*.5f),f=beam+North*.285f;
+                Patch(f-e-Up*.265f,f+e-Up*.265f,f+e+Up*.265f,f-e+Up*.265f,0x226c66,Fabric.Dancheong,0,0,length,1);
             }
             for(int k=-1;k<=1;k+=2)
             {
-                for(int i=0;i<3;i++)TribunalPost(hall+new V(k*(1.8f+i*3.22f),0,2.74f),6.06f);
-                V wing=new V(k*11.71f,0,-410);
-                GiwaRoof(wing+Up*5.61f,16,3.1f,2.25f,.87f,52,true,false,true);
-                material=Fabric.Wood;
-                Box(wing+Up*2.77f,1,5.64f,31,0x251925);
-                Box(wing+new V(-k*1.9f,5.12f,0),.38f,.63f,30,0x7d2620);
-                for(int i=0;i<=6;i++)
+                for(int i=0;i<3;i++)
                 {
-                    V p=new V(k*9.48f,0,-395-i*4.72f);
-                    TribunalPost(p,5.53f);
-                    if(i==6)continue;
-                    V l=p+new V(k*.51f,3.83f,-2.3f);
-                    Tube(l,l+Up*1.6f,.026f,.026f,0x442623);
-                    Lamp(l,.78f);
-                    for(int j=0;j<8;j++)
-                    {
-                        V shelf=p+new V(k*1.42f,.46f+j*.57f,-.48f);
-                        material=Fabric.Wood;
-                        Box(shelf-North*1.86f,.9f,.101f,4.38f,0x532722);
-                        for(int n=0;n<12;n++)
-                        {
-                            float seed=i*37+j*7+n*23+k;
-                            V roll=shelf+new V(-k*.48f,.214f,-n*.338f);
-                            material=Fabric.Paper;
-                            Tube(roll,roll+Right*(k*.81f),.156f,.15f,Tint(0xe7c391,.68f+.22f*Cos(seed)),6);
-                            material=Fabric.Wood;
-                            Box(roll-Right*(k*.034f),.062f,.084f,.085f,n%4==0?0x98271f:0x553634);
-                        }
-                    }
+                    float x=k*(2.13f+i*3.17f);
+                    TribunalPost(hall+new V(x,1.04f,2.8f),4.91f);
+                    if(i<2)TribunalPost(hall+new V(x,6.53f,2.03f),2.95f);
+                    V lamp=hall+new V(k*(2.72f+3.13f*i),i==1?3.6f:4.26f,3.74f);
+                    CourtLantern(lamp,i==1?.98f:.72f,5.86f+.14f*i);
                 }
+                HangingSilk(hall+new V(k*4.42f,5.48f,3.36f),1.17f,3.94f);
+                HangingSilk(hall+new V(k*7.51f,5.59f,3.36f),.99f,3.27f);
+                HangingSilk(hall+new V(k*3.72f,8.91f,2.48f),.8f,1.71f);
+                // Gilt chigi at the two ends of the ridge.
+                V ridge=hall+new V(k*8,12.81f,0);
+                material=Fabric.Metal;
+                for(int j=0;j<5;j++)
+                {
+                    V tip=ridge+new V(k*(.13f+.058f*j),.14f+.041f*j,0);
+                    Tube(ridge,tip,.38f-j*.071f,.31f-j*.074f,0xd69849,8);
+                    ridge=tip;
+                }
+                CourtWing(k);
                 for(int i=0;i<6;i++)
                 {
                     V p=new V(k*3.31f,0,-394-i*1.61f);
                     material=Fabric.Granite;
-                    Box(p+Up*.47f,.32f,.94f,.32f,0x595462);
-                    if(i<5)Box(p+new V(0,.67f,-.81f),.19f,.17f,1.61f,0x716975);
-                    if(i%2==1)Lamp(p+Up*1.22f,.48f);
-                }
-                for(int i=0;i<9;i++)
-                {
-                    V p=new V(k*(17+i%3*4),0,-390-i*5);
-                    Tube(p,p+Up*(10+6*Sin(i*35)),8,.93f,0x172337,7);
+                    Box(p+Up*.47f,.32f,.94f,.32f,0x908c8b);
+                    Box(p+Up*.12f,.45f,.24f,.45f,0x625767);
+                    Box(p+Up*.93f,.423f,.093f,.423f,0xbcb1a1);
+                    if(i<5)
+                    {
+                        V rail=p-North*.805f;
+                        Box(rail+Up*.68f,.19f,.15f,1.61f,0xb0a49c);
+                        Box(rail+Up*.19f,.17f,.09f,1.61f,0x736d77);
+                        for(int j=-1;j<=1;j++)Box(rail+Up*.414f+North*(j*.36f),.085f,.41f,.092f,0x847a81);
+                    }
+                    material=Fabric.Metal;
+                    if(i%2==1)Lamp(p+Up*1.274f,.48f);
+                    else Tube(p+Up*.968f,p+Up*1.18f,.18f,.035f,Gilt);
                 }
             }
-            material=Fabric.Wood;
-            V desk=Tribunal.Desk-North*.31f;
-            Box(desk+Up*.87f,3.45f,.16f,1.14f,0x7e3022);
-            Box(desk+Up*.745f,3.28f,.08f,1.08f,0xce9145);
-            for(int k=-1;k<=1;k+=2)
+            JudgementMirror(hall+new V(0,3.47f,3.18f));
+            CourtDesk(Tribunal.Desk-North*.31f);
+            // Wrap the whole playable court, including the reverse shot at the village gate.
+            for(int i=0;i<20;i++)
             {
-                Box(desk+Right*(k*1.32f)+Up*.36f,.23f,.72f,.84f,0x532021);
-                Lamp(desk+Right*(k*1.41f)+Up*1.19f,.393f);
+                V a=new V(0,0,-409)+Ring(i*Pi/10)*41,b=new V(0,0,-409)+Ring((i+1)*Pi/10)*41;
+                Patch(a-Up*3,b-Up*3,b+Up*42,a+Up*42,0xffffff,Fabric.Boundary);
             }
         }
-        void TribunalPost(V p,float height)
+        void TribunalPost(V p,float h)
         {
             material=Fabric.Granite;
-            Tube(p,p+Up*.48f,.59f,.49f,0x69616a,10);
+            Tube(p,p+Up*.31f,.55f,.47f,0xa39386,12);
+            Tube(p+Up*.31f,p+Up*.42f,.48f,.44f,0xcebaa1,12);
             material=Fabric.Wood;
-            Tube(p+Up*.48f,p+Up*height,.38f,.33f,0xa42c21,14);
+            Tube(p+Up*.42f,p+Up*h,.358f,.302f,SealRed,18);
             material=Fabric.Metal;
             for(int j=0;j<4;j++)
             {
-                float y=j<2?.52f+.21f*j:height-1.25f+.24f*j;
-                Tube(p+Up*y,p+Up*(y+.115f),.41f,.41f,0xcf9853,14);
+                float y=j<2?.45f+.19f*j:h-1.13f+.21f*j;
+                float r=j<2?.378f:.343f;
+                Tube(p+Up*y,p+Up*(y+(j%2==0?.09f:.042f)),r,r,Gilt,16);
+            }
+            Bracket(p+Up*(h-.84f),2.22f);
+        }
+        void CourtLantern(V p,float s,float y)
+        {
+            material=Fabric.Metal;
+            Tube(p+Up*(s*.57f),new V(p.x,y,p.z),.022f,.022f,0x805441,5);
+            Lamp(p,s);
+            Tube(p-Up*(s*.57f),p-Up*(s*.84f),.138f*s,.052f*s,Gilt);
+            Tube(p-Up*(s*.84f),p-Up*(s*1.34f),.046f*s,.089f*s,SealRed);
+            Tube(p-Up*(s*.91f),p-Up*(s*.964f),.069f*s,.069f*s,Gilt);
+        }
+        void HangingSilk(V p,float width,float h)
+        {
+            material=Fabric.Metal;
+            Tube(p-Right*(width*.59f),p+Right*(width*.59f),.05f,.05f,Gilt);
+            for(int i=0;i<12;i++)
+            {
+                float u=i/12f,v=(i+1)/12f;
+                V a=p+Right*((u-.5f)*width)+North*(.055f*Sin(6*Pi*u));
+                V b=p+Right*((v-.5f)*width)+North*(.055f*Sin(6*Pi*v));
+                Patch(a,b,b-Up*(h-.53f*width*Math.Abs(v-.5f)),a-Up*(h-.53f*width*Math.Abs(u-.5f)),0xffffff,Fabric.Silk,u,0,v,1);
+            }
+            Tube(p-Up*h,p-Up*(h+.26f),.042f,.074f,Gilt,6);
+        }
+        void CourtWing(int k)
+        {
+            V wing=new V(k*11.71f,0,-410);
+            GiwaRoof(wing+Up*5.61f,16,3.1f,2.25f,.87f,52,true,false,true);
+            material=Fabric.Wood;
+            Box(wing+Up*2.77f,1,5.64f,31,0x251925);
+            Box(wing+new V(-k*1.9f,5.12f,0),.38f,.63f,30,0x7d2620);
+            for(int i=0;i<=6;i++)
+            {
+                V p=new V(k*9.48f,0,-395-i*4.72f);
+                TribunalPost(p,5.53f);
+                if(i==6)continue;
+                CourtLantern(p+new V(-k*.42f,3.43f,-2.36f),.82f,5.48f);
+                V cabinet=p+new V(k*1.39f,0,-2.36f);
+                material=Fabric.Wood;
+                Box(cabinet+Up*2.38f,.55f,4.77f,4.69f,Ink);
+                for(int n=-2;n<=2;n++)
+                    Box(cabinet+new V(-k*.411f,2.4f,n*1.14f),.49f,4.79f,.085f,Oxide);
+                for(int j=0;j<7;j++)
+                {
+                    V shelf=cabinet+new V(-k*.42f,.31f+j*.631f,0);
+                    Box(shelf,.53f,.104f,4.62f,0x9d4832);
+                    for(int n=0;n<4;n++)
+                    {
+                        float seed=i*37+j*7+n*23+k;
+                        V c=shelf+new V(-k*(.063f+.052f*Sin(seed)),.31f,(n-1.5f)*1.14f);
+                        // Stacked court registers, and drawers with a brass plate and pull.
+                        if(Cos(seed)>.37f)
+                        {
+                            V a=c-Right*(k*.229f),d=Up*.213f,b=North*.495f;
+                            Patch(a-b-d,a+b-d,a+b+d,a-b+d,0xffffff,Fabric.Straw);
+                        }
+                        else
+                        {
+                            Box(c,.41f,.448f,1.024f,Tint(0xa64728,.73f+.25f*Cos(seed)));
+                            material=Fabric.Metal;
+                            Box(c-Right*(k*.214f),.035f,.154f,.28f,0xd4a361);
+                            Box(c-Right*(k*.26f),.078f,.06f,.132f,0x56291e);
+                            material=Fabric.Wood;
+                        }
+                    }
+                }
+            }
+        }
+        void JudgementMirror(V p)
+        {
+            material=Fabric.Wood;
+            Box(p-North*.32f,3.83f,4.24f,.61f,Ink);
+            material=Fabric.Metal;
+            Tube(p,p+North*.16f,1.88f,1.76f,Gilt,64);
+            Tube(p+North*.16f,p+North*.2f,1.68f,1.64f,0x322128,64);
+            for(int i=0;i<24;i++)
+            {
+                float a=i*Pi/12;
+                V r=new V(Cos(a),Sin(a),0),side=new V(-r.y,r.x,0);
+                V origin=p+North*.235f;
+                V peak=origin+r*1.735f+North*.057f;
+                V root=origin+r*1.285f;
+                Tri(root,peak,origin+r*1.515f+side*.148f,0xffdb83);
+                Tri(root,peak,origin+r*1.515f-side*.148f,0xb6642b);
+                V stud=p+North*.168f+r*1.809f;
+                Tube(stud,stud+North*.048f,.046f,.026f,Gilt,6);
+            }
+            Tube(p+North*.233f,p+North*.281f,1.34f,1.29f,Gilt,64);
+            p+=North*.287f;
+            V w=Right*1.247f,d=Up*1.247f;
+            Patch(p-w-d,p+w-d,p+w+d,p-w+d,0xffffff,Fabric.Jade,-1,-1,1,1);
+        }
+        void CourtDesk(V desk)
+        {
+            material=Fabric.Wood;
+            Box(desk+Up*.87f,3.82f,.16f,1.19f,0xb34925);
+            Box(desk+Up*.744f,3.67f,.085f,1.12f,Ink);
+            Box(desk+Up*.467f,3.18f,.56f,.88f,0x811c16);
+            material=Fabric.Metal;
+            Box(desk+Up*.782f,3.84f,.033f,1.204f,Gilt);
+            Box(desk+Up*.185f,3.26f,.05f,.97f,Gilt);
+            for(int k=-1;k<=1;k+=2)
+            {
+                V leg=desk+Right*(k*1.485f);
+                material=Fabric.Wood;
+                Box(leg+Up*.376f,.213f,.75f,1.079f,Ink);
+                material=Fabric.Metal;
+                Box(leg+Up*.056f,.26f,.11f,1.105f,Gilt);
+                Lamp(leg+Up*1.316f,.56f);
+                for(int j=0;j<3;j++)
+                {
+                    V roll=desk+new V(k*(.89f+j*.046f),.997f+j*.088f,-.215f);
+                    material=Fabric.Wood;
+                    Box(roll,.438f,.09f,.47f,j==1?0x642021:0x253a4c);
+                    material=Fabric.Paper;
+                    Box(roll+North*.239f,.392f,.055f,.012f,0xe7d197);
+                }
+            }
+            V center=desk+new V(0,.451f,.448f);
+            material=Fabric.Metal;
+            Tube(center,center+North*.05f,.24f,.204f,Gilt,24);
+            V c=center+North*.053f,w=Right*.185f,d=Up*.185f;
+            Patch(c-w-d,c+w-d,c+w+d,c-w+d,0xffffff,Fabric.Jade,-1,-1,1,1);
+            for(int i=0;i<2;i++)
+            {
+                V v=Right*(i==0?1.338f:1.207f);
+                V h=Up*(i==0?.222f:.154f);
+                V z=center+North*.012f;
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Box(z+h*k,2*v.x,.02f,.027f,Gilt);
+                    Box(z+v*k,.023f,h.y*2,.028f,Gilt);
+                }
             }
         }
     }

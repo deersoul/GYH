@@ -63,6 +63,11 @@ public sealed partial class FerryGame
         portrait=inspectKeeper=false;
         fight=Encounter.RoadFight(quests,retry?0:fight.Health,boss);
         if(quests.Station==StationStep.Father)motor.Position=Yucheon.Father+new V(0,0,2);
+        if(quests.AnswerOpen && (quests.Answer==AnswerStep.Father || quests.Answer==AnswerStep.Ledger))
+        {
+            motor.Position=Yucheon.Father+new V(0,0,4.3f);
+            motor.Yaw=motor.Facing=Mathf.PI;
+        }
         noticeTime=0;
         Open(Page.Play);RefreshHero();SaveBook();
     }
@@ -145,6 +150,16 @@ public sealed partial class FerryGame
     void DrawStationField(StoryCanvas s)
     {
         var step=quests.Station;
+        if(motor.Road && quests.AnswerOpen && quests.Answer>=AnswerStep.Father)
+        {
+            bool ledger=quests.Answer==AnswerStep.Ledger;
+            if(!NearRoadExit)Mark(s,quests.AnswerTarget(fight),2.06f,ledger?"서율  ?":"아버지",amber);
+            if(AtAnswer)
+            {
+                Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(ledger?"명부 확인":quests.FatherFree?"아버지와 대화":"석방 문서 전하기"),amber);
+                return;
+            }
+        }
         if(!motor.Road && step==StationStep.Complete && (motor.Position-Yucheon.Pass).Length>6)return;
         bool exit=NearRoadExit || motor.Road && step==StationStep.Complete;
         string name=exit?"안개골":step==StationStep.Offer?"월령  !":!motor.Road?"북쪽 숲길":

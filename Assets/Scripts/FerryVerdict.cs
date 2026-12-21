@@ -120,6 +120,7 @@ public sealed partial class FerryGame
     void DrawVerdictField(StoryCanvas s)
     {
         if(fight.Sentencer || fight.Pursuers>0)return;
+        if(quests.AnswerOpen && quests.Answer!=AnswerStep.Complete){DrawAnswerCourt(s);return;}
         bool hall=motor.TribunalHall,exit=quests.AtTribunalExit(fight);
         var step=quests.Verdict;
         if(hall && (exit || motor.Forward.z>0 && motor.Position.z> -404 || step==VerdictStep.Complete))Mark(s,Tribunal.Exit,1.8f,"마을로",jade);
@@ -128,7 +129,7 @@ public sealed partial class FerryGame
             step==VerdictStep.Archive?(fight.LanternLit?"기록고 봉인":"등불의 흔적"):
             step==VerdictStep.Jailers?"옥졸귀":step==VerdictStep.Challenge?"형벌지기":"판결문  ?";
         if(!hall || step!=VerdictStep.Complete)
-            Mark(s,quests.VerdictTarget(fight),step==VerdictStep.Challenge && hall?3.65f:step==VerdictStep.Archive && hall?3.28f:2.5f,label,amber);
+            Mark(s,quests.VerdictTarget(fight),step==VerdictStep.Challenge && hall?3.65f:step==VerdictStep.Archive && hall?(fight.LanternLit?3.28f:1.48f):2.5f,label,amber);
         if(!AtVerdict)return;
         string act=exit?"마을로 돌아가기":!hall?(step==VerdictStep.Offer?"서율과 대화":"재판소 입장"):
             step==VerdictStep.Challenge?"형벌지기와 대면":!fight.LanternLit?"등불 켜기":step==VerdictStep.Archive?"봉인 풀기":"판결문 펼치기";

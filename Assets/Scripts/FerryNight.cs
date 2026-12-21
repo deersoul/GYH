@@ -130,6 +130,11 @@ public sealed partial class FerryGame
     {
         if(father)father.Stop();
         QuestStage before=quests.Night;
+        if(carryingWrit)
+        {
+            carryingWrit=false;
+            if(!landed){voyage=null;LandAtInn();return;}
+        }
         bool home=sailingHome;
         sailingHome=false;
         if(landed && home){voyage=null;LandAtInn();return;}
@@ -172,9 +177,15 @@ public sealed partial class FerryGame
     {
         s.Box(new Rect(-1500,-940,4300,1000),Color.black);
         s.Box(new Rect(-1500,660,4300,1000),Color.black);
-        string title=sailingHome?"그날 밤의 증인    ·    이승으로":PaidTrip?(motor.Beyond?"황천 나루로":"저승 나루로"):"제3장    ·    돌아보지 마라";
+        string title=carryingWrit?"열두 해 만의 대답    ·    저승으로":sailingHome?"그날 밤의 증인    ·    이승으로":PaidTrip?(motor.Beyond?"황천 나루로":"저승 나루로"):"제3장    ·    돌아보지 마라";
         s.Text(640,31,22,title,amber,true,true);
         string who="",words="";
+        if(carryingWrit)
+        {
+            s.Round(new Rect(207,532,866,91),16,inkBlue);
+            s.Text(640,555,19,pageTime<3.4f?"무진":HeroName,amber,true,true);
+            s.Text(640,593,24,pageTime<3.4f?"서율이 마을에서 기다리고 있네.":"아버지, 이번엔 제가 모시러 갈게요.",paper,true,true);
+        }
         if(sailingHome)
         {
             s.Round(new Rect(207,532,866,91),16,inkBlue);

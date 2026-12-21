@@ -40,7 +40,7 @@ public sealed partial class FerryGame
         }
     }
 
-    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss, Send, Ledger, Missing, Station, Temple, Fare, NightOffer, NightBoat, Names, Forgotten, Fishing, Verdict, Witness }
+    enum Page { Play, Intro, Menu, Detail, Receipt, Knot, Delivery, Delivered, HuntReward, GuestReward, Soul, Letter, Bell, Farewell, RiverHost, Signal, Approach, Gilsang, Passage, Sailing, Flood, FloodReward, Shrine, ShrineReward, Echo, EchoReward, Paper, PaperReward, Court, Toss, Send, Ledger, Missing, Station, Temple, Fare, NightOffer, NightBoat, Names, Forgotten, Fishing, Verdict, Witness, Answer }
     Page page;
     StoryCanvas canvas;
     bool village, mainTopic,blockMouse;
@@ -207,8 +207,8 @@ public sealed partial class FerryGame
         ink.SetFloat("_Fishing",AtFishery?1:0);
         heldRow=focusedRow=0;
         // Use a reverse shot so the player cannot obscure the speaker from any approach.
-        traveler.SetActive(!Talking || Reunion);
-        head.gameObject.SetActive(guide.Sculpted && (!Talking || Reunion));
+        traveler.SetActive(!Talking || Reunion || AnswerFamily);
+        head.gameObject.SetActive(guide.Sculpted && (!Talking || Reunion || AnswerFamily));
         OnApplicationFocus(true);
         blockMouse=true;
         if(village && next!=Page.Intro)Follow();
@@ -216,7 +216,7 @@ public sealed partial class FerryGame
     bool VisitingYeoni {get {return page==Page.Delivery || page==Page.Delivered || page==Page.HuntReward || page==Page.GuestReward;}}
     V Speaker {get {return WithSoul?souls[speakerId]:VisitingYeoni?FerryQuests.Yeoni:FerryQuests.Inn;}}
     bool InspectingItem {get {return page==Page.Letter || page==Page.Bell;}}
-    bool Talking {get {return WitnessTalk || ReadingVerdict || Remembering || NamesTalk || NightOffer || FareTalk || TempleTalk || StationTalk || MissingTalk || LedgerTalk || InCourt || AtFishery || SendTalk || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
+    bool Talking {get {return AnswerTalk || WitnessTalk || ReadingVerdict || Remembering || NamesTalk || NightOffer || FareTalk || TempleTalk || StationTalk || MissingTalk || LedgerTalk || InCourt || AtFishery || SendTalk || PaperTalk || EchoTalk || ShrineTalk || FloodTalk || page==Page.RiverHost || page==Page.Gilsang || page==Page.Passage || WithSoul || InspectingItem || VisitingYeoni || page==Page.Menu || page==Page.Detail || page==Page.Receipt;}}
     void TalkCamera()
     {
         if(FareTalk){MujinCamera();return;}
@@ -335,6 +335,7 @@ public sealed partial class FerryGame
             else VisitFlood();
             return;
         }
+        if(AnswerBoat || AtAnswer){VisitAnswer();return;}
         if(AtWetBoards){VisitWitness(true);return;}
         if(AtVerdict){VisitVerdict();return;}
         if(AtMemory){VisitMemory();return;}
@@ -464,6 +465,7 @@ public sealed partial class FerryGame
         bool one=Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool two=Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
         arrivalFade=Mathf.Max(0,arrivalFade-Time.unscaledDeltaTime);
+        if(AnswerTalk){AnswerInput(esc,f || enter || Input.GetKeyDown(KeyCode.Space));return true;}
         if(WitnessTalk){WitnessInput(esc,f || enter || Input.GetKeyDown(KeyCode.Space));return true;}
         if(ReadingVerdict){VerdictInput(esc,f || enter || Input.GetKeyDown(KeyCode.Space));return true;}
         if(Remembering)
@@ -553,7 +555,7 @@ public sealed partial class FerryGame
             ResultInput(enter,esc,f);
             return true;
         }
-        if(page==Page.Play && !motor.Rolling && (AtValeGate || quests.AtLedger(fight) || quests.AtMissing(fight) || AtStation || AtTemple || AtMujin || AtNight || AtName || AtMemory || AtVerdict || AtWetBoards) && (f || Pressed(interact)))
+        if(page==Page.Play && !motor.Rolling && (AtValeGate || quests.AtLedger(fight) || quests.AtMissing(fight) || AtStation || AtTemple || AtMujin || AtNight || AtName || AtMemory || AtVerdict || AtWetBoards || AtAnswer || AnswerBoat) && (f || Pressed(interact)))
         {Interact();return true;}
         if(village && !fight.Roaming && !portrait && !inspectKeeper)
         {
@@ -668,6 +670,7 @@ public sealed partial class FerryGame
     }
     string Goal(bool main)
     {
+        if(main && quests.AnswerOpen)return AnswerGoal();
         if(main && quests.WitnessOpen)return WitnessGoal();
         if(main && quests.LedgerOpen)return LedgerGoal();
         if(main && quests.SendOpen)return SendGoal();
@@ -935,7 +938,16 @@ public sealed partial class FerryGame
         string dir=side?(delta.x>0?"  >":"<  "):"";
         string caption=name+"  "+(position-motor.Position).Length.ToString("0.0")+"m";
         string label=delta.x>0?caption+dir:dir+caption;
-        s.Text(pt.x+1,pt.y+1.5f,16,label,new Color(.008f,.011f,.021f,.98f),true);
+        Color outline=new Color(.008f,.011f,.021f,.98f);
+        if(motor.TribunalHall && !side)
+        {
+            // Keep the label legible against the lit mirror without adding a panel.
+            s.Text(pt.x-1,pt.y-1,16,label,outline,true);
+            s.Text(pt.x+1,pt.y-1,16,label,outline,true);
+            s.Text(pt.x-1,pt.y+1,16,label,outline,true);
+            color=Color.Lerp(color,Color.white,.32f);
+        }
+        s.Text(pt.x+1,pt.y+1.5f,16,label,outline,true);
         s.Text(pt.x,pt.y,16,label,color,true);
     }
     // Player status and purse share the same safe-area anchor and type scale.
@@ -987,7 +999,7 @@ public sealed partial class FerryGame
         s.Round(r,16,new Color32(191,151,87,238),new Color32(113,83,46,232));
         s.Round(Inset(r,1),15,new Color32(24,40,50,253),new Color32(6,16,25,249));
         s.Text(x+39,y,16,"엽전",amber);
-        s.Text(x+82,y,18,amount,paper);
+        s.Text(x+82,y,14,amount,paper);
         if(quests.Patrolling)
         {
             s.Box(new Rect(x+width-135,y-9,1,18),brass);
@@ -1033,6 +1045,7 @@ public sealed partial class FerryGame
         }
         if(ResultOpen){DrawResult(s);return;}
         if(page==Page.Intro){IntroArt(s);return;}
+        if(AnswerTalk){DrawAnswer(s);return;}
         if(WitnessTalk){DrawWitness(s);return;}
         if(ReadingVerdict){DrawVerdict(s);return;}
         if(Remembering){DrawForgotten(s);return;}
@@ -1105,7 +1118,9 @@ public sealed partial class FerryGame
             bool bellHere=quests.AtBell(fight);
             if(!motor.Willow && (motor.Position-Angling.Spot).Length<29)
                 Mark(s,Angling.Spot,1.35f,"낚시터",jade);
-            if(AtWetBoards)Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(fight.LanternLit?"발자국 살펴보기":"등불 켜기"),amber);
+            if(quests.AnswerOpen && quests.Answer!=AnswerStep.Complete && !motor.Willow)Mark(s,FerryQuests.AnswerPier,1.72f,"무진  ·  저승행",jade);
+            if(AnswerBoat)Button(s,interact,(Application.isMobilePlatform?"":"F   ")+"저승행 배 타기",amber);
+            else if(AtWetBoards)Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(fight.LanternLit?"발자국 살펴보기":"등불 켜기"),amber);
             else if(NearFishery)Button(s,interact,(Application.isMobilePlatform?"":"F    ")+"낚시와 물고기 도감",amber);
             else if(NearCourt)Button(s,interact,(Application.isMobilePlatform?"":"F    ")+"투호와 일일 의뢰",amber);
             else if(ferry || near!=Landmark.None || soul>=0 || find || bellHere)

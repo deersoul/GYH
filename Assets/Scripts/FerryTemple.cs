@@ -60,7 +60,7 @@ public sealed partial class FerryGame
             if(quests.Fare==QuestStage.Accepted)FaceNextSpirit();
         }
         noticeTime=0;
-        Open(Page.Play);RefreshHero();SaveBook();
+        Open(Page.Play);RefreshHero();if(!carryingWrit)SaveBook();
     }
     void ReturnFromTemple()
     {

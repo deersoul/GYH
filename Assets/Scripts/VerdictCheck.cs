@@ -16,6 +16,11 @@ public sealed partial class FerryGame
         if(!motor.TribunalHall || fight.LanternLit){NightError("verdict entry");yield break;}
         if(!FieldBounds.Contains(World(Tribunal.Desk)) || !FieldBounds.Contains(World(Tribunal.Exit)))
             {NightError("court outside body and effect bounds");yield break;}
+        yield return end;CaptureScene("tribunal-entry");
+        int purseBefore=quests.Coins;
+        quests.Coins=999;
+        yield return end;CaptureScene("purse-three-digits");
+        quests.Coins=purseBefore;
         cam.transform.position=new Vector3(5.7f,4.73f,-396.4f);
         cam.transform.LookAt(new Vector3(0,3.5f,-416));
         yield return end;CaptureScene("tribunal-hall");
@@ -89,6 +94,7 @@ public sealed partial class FerryGame
         if(quests.Verdict!=VerdictStep.Scroll || !line || !circle || !chain || !spikes){NightError("sentencer end "+fight.Mobs[0].Hp);yield break;}
         FinishSentencer();
         StoreBook(key,quests);quests=LoadBook(key);EnterTemple(false,true);
+        motor.Position=Tribunal.Desk+new V(0,0,5);RefreshHero();yield return end;CaptureScene("tribunal-desk");
         motor.Position=Tribunal.Desk+new V(0,0,2);
         fight.LightLantern(false);RefreshHero();Interact();
         if(ReadingVerdict || !fight.LanternLit){NightError("unlit scroll");yield break;}

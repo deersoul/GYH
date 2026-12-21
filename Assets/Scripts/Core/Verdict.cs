@@ -97,7 +97,7 @@ namespace GYH
             f.Player.ArchiveShut=q.Verdict==VerdictStep.Archive;
             f.Player.BoundCourt=f.Sentencer=duel;
             f.Player.Zoom=duel?7.1f:6.2f;
-            f.Player.Pitch=duel?.53f:.39f;
+            f.Player.Pitch=duel?.53f:f.Player.ArchiveShut?.24f:.39f;
             f.Player.Position=duel?Tribunal.Arena+new V(0,0,5.2f):
                 q.Verdict==VerdictStep.Scroll?Tribunal.Desk+new V(0,0,3):
                 q.Verdict==VerdictStep.Challenge?Tribunal.Arena+new V(0,0,3.8f):new V(0,0,-398.2f);
@@ -109,6 +109,7 @@ namespace GYH
                 f.Mobs[0].Temperament=Temper.Chase;
                 f.Pursuers=1;
             }
+            else if(q.AnswerOpen && q.Answer==AnswerStep.Chains)f.WakeBoundGuards(q);
             else if(q.Verdict==VerdictStep.Jailers)
             {
                 f.Jailers=true;

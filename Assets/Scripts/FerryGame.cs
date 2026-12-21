@@ -138,7 +138,7 @@ public sealed partial class FerryGame : MonoBehaviour
             score.mute=quiet;
             PlayerPrefs.SetInt("GYH.MusicOff",quiet?1:0);
         }
-        float target=WitnessTalk?(RememberWharf?.18f:.36f):ReadingVerdict && quests.Verdict==VerdictStep.Scroll?(verse<6?.14f:.45f):OnRiver?.115f:Reunion?(verse<3?.19f:.53f):SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
+        float target=AnswerFamily?(answerScene==AnswerStep.Father?.45f:.18f):WitnessTalk?(RememberWharf?.18f:.36f):ReadingVerdict && quests.Verdict==VerdictStep.Scroll?(verse<6?.14f:.45f):OnRiver?.115f:Reunion?(verse<3?.19f:.53f):SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
         score.volume=Mathf.MoveTowards(score.volume,target,Time.unscaledDeltaTime*.29f);
     }
     void Awake()
@@ -983,9 +983,9 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckTempleScene(end);
         yield return CheckFareScene(end);
         yield return CheckNightScene(end);
-        if(acceptChecks!=22 || completeChecks!=22 || !feedback.Muted)
+        if(acceptChecks!=23 || completeChecks!=23 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
-        Debug.Log("GYH quest cues: 22 accepts, 22 completions, effects muted");
+        Debug.Log("GYH quest cues: "+acceptChecks+" accepts, "+completeChecks+" completions, effects muted");
         yield return CheckTuho(end);
         yield return CheckFishing(end);
         quests=new FerryQuests();
@@ -1409,7 +1409,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Alive<aliveBefore || fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
         if(fight.Oblivion && fight.Alive<aliveBefore){LookToName();Tell("망각귀를 물리쳤어요. 주민들에게 이름패를 돌려주세요.");}
         if(fight.Sentencer && quests.Verdict==VerdictStep.Scroll){FinishSentencer();return;}
-        if(fight.Jailers && fight.Alive<aliveBefore)Tell(VerdictGoal());
+        if(fight.Jailers && fight.Alive<aliveBefore)Tell(fight.ReleaseGuards?AnswerGoal():VerdictGoal());
         if(quests.Myeongjeon>coinsBefore)
             Tell("명전 +"+(quests.Myeongjeon-coinsBefore)+"    "+quests.Myeongjeon+" / "+FerryQuests.FareCost+
                 (quests.Fare==QuestStage.Ready?"    무진에게 돌아가세요.":""));
@@ -1471,8 +1471,9 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncEcho();
         SyncPaper();
         SyncSend();
-        SyncCourt();SyncFishing();SyncWitness();
+        SyncCourt();SyncFishing();SyncWitness();SyncAnswer();
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver);
+        if(AnswerTalk){AnswerCamera();return;}
         if(WitnessTalk){WitnessCamera();return;}
         if(ReadingVerdict){VerdictCamera();return;}
         if(Remembering){ForgottenCamera();return;}
@@ -1617,7 +1618,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ReleasePaper();
         ReleaseSend();
         foreach(var mesh in valeMeshes)Destroy(mesh);
-        Destroy(sentenceInk);Destroy(seoyulInk);Destroy(oblivionInk);Destroy(mujinInk);Destroy(wandererInk);
+        Destroy(tribunalInk);Destroy(sentenceInk);Destroy(seoyulInk);Destroy(oblivionInk);Destroy(mujinInk);Destroy(wandererInk);
         foreach(var mesh in courtMeshes)Destroy(mesh);
         Destroy(foxFur);
         Destroy(skiffMesh); Destroy(willowMesh);

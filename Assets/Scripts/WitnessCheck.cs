@@ -75,6 +75,7 @@ public sealed partial class FerryGame
             quests.Coins!=coins+FerryQuests.WitnessCoins || quests.AdvanceWitness(fight,QuestStage.Ready))
         {NightError("witness single payout");yield break;}
         Debug.Log("GYH witness: both ferry routes, cancellation, inn, lantern, child, supper, ledger, testimony, reload and single reward passed");
+        yield return CheckAnswer(end,key);
         // The enclosing test also checks a normal return after the new quest.
         quests.InBeyond=true;EnterTemple(false,true);
     }
