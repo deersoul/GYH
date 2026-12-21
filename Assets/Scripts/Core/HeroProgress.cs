@@ -46,6 +46,7 @@ namespace GYH
 
         void RewardKill(int id)
         {
+            if(Player.WolhaVillage){GrantExperience(InkJudge?790:125);return;}
             if(Sentencer || Jailers){GrantExperience(Sentencer?710:115);return;}
             if(Oblivion){GrantExperience(OblivionXp);return;}
             if(FareHunt){GrantExperience(WandererXp);return;}

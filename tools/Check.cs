@@ -510,6 +510,75 @@ static class Check
             q.Potions==pots+FerryQuests.VerdictPotions,"verdict paid once");
         Console.WriteLine("PASS: Tribunal, five jailers, retry, dodge, hidden writing, one reward at "+rate);
     }
+    static void CheckWolha(FerryQuests q,int rate)
+    {
+        Require(!q.WolhaOpen,"Wolha requires a reunion");
+        q.Answer=AnswerStep.Complete;
+        q.InVale=q.OnRoad=true;
+        var f=Encounter.RoadFight(q,0,false);
+        f.Player.Position=Yucheon.Father+new V(0,0,1.8f);
+        Require(q.AdvanceMoon(f,WolhaStep.Offer) && !q.AdvanceMoon(f,WolhaStep.Scribe),"father then scribe");
+        f.Player.Position=FerryQuests.Scribe;
+        Require(q.AdvanceMoon(f,WolhaStep.Scribe),"take ledger");
+        q.OnRoad=false;
+        f=Encounter.ValeFight(q.TotalXp,Yucheon.Pass-new V(0,0,3),0,false);
+        f.Player.Yaw=0;
+        for(int i=0;i<rate*4;i++)f.Explore(1f/rate,-1,0,false,false);
+        for(int i=0;i<rate*4 && !q.MoonNear(f);i++)f.Explore(1f/rate,0,-1,false,false);
+        Require(q.MoonNear(f) && !q.AdvanceMoon(f,q.Moon),"pass reachable from northern road");
+        q.InWolha=true;
+        f=Encounter.MoonFight(q,0);
+        for(int j=0;j<3;j++)
+        {
+            int id=(j+rate/10)%3;
+            V goal=Wolha.Clues[id]+new V(id==1?1.62f:-1.62f,0,0);
+            for(int i=0;i<rate*9 && (goal-f.Player.Position).Length>.18f;i++)
+            {
+                V v=(goal-f.Player.Position).Unit.Turn(-f.Player.Yaw);
+                f.Tick(1f/rate,v.x,v.z,false,false,false);
+            }
+            f.LightLantern(false);
+            Require(!q.AdvanceMoon(f,WolhaStep.Memories),"hidden memory");
+            f.LightLantern(true);
+            Require(q.AdvanceMoon(f,WolhaStep.Memories) && !q.AdvanceMoon(f,WolhaStep.Memories),"walk to memory "+id+" at "+rate);
+        }
+        f=Encounter.MoonFight(q,0);
+        Require(q.Moon==WolhaStep.Hunt && f.Alive==6,"six nameless");
+        f.Player.Position=Wolha.Haunts[1];
+        f.Tick(.1f,0,0,false,false,false);
+        Require(f.Pursuers>0,"nameless pursue");
+        f.Player.Position=Wolha.Exit;
+        for(int j=0;j<rate;j++)f.Tick(1f/rate,0,0,false,false,false);
+        Require(f.Pursuers==0 && q.MoonNear(f),"return to pass");
+        q.LostNames=63;q.Moon=WolhaStep.Book;
+        f=Encounter.MoonFight(q,0);f.Player.Position=Wolha.Register;
+        f.LightLantern(true);
+        Require(q.AdvanceMoon(f,WolhaStep.Book),"open book");
+        f=Encounter.MoonFight(q,0);
+        int veils=0;
+        for(int j=0;j<rate*65 && f.Alive>0 && !f.Finished;j++)
+        {
+            if(f.Veiled)
+            {
+                Require(f.Blackout>0,"name wiped");
+                int before=f.Mobs[0].Hp;
+                f.Tick(.1f,0,0,false,false,true,true,true);
+                Require(f.Mobs[0].Hp==before,"hidden boss cannot be hit");
+                f.LightLantern(true);veils++;
+            }
+            if(j%rate==0 && f.Health<125)q.Drink(f);
+            bool roll=f.Mobs[0].Warning>0 && f.Mobs[0].Warning<.22f;
+            f.Tick(1f/rate,roll?(f.Player.Position.x>0?-1:1):0,0,false,roll,j>rate*5,j>rate*5,j>rate*5);
+        }
+        q.Record(f);
+        Require(veils==2 && q.Moon==WolhaStep.Read,"brush boss at "+rate+" hp "+f.Health+" enemy "+f.Mobs[0].Hp);
+        f=Encounter.MoonFight(q,0);
+        int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
+        Require(q.AdvanceMoon(f,WolhaStep.Read) && !q.AdvanceMoon(f,WolhaStep.Read) && q.HasJadeRing &&
+            q.TotalXp==xp+2200 && q.Potions==pots+8 && q.Coins==coins+5,"one Wolha reward");
+        q.InWolha=q.InVale=false;
+        Console.WriteLine("PASS: Wolha walk, memories, aggro, boss, blackout, relight and reward at "+rate);
+    }
     static void CheckWitness(FerryQuests q,int rate)
     {
         Require(q.WitnessOpen && !q.HasTestimony,"witness after verdict");
@@ -599,6 +668,7 @@ static class Check
             q.Potions==pots+FerryQuests.ForgottenPotions && q.Coins==coins+FerryQuests.ForgottenCoins,"memory payout");
         CheckVerdict(q,f,rate);
         CheckWitness(q,rate);
+        CheckWolha(q,rate);
         Console.WriteLine("PASS: Forgotten Child, lantern, knots and one reward at "+rate);
         Console.WriteLine("PASS: Nameless Village, three plates, loss, darkness, dodge, return names and reward at "+rate);
     }

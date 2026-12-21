@@ -81,7 +81,7 @@ namespace GYH
         public bool Chains;
         public V ChainOrigin,ChainAxis;
         public int Judgments,BrokenSeals;
-        public bool Veiled {get{return (General && Darkness>0 || Trial && Mirage>0) && !LanternLit;}}
+        public bool Veiled {get{return (General && Darkness>0 || (Trial || InkJudge) && Mirage>0) && !LanternLit;}}
         public bool Sealed {get{return Trial && Sentence>0;}}
         public static Encounter ValeFight(int xp,V at,int hp,bool trial)
         {
@@ -169,6 +169,7 @@ namespace GYH
         }
         void TickVale(float dt)
         {
+            if(Player.WolhaVillage){TickMoon(dt);return;}
             if(Player.Temple){TickTemple(dt);return;}
             if(Player.Road){TickRoad(dt);return;}
             if(Trial){TickWarden(dt);return;}

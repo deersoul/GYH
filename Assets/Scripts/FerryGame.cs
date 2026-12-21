@@ -222,7 +222,8 @@ public sealed partial class FerryGame : MonoBehaviour
             SetupStory();
             if(!smokeTest)
             {
-                if(quests.TempleOpen && quests.InTemple && quests.InVale && !quests.Across && quests.Temple!=TempleStep.Offer)EnterTemple(false,true);
+                if(quests.WolhaOpen && quests.InWolha && quests.Moon>=WolhaStep.Memories)EnterMoon(true);
+                else if(quests.TempleOpen && quests.InTemple && quests.InVale && !quests.Across && quests.Temple!=TempleStep.Offer)EnterTemple(false,true);
                 else if(quests.StationOpen && quests.OnRoad && quests.InVale && !quests.Across && quests.Station!=StationStep.Offer)EnterRoad(false,true);
                 else if(quests.LedgerOpen && quests.InVale && !quests.Across && quests.Ledger!=LedgerStep.Offer)EnterVale(false,true);
                 else Scene(true);
@@ -983,7 +984,7 @@ public sealed partial class FerryGame : MonoBehaviour
         yield return CheckTempleScene(end);
         yield return CheckFareScene(end);
         yield return CheckNightScene(end);
-        if(acceptChecks!=23 || completeChecks!=23 || !feedback.Muted)
+        if(acceptChecks!=24 || completeChecks!=24 || !feedback.Muted)
         {Debug.LogError("GYH quest cues "+acceptChecks+" / "+completeChecks);Application.Quit(75);yield break;}
         Debug.Log("GYH quest cues: "+acceptChecks+" accepts, "+completeChecks+" completions, effects muted");
         yield return CheckTuho(end);
@@ -1203,7 +1204,7 @@ public sealed partial class FerryGame : MonoBehaviour
     const MeshUpdateFlags StreamFlags=MeshUpdateFlags.DontRecalculateBounds |
         MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds;
     // Vertex positions use world space even when the actor is far from the ferry.
-    internal static readonly Bounds FieldBounds=new Bounds(new Vector3(18,2,-165),new Vector3(110,20,542));
+    internal static readonly Bounds FieldBounds=new Bounds(new Vector3(18,2,-192),new Vector3(110,26,602));
     // Identity indices and bounds only change when the active portrait changes.
     void ConfigureBody(Mesh mesh,int count)
     {
@@ -1389,7 +1390,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Trial && EndTrial())return;
         if(fight.Tiger && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             fight.TrackTiger(dt);
-        if((fight.Sentencer || fight.Trial || fight.General || fight.Oblivion && fight.Pursuers>0 || fight.Gatekeeper && fight.SoulBell<=0) && !fight.Finished && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
+        if((fight.InkJudge || fight.Sentencer || fight.Trial || fight.General || fight.Oblivion && fight.Pursuers>0 || fight.Gatekeeper && fight.SoulBell<=0) && !fight.Finished && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
         {
             V dir=fight.Mobs[fight.Sealed?1:0].Position-motor.Position;
             if(dir.Length>1)motor.Yaw=Mathf.MoveTowardsAngle(motor.Yaw*Mathf.Rad2Deg,Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg,130*dt)*Mathf.Deg2Rad;
@@ -1407,6 +1408,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Nets && EndNetsIfNeeded())return;
         if(fight.Rescue && fight.State==ActionState.Cleared){EndAmbush();return;}
         if(fight.Alive<aliveBefore || fight.Hero.Total!=beforeXp || (fight.State==ActionState.Cleared && quests.Main==QuestStage.Investigated))SaveBook();
+        if(motor.WolhaVillage && fight.Alive<aliveBefore && fight.Alive==0){MoonBattleEnd();return;}
         if(fight.Oblivion && fight.Alive<aliveBefore){LookToName();Tell("망각귀를 물리쳤어요. 주민들에게 이름패를 돌려주세요.");}
         if(fight.Sentencer && quests.Verdict==VerdictStep.Scroll){FinishSentencer();return;}
         if(fight.Jailers && fight.Alive<aliveBefore)Tell(fight.ReleaseGuards?AnswerGoal():VerdictGoal());
@@ -1456,7 +1458,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ink.SetVector("_Expression",new Vector4(guide.Focus,guide.Smile,guide.Wince,guide.Gaze));
         cam.transform.position=World(motor.Eye);
         var aim=World(motor.Target);
-        if((fight.Gatekeeper || fight.Sentencer) && !portrait && !fight.Finished)
+        if((fight.Gatekeeper || fight.Sentencer || fight.InkJudge) && !portrait && !fight.Finished)
         {
             // The staff and the face must clear the warning banner at casting distance.
             float distance=(World(fight.Mobs[0].Position)-World(motor.Position)).magnitude;
@@ -1471,8 +1473,9 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncEcho();
         SyncPaper();
         SyncSend();
-        SyncCourt();SyncFishing();SyncWitness();SyncAnswer();
+        SyncCourt();SyncFishing();SyncWitness();SyncAnswer();SyncMoon();
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver);
+        if(MoonTalk){MoonCamera();return;}
         if(AnswerTalk){AnswerCamera();return;}
         if(WitnessTalk){WitnessCamera();return;}
         if(ReadingVerdict){VerdictCamera();return;}

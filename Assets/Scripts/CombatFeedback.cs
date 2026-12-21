@@ -204,7 +204,7 @@ sealed class CombatFeedback : MonoBehaviour
         for(int i=0;i<f.Mobs.Length;i++)
         {
             var m=f.Mobs[i];
-            if(f.Veiled || (f.Player.Vale && !f.Player.Temple && !f.Player.Road && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
+            if(f.Veiled || (f.Player.Vale && !f.Player.Temple && !f.Player.Road && !f.Player.WolhaVillage && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
             if(f.Surge && i==0)
             {
                 Vector3 basePoint=P(m.Position)+up*.135f;
@@ -243,7 +243,7 @@ sealed class CombatFeedback : MonoBehaviour
             if(i!=0 || !f.MobBoss || f.BannerTarget!=0)
             {
                 float ratio=m.Hp/(float)f.MaximumHp(i);
-                Vector3 top=origin+up*(f.Jailers?2.68f:f.Oblivion?3.36f:f.FareHunt?2.48f:f.Player.Road?2.46f:
+                Vector3 top=origin+up*(f.InkJudge?3.56f:f.Jailers?2.68f:f.Oblivion?3.36f:f.FareHunt?2.48f:f.Player.Road?2.46f:
                     f.Player.Vale && (i==3 || i>=Hollow.First)?(i==8?2.68f:2.41f):f.Player.Vale?2.08f:1.98f);
                 Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
                 Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
@@ -293,7 +293,7 @@ sealed class CombatFeedback : MonoBehaviour
                     Quad(start+axis*u,axis*u,side*.065f,gold,.88f,5);
                     FloorRing(end,1.46f/.84f,0,fire,.86f);
                 }
-                else if((f.Trial || f.Sentencer) && f.Chains)
+                else if((f.Trial || f.Sentencer || f.InkJudge) && f.Chains)
                 {
                     Vector3 axis=P(f.ChainAxis),side=Vector3.Cross(up,axis);
                     Vector3 start=P(f.ChainOrigin)+up*.1f;

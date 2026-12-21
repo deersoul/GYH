@@ -221,6 +221,12 @@ Shader "GYH/River"
                     float ao=.53*exp(-dist2(q-_Hero.xz)*4)+.49*exp(-dist2(q-float2(-8.52,-21.1))*4);
                     ao=saturate(ao+smoothstep(70,76,-q.y)*.63*exp(-dist2(q-_Ghost.xz)*1.28));
                     sun+=_Sight*float3(.024,.43,.61)/(1+.52*dist2(q-_Lantern.xz));
+                    if(q.y< -442 && _Sight>.5)
+                    {
+                        float2 window=float2(abs(q.x)-7.3,frac((q.y+459)*.1+.5)*10-5);
+                        float2 lamps=float2(frac(q.x*.5)*2-1,frac((q.y+459)/9+.5)*9-4.5);
+                        sun+=float3(1.36,.64,.22)*(1.54/(1+.31*dist2(window))+.87/(1+.43*dist2(lamps)));
+                    }
                     float3 col=base*sun*(1-ao);
                     col+=float3(.075,.107,.16)*damp*(1-ao)*(1.15-abs(view.y));
                     col+=gold*damp*.27*glint(p,_Lantern,view,.034*(grain-.5));

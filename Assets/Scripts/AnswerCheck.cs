@@ -76,10 +76,11 @@ public sealed partial class FerryGame
         }
         StoreBook(key,quests);quests=LoadBook(key);EnterRoad(false,true);
         motor.Position=Yucheon.Father+new V(0,0,2);RefreshHero();Interact();
-        if(!AnswerTalk || answerScene!=AnswerStep.Complete){NightError("answer revisit");yield break;}
-        FinishAnswerTalk();
+        if(!MoonTalk || moonScene!=WolhaStep.Offer){NightError("answer revisit");yield break;}
+        MoonInput(true,false);
         if(quests.Answer!=AnswerStep.Complete || quests.TotalXp!=xp+2000 || quests.Coins!=coins+5 || quests.Potions!=pots+7 ||
             quests.AdvanceAnswer(fight,AnswerStep.Ledger)){NightError("answer single payout");yield break;}
         Debug.Log("GYH answer: ferry, testimony, 3 seals, guards, reload, writ, mirror, father, knot, 69 names, revisit and single reward passed");
+        yield return CheckWolha(end,key);
     }
 }

@@ -10,9 +10,9 @@ public sealed partial class FerryGame
         public MapSite(string title,V world){name=title;position=world;}
     }
 
-    enum Region { Bank, Willow, Vale, Road, Temple, Beyond, Tribunal }
+    enum Region { Bank, Willow, Vale, Road, Temple, Beyond, Tribunal, WolhaTown }
     // The road and temple overlap in world space. Select the active area before projecting.
-    Region CurrentRegion=>motor.TribunalHall?Region.Tribunal:motor.Beyond?Region.Beyond:motor.Temple?Region.Temple:
+    Region CurrentRegion=>motor.WolhaVillage?Region.WolhaTown:motor.TribunalHall?Region.Tribunal:motor.Beyond?Region.Beyond:motor.Temple?Region.Temple:
         motor.Road?Region.Road:motor.Vale?Region.Vale:motor.Willow?Region.Willow:Region.Bank;
 
     sealed class Chart
@@ -52,7 +52,8 @@ public sealed partial class FerryGame
             new MapSite("솔재 숲 입구",MistVale.Exit),new MapSite("마을 어귀",MistVale.Elder),
             new MapSite("강가",MistVale.River),new MapSite("서낭당",MistVale.Shrine),
             new MapSite("빈집",Hollow.House),new MapSite("유천역 가는 길",Yucheon.Pass),
-            new MapSite("폐사찰 가는 길",Ruins.Trail)},
+            new MapSite("폐사찰 가는 길",Ruins.Trail),new MapSite("월하마을 길",Wolha.Pass)},
+            new[]{XZ(-23,-163),Wolha.Pass},
             new[]{MistVale.Exit,XZ(-1,-155),XZ(0,-165),MistVale.Court,MistVale.Shrine},
             new[]{Yucheon.Pass,XZ(-10,-151),XZ(0,-151),XZ(11,-151),XZ(14,-157),MistVale.River},
             new[]{Ruins.Trail,XZ(-15,-151),XZ(-10,-151),MistVale.Elder,XZ(-1,-155)},
@@ -79,7 +80,12 @@ public sealed partial class FerryGame
         new Chart("저승 재판소",0,-409,16,new[]{
             new MapSite("마을로 가는 문",Tribunal.Exit),new MapSite("기록고 봉인",Tribunal.Seal),
             new MapSite("형벌지기",Tribunal.Arena),new MapSite("판결문",Tribunal.Desk)},
-            new[]{Tribunal.Exit,Tribunal.Seal,Tribunal.Arena,Tribunal.Desk})
+            new[]{Tribunal.Exit,Tribunal.Seal,Tribunal.Arena,Tribunal.Desk}),
+        new Chart("월하마을",0,-465,13,new[]{
+            new MapSite("안개골 입구",Wolha.Exit),new MapSite("빨랫줄",Wolha.Clues[0]),new MapSite("그네",Wolha.Clues[1]),
+            new MapSite("우물",Wolha.Clues[2]),new MapSite("당산나무",Wolha.Tree)},
+            new[]{Wolha.Exit,XZ(0,-456),XZ(0,-462),XZ(0,-466),Wolha.Court,Wolha.Tree},
+            new[]{Wolha.Clues[0],XZ(0,-456)},new[]{Wolha.Clues[1],XZ(0,-462)},new[]{Wolha.Clues[2],XZ(0,-466)})
     };
     static readonly Rect MapPaper=new Rect(76,106,772,552),MapClose=new Rect(1116,44,88,48);
     static Rect PlaceRow(int i)=>new Rect(882,184+i*51,300,46);
@@ -184,6 +190,7 @@ public sealed partial class FerryGame
                 return x>=-29 && z>=(x< -16?-181:-182.6f) && z<=(x< -16?-148:-145.5f)?1:2;
             case Region.Road:
                 return d<14 && z>=-273 && z<=-236?1:2;
+            case Region.WolhaTown:return d<Wolha.Edge(z) && z>=-481 && z<=-448?1:2;
             case Region.Tribunal:
                 return z>=-421 && z<=-395.6f && d<(z> -403?2.88f:8.2f)?1:2;
             case Region.Temple:
@@ -331,6 +338,12 @@ public sealed partial class FerryGame
             for(int sign=-1;sign<=1;sign+=2)
             for(int i=0;i<25;i++)MapGrove(s,chart.Point(XZ(sign*(10+1.01f*Mathf.Sin(i*2.2f)),-237-i*1.36f)),9);
             MapHouse(s,chart.Point(inkRegion==Region.Road?Yucheon.Gate:Ruins.Door),24);
+        }
+        if(inkRegion==Region.WolhaTown)
+        {
+            for(int i=0;i<3;i++)for(int sign=-1;sign<=1;sign+=2)
+                MapHouse(s,chart.Point(XZ(sign*(i==2?13:10),-456-i*10)),21);
+            MapGrove(s,chart.Point(Wolha.Tree),32);
         }
         if(inkRegion==Region.Beyond)
             for(int j=0;j<3;j++)

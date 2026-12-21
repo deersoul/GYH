@@ -63,7 +63,7 @@ public sealed partial class FerryGame
         portrait=inspectKeeper=false;
         fight=Encounter.RoadFight(quests,retry?0:fight.Health,boss);
         if(quests.Station==StationStep.Father)motor.Position=Yucheon.Father+new V(0,0,2);
-        if(quests.AnswerOpen && (quests.Answer==AnswerStep.Father || quests.Answer==AnswerStep.Ledger))
+        if(quests.AnswerOpen && (quests.Answer==AnswerStep.Father || quests.Answer==AnswerStep.Ledger || quests.WolhaOpen && quests.Moon<=WolhaStep.Scribe))
         {
             motor.Position=Yucheon.Father+new V(0,0,4.3f);
             motor.Yaw=motor.Facing=Mathf.PI;
@@ -150,7 +150,12 @@ public sealed partial class FerryGame
     void DrawStationField(StoryCanvas s)
     {
         var step=quests.Station;
-        if(motor.Road && quests.AnswerOpen && quests.Answer>=AnswerStep.Father)
+        if(quests.WolhaOpen && motor.Road && quests.Moon<=WolhaStep.Scribe)
+        {
+            DrawMoonRoute(s);
+            if(!NearRoadExit)return;
+        }
+        else if(motor.Road && quests.AnswerOpen && quests.Answer>=AnswerStep.Father)
         {
             bool ledger=quests.Answer==AnswerStep.Ledger;
             if(!NearRoadExit)Mark(s,quests.AnswerTarget(fight),2.06f,ledger?"서율  ?":"아버지",amber);

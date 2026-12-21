@@ -62,7 +62,7 @@ public sealed partial class FerryGame
     bool WardenAppears=>LedgerTalk && reading==LedgerStep.Shard && verse>=2;
     void SyncVale()
     {
-        if(!motor.Vale || motor.Temple || motor.Road){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
+        if(!motor.Vale || motor.WolhaVillage || motor.Temple || motor.Road){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
         if(!valeRoot)BuildVale();
         if(!valeRoot.activeSelf)valeRoot.SetActive(true);
         bool lit=fight.LanternLit && !fight.Trial && !WardenAppears;

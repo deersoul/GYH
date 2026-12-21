@@ -163,6 +163,7 @@ public sealed partial class FerryGame
     }
     void DrawVale(StoryCanvas s)
     {
+        if(motor.WolhaVillage){DrawMoonField(s);return;}
         if(motor.Temple){DrawTempleField(s);return;}
         if(motor.Road){DrawRoad(s);return;}
         string tip="안개골";
@@ -182,6 +183,7 @@ public sealed partial class FerryGame
                     quests.Ledger==LedgerStep.Ribbon?"붉은 댕기":quests.Ledger==LedgerStep.Stocking?"강가":"서낭당",amber);
             if((motor.Position-MistVale.Exit).Length<10 || quests.Station==StationStep.Complete)
                 Mark(s,MistVale.Exit,2,"솔재 숲",jade);
+            DrawMoonRoute(s);
             if(quests.TempleOpen)DrawTempleRoute(s);
             if(quests.StationOpen)DrawStationField(s);
             else if(quests.MissingOpen)DrawMissingField(s);
