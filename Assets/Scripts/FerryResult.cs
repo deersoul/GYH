@@ -123,7 +123,7 @@ public sealed partial class FerryGame
         s.Text(465,362,41,"+"+fight.Earned,amber,true);
         int count=fight.Mobs.Length-fight.Alive;
         string detail="물귀 "+count+"마리  +"+(count*HeroProgress.DrownedXp);
-        if(fight.Tiger)detail=Won?"연이에게 보상을 받으세요":"붉은 원 밖으로 구르세요";
+        if(fight.Tiger)detail=Won?"연이에게 보상을 받으세요":"장산범   ·   미처치";
         else if(fight.Spirit==0)detail+="   ·   나루지기  +"+HeroProgress.KeeperXp;
         s.Text(465,414,18,detail,paper,true);
         s.Box(new Rect(640,309,1,121),new Color(.74f,.6f,.34f,.45f));

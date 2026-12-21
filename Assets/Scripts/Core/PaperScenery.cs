@@ -63,18 +63,7 @@ namespace GYH
             material=Fabric.Wood;
             Box(ridge-Up*.88f,6.44f,.33f,1.19f,0x24473f);
             Box(ridge-Up*.69f,6.56f,.09f,1.39f,0x9d4732);
-            for(int i=0;i<50;i++)
-            {
-                float x=(i-24.5f)*.157f;
-                V p=ridge+Right*x+Up*(.00187f*x*x*x*x);
-                material=Fabric.Granite;
-                for(int s=-1;s<=1;s+=2)
-                {
-                    V tip=p+new V(0,-.67f,1.45f*s);
-                    Tube(p,tip,.107f,.1f,i%2==0?0x31384b:0x394458,7);
-                    Oval(tip,.097f,.085f,.089f,0x645b56,7,4);
-                }
-            }
+            GiwaRoof(ridge-Up*.565f,3.92f,1.45f,.68f,.37f,28);
             material=Fabric.Wood;
             Tube(OldPier.Tag-Up,OldPier.Tag+Up*1.63f,.146f,.121f,0x563223);
             Tube(OldPier.Tag+Up*1.57f,OldPier.Tag+Up*1.65f,.155f,.146f,0xd3a257);

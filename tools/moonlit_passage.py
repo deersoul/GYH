@@ -1,6 +1,6 @@
-"""Original ferry theme '종이배의 왈츠'. Stereo mix with Alexander Holm's Salamander Grand Piano v3 (CC BY 3.0).
+"""Original ferry theme '강에 두고 온 말'. Stereo mix with Alexander Holm's Salamander Grand Piano v3 (CC BY 3.0).
 See art/audio/Salamander/CREDITS.txt for source files, edits and license.
-Run with Python 3, numpy and soundfile. 40 measures of 3/4 at 66 BPM, D minor.
+Run with Python 3, numpy and soundfile. 40 measures of 3/4 at 60 BPM, D minor.
 """
 from pathlib import Path
 import wave
@@ -9,7 +9,7 @@ from functools import lru_cache
 import numpy as np
 root=Path(__file__).resolve().parents[1]
 rate=44100
-beat=60/66
+beat=60/60
 N=round(120*beat*rate)
 bus=np.zeros((2,N))
 rng=np.random.default_rng(751291)
@@ -31,8 +31,8 @@ def air(n,width):
     return (s[width:]-s[:-width])/width**.5
 @lru_cache(None)
 def grand(key):
-    # One recorded key every minor third. Transpose at most one semitone.
-    base=3*round(key/3)
+    # One recorded key every minor third. The lowest E uses F sharp down a whole tone.
+    base=max(30,3*round(key/3))
     name=['C','Ds','Fs','A'][(base%12)//3]+str(base//12-1)
     x,sr=sf.read(root/'art/audio/Salamander'/(name+'.mp3'),frames=rate*6,always_2d=True)
     speed=sr/rate*2**((key-base)/12)
@@ -45,13 +45,13 @@ def piano(at,key,strength,length):
     # Keep the stereo microphone pair, soften quiet hammer strokes and let
     # the bass strings decay until the change of pedal at the next bar.
     duration=length*beat
-    release=.42 if key<54 else .62
+    release=.56 if key<54 else .81
     note=grand(key)[:,:round(rate*(duration+release))]
     t=np.arange(note.shape[1])/rate
     envelope=ease((duration+release-t)/release)*ease(t/.0015)
     spectrum=np.fft.rfft(note)
     freq=np.fft.rfftfreq(len(t),1/rate)
-    cutoff=(1070+strength**1.8*3100)*(.85 if key<48 else 1)
+    cutoff=(932+strength**1.65*2340)*(.85 if key<48 else 1)
     filtered=np.fft.irfft(spectrum/(1+(freq/cutoff)**2),n=len(t))
     for i,ch in enumerate(filtered):
         begin=round(at*beat*rate)%N
@@ -60,76 +60,99 @@ def piano(at,key,strength,length):
         bus[i,begin:begin+k]+=y[:k]
         bus[i,:len(y)-k]+=y[k:]
 
-# Each bar breathes slightly. Ease back before a cadence and borrow time
-# from the next downbeat rather than quantizing every key to a fixed grid.
-bars = [
-    "dm bb f c gm bb sus a", "dm bb f c gm dm6 sus a",
-    "bb c f dm gm bb sus a", "dm c bb f gm dm6 a dm",
-    "bb c dm f gm a dm end",
-]
+# "강에 두고 온 말" / 40 measures. A descending bass under a rising ninth,
+# then a lower reply, a wider solo, and a return that leaves the last beat open.
 harmony = {
-    "dm": (38,45,53,57,64), "bb": (34,41,50,57,62), "f": (29,36,48,53,57),
-    "c": (36,43,52,55,62), "gm": (31,38,46,53,57), "sus": (33,40,50,55,57),
-    "a": (33,40,49,52,58), "dm6": (29,38,50,57,62), "end": (38,45,50,53,57),
+    'd':(38,45,53,57,64), 'fc':(36,41,48,57,60), 'b':(34,41,50,57,60),
+    'fa':(33,41,48,53,60), 'g':(31,38,46,53,57), 'df':(29,38,45,53,57),
+    'e':(28,38,46,55,62), 'a':(33,40,49,52,58), 'as':(33,40,50,55,57),
+    'c':(36,43,52,55,62), 'f':(29,36,45,53,60), 'ba':(34,41,50,53,57),
+    'dm':(38,45,50,53,57), 'ga':(33,43,50,58,62),
 }
-chords = [harmony[ch] for line in bars for ch in line.split()]
-lengths = np.array([3 + .078*np.cos(m*1.35) + (.25 if m%8==7 else 0) for m in range(40)])
-lengths[-1] += .43
-lengths *= 120 / lengths.sum()
-starts = np.r_[0,np.cumsum(lengths)]
-def time(m, d):
+bars = ("d fc b fa g df e a   d fc b fa g df as a   "
+        "ba c fa d g df e a   d fc b fa g df ga a   b fa g df e a dm d").split()
+# Rubato follows the sung phrase. Acceleration into the crest and a long caesura at the end.
+weight=np.array([
+    3.24,3,2.91,3.24,3,2.93,2.91,3.48,
+    3.02,2.92,2.89,3.08,2.94,2.92,3.07,3.49,
+    2.88,2.79,2.72,3.01,2.78,2.72,2.81,3.26,
+    2.91,2.85,2.91,3.2,2.95,2.9,3.04,3.37,
+    3.11,3.05,3.16,3.27,3.06,3.28,3.47,3.93])
+lengths=weight*120/weight.sum()
+starts=np.r_[0,np.cumsum(lengths)]
+def time(m,d):
     return starts[m]+d*lengths[m]/3
 
-# Vary the weight of the three beats. Leave clear space for the bow.
-for m, chord in enumerate(chords):
-    power = (.79,.68,.91,.74,.61)[m//8]*(.93+.08*np.cos(m*1.77))
-    stroke = [(0,0,.76),(.96,1,.39),(1.46,2,.41),(2.14,3,.32)]
-    if m%4==2 or 16<=m<22:
-        stroke = [(0,0,.81),(.54,1,.47),(1.04,2,.46),(1.6,3,.42),(2.11,4,.34)]
-    if m%4==1:
-        stroke = [(0,0,.78),(1.11,2,.45),(1.18,3,.36)]
-    if m%8==7 or m==38:
-        stroke = [(0,0,.75),(.13,1,.39),(1.22,2,.36)]
-    if m==39:
-        stroke = [(0,0,.54),(.27,1,.34),(.63,3,.29)]
-    for d,idx,weight in stroke:
-        when=time(m,d)+rng.uniform(-.018,.018)
-        piano(when,chord[idx],weight*power,starts[m+1]-when+.09)
+# Pedal releases follow changes of bass. Let the second and third beats vary
+# between rolled dyads, arpeggios and rests so the left hand can answer the melody.
+patterns=[
+    [(0,0,.56),(.52,1,.31),(1.02,2,.33),(1.55,3,.27),(2.07,4,.24)],
+    [(0,0,.49),(.55,1,.26),(1.04,2,.29),(1.1,3,.24),(2.07,2,.21)],
+    [(0,0,.54),(.5,1,.32),(1,2,.35),(1.5,3,.28),(2,4,.26),(2.48,3,.21)],
+    [(0,0,.5),(.94,1,.27),(1.01,2,.31),(1.08,3,.23)],
+    [(0,0,.48),(.09,1,.27),(1.05,2,.25),(1.13,3,.2)],
+    [(0,0,.52),(.47,1,.32),(.93,2,.32),(1.41,3,.33),(1.91,4,.32),(2.45,2,.24)],
+]
+play_order=[0,3,2,1,0,3,1,4, 1,0,3,2,3,1,4,4, 2,5,2,0,5,2,5,4, 2,1,0,3,2,1,4,3, 1,3,0,3,1,4,4,4]
+energy=[.87,.83,.89,.73,.83,.71,.78,.63, .71,.65,.76,.69,.62,.66,.64,.54,
+        .92,.96,1,.87,1,1.04,1.07,.79, .96,.82,.92,.78,.86,.72,.74,.61,
+        .82,.69,.71,.61,.62,.58,.56,.41]
+for m,chord in enumerate(bars):
+    pattern=patterns[play_order[m]]
+    if m==39:pattern=[(.04,0,.37),(.23,1,.25),(.51,2,.24),(.74,4,.2)]
+    for d,index,amp in pattern:
+        onset=max(.002,time(m,d)+rng.uniform(-.016,.016))
+        piano(onset,harmony[chord][index],amp*energy[m]*rng.uniform(.93,1.07),starts[m+1]-onset+.06)
 
-# D F G A C pentatonic line, voiced an octave lower in the echoes.
-theme=[
-    [(.07,69),(1.39,72),(1.74,74)],[(.16,77),(1.76,74),(2.41,72)],
-    [(.07,69),(1.65,67),(2.19,65)],[(.1,67),(2.4,60)],
-    [(.08,62),(1.37,65),(1.80,67)],[(.12,69),(1.96,65)],
-    [(.1,67),(1.63,65),(2.04,62)],[(.1,57)],
+# Onsets within the bar and MIDI pitch. A third value shapes the individual attack.
+melody=[
+ [(0.12,69,.76),(.84,76),(1.49,74,.88),(2.41,72,.69)],
+ [(.06,69),(1.68,67,.71),(2.12,65,.68)],
+ [(.08,64,.89),(.64,65),(1.62,69,.87),(2.22,72,.72)],
+ [(.08,67),(.82,65,.8),(2.32,60,.52)],
+ [(.05,62),(.95,69,.89),(1.65,67,.8),(2.36,65,.74)],
+ [(.06,64,.84),(.68,62,.84),(2.23,57,.63)],
+ [(.18,58,.77),(1.65,62,.7)],[(.07,61,.78),(2.56,64,.53)],
+ [(.1,65,.73),(.82,69),(1.52,64,.75),(2.22,62,.73)],
+ [(.12,60,.88),(1.68,65,.75),(2.14,67,.72)],
+ [(.05,69),(1.18,74,.85),(1.81,72,.78),(2.46,69,.66)],
+ [(.12,65),(.98,64,.79),(1.58,60,.67)],
+ [(.21,58,.82),(1.55,62,.75)],[(.19,57,.86),(1.54,62,.73)],
+ [(.11,64,.76),(1.24,62,.78)],[(.11,61,.78),(2.16,69,.68),(2.64,72,.79)],
+ [(.08,77),(1.65,76,.83),(2.17,74,.8)],
+ [(.05,72),(.95,67,.72),(1.64,69,.88),(2.09,72,.81)],
+ [(.11,76),(.84,77,.95),(1.53,81),(2.45,79,.82)],
+ [(.09,77),(1.39,74,.84),(2.24,69,.64)],
+ [(.03,70),(.86,74),(1.57,77,.9),(2.27,79,.8)],
+ [(.14,81),(1.27,79,.88),(1.9,77,.83),(2.45,76,.72)],
+ [(.07,74),(1.12,70,.79),(1.67,69,.74),(2.23,67,.67)],
+ [(.13,64,.92),(1.14,61,.64),(2.35,64,.52)],
+ [(.07,69,.83),(.86,76),(1.51,74,.88),(2.33,72,.71)],
+ [(.1,69),(1.12,67,.66),(1.64,65,.72),(2.25,60,.55)],
+ [(.07,64,.84),(.59,65),(1.41,69,.79),(2.14,74,.88)],
+ [(.18,72),(1.41,69,.76),(2.08,65,.69)],
+ [(.09,62,.86),(1.41,58,.68)],[(.13,57,.81),(1.67,62,.68)],
+ [(.12,67,.78),(1.48,65,.74)],[(.09,64,.78),(1.11,61,.69),(2.28,69,.57)],
+ [(.13,74),(1.68,72,.73),(2.2,69,.69)],[(.11,65),(1.54,64,.74),(2.25,60,.62)],
+ [(.12,62,.82),(1.39,65,.74),(1.96,67,.79)],[(.13,69,.87),(1.69,65,.66)],
+ [(.13,62,.9),(1.27,58,.72),(2.07,55,.66)],[(.16,57),(1.29,61,.82),(2.11,64,.77)],
+ [(.14,65,.86),(1.41,64,.69),(2.14,62,.63)],[(.93,69,.64)]
 ]
-echo=[
-    [(.19,62),(2.19,65)],[(1.67,69),(2.06,72)],
-    [(.1,69),(1.57,65)],[(1.7,67),(2.42,69)],
-    [(1.47,62),(2.14,65)],[(.21,69),(2.1,72)],
-    [(.83,67),(1.92,65)],[(.2,62),(2.56,69)],
-]
-answer=[
-    [(.1,74),(1.48,77),(2.27,79)],[(.05,81),(1.9,79)],
-    [(.1,77),(1.35,74),(2.01,72)],[(.11,69),(1.58,65),(2.14,69)],
-    [(.07,67),(2.03,74)],[(.1,77),(1.44,74),(2.12,69)],
-    [(.05,72),(1.26,69),(2.16,67)],[(.09,69)],
-]
-ending=[
-    [(.1,65),(1.62,69),(2.19,74)],[(.08,72),(1.43,69),(2.24,67)],
-    [(.1,69),(1.81,74)],[(.03,77),(1.33,74),(2.06,72)],
-    [(.08,67),(1.73,65)],[(.12,62),(1.65,57)],
-    [(.06,62),(1.31,65),(2.12,69)],[(.18,74)],
-]
-phrases=theme+echo+answer+theme[:4]+echo[4:]+ending
-for m,notes in enumerate(phrases):
-    for j,(delay,key) in enumerate(notes):
-        power=(.84,.56,.89,.73,.69)[m//8]*(1-.115*j)*rng.uniform(.92,1.05)
-        onset=time(m,delay)+rng.uniform(.006,.041)
-        length=min(2.73,starts[m+1]-onset+.17)
-        if j+1<len(notes):
-            length=min(length,notes[j+1][0]-delay+.41)
-        piano(onset,key,power,length)
+for m,notes in enumerate(melody):
+    for j,(d,k,*gain) in enumerate(notes):
+        at=time(m,d)+rng.uniform(-.019,.026)
+        end=time(m,notes[j+1][0]) if j+1<len(notes) else starts[m+1]+.06
+        hold=min(3.32,end-at+(.19 if k>=69 else .11))
+        strength=energy[m]*(gain[0] if gain else 1)*rng.uniform(.87,.964)
+        piano(at,k,strength,hold)
+        if j==0 and m in (2,4,10,16,18,19,20,21,22,24,26,32):
+            piano(at-.049,k-12,strength*.34,hold+.17)
+# Quiet appoggiaturas and inner voices on the return.
+for m,d,key,amp,hold in [(2,.04,62,.26,.3),(5,1.65,57,.22,.58),(12,2.35,65,.27,.72),
+ (16,.04,69,.33,1.8),(17,.01,64,.28,1.47),(18,1.42,76,.36,.29),(19,.04,69,.32,1.19),
+ (21,.05,77,.41,1.31),(22,0,67,.33,1.08),(24,.8,74,.36,.19),(27,.08,65,.3,1.8),
+ (32,0,65,.33,1.42),(35,.09,62,.23,1.23),(38,.01,57,.21,1.86)]:
+    piano(time(m,d),key,amp,hold)
 
 # Pitched excerpts from three National Gugak Center recordings (KOGL Type 1).
 # Preserve the recorded attack, changing bow pressure, and vibrato. Only join
@@ -157,29 +180,26 @@ def bow(m,d,duration,key,power,kind,glide=0):
     audio=samples[round(begin*sr):round(end*sr)]
     x=np.interp(frames,np.arange(len(audio)),audio)
     freq=np.fft.rfftfreq(len(x),1/rate)
-    eq=(1-np.exp(-(freq/157)**2))/(1+(freq/2310)**2)
+    eq=(1-np.exp(-(freq/157)**2))/(1+(freq/2110)**2)
     x=np.fft.irfft(np.fft.rfft(x)*eq,n=len(x))
     x/=np.maximum(.014,np.sqrt(np.mean(x*x)))
     envelope=ease(t/min(.195,length*.29))*ease((length-t)/min(.43,length*.39))
     envelope*=.82+.18*np.sin(pi*t/length)
-    play(x*envelope*power*.039,at*beat,.577)
+    play(x*envelope*power*.042,at*beat,.577)
 
-# Short answers, rests and sustained notes across bar lines.
+# Four responses, each beginning after the right hand has left space.
 for phrase in [
-    (3,.27,2.11,67,.54,6,-.48),(4,.14,1.43,65,.6,2,.24),(4,1.4,1.92,67,.65,1,-.61),
-    (5,.26,2.39,69,.66,4,-.22),(6,.23,1.46,67,.55,3,.2),(6,1.58,1.31,65,.49,2,.32),
-    (8,.16,2.54,74,.81,0,-1.1),(8,2.59,1.21,77,.78,4,-.39),(9,.69,2.1,74,.74,6,.36),
-    (10,.1,1.55,72,.7,2,-.32),(10,1.54,1.74,69,.65,1,.34),(11,.15,2.26,67,.59,6,-.42),
-    (12,.02,2.78,74,.78,5,-.3),(13,.26,1.41,72,.62,2,.28),(13,1.53,2.5,69,.67,0,-.42),
-    (14,1.24,1.46,67,.63,3,.32),(14,2.53,2.39,62,.55,6,-.63),
-    (18,.17,2.15,69,.64,1,-.23),(19,.18,2.53,74,.76,0,-.91),
-    (20,.06,1.31,77,.81,2,-.58),(20,1.18,2.13,79,.88,4,-.62),(21,.21,2.96,77,.88,5,.26),
-    (22,.09,1.42,74,.75,3,.22),(22,1.36,1.64,72,.67,6,.21),(23,.02,2.31,69,.57,4,-.36),
-    (27,.34,2.25,67,.63,1,-.63),(28,.24,2.21,65,.65,6,.43),(28,2.38,1.52,67,.73,2,-.41),
-    (29,.8,2.42,69,.69,4,-.42),(30,.1,1.39,67,.63,3,.22),(30,1.37,1.66,65,.59,1,.34),
-    (31,.02,2.37,62,.56,6,-.27),(34,.26,2.14,74,.68,0,-.85),(35,.12,1.42,72,.58,2,.18),
-    (35,1.43,1.93,69,.56,1,-.28),(36,.19,2.04,67,.52,6,.27),(36,2.06,1.21,65,.48,3,.26),
-    (37,.15,2.42,62,.47,0,-.21)
+    (5,1.37,1.81,69,.63,0,-.62),(6,.08,1.42,67,.61,2,.12),
+    (6,1.34,1.43,65,.57,3,.09),(6,2.62,2.22,64,.49,1,-.21),
+    (11,2.03,1.19,69,.59,3,-.72),(12,.07,2.11,74,.71,0,-.47),
+    (12,2.04,1.28,72,.62,2,.24),(13,.18,2.08,69,.59,6,-.28),
+    (13,2.12,1.54,67,.53,1,.08),(14,.49,1.55,65,.53,3,.11),(14,1.94,2.17,64,.44,0,-.29),
+    (27,1.87,1.35,69,.55,1,-.72),(28,.05,2.51,74,.72,5,-.43),
+    (28,2.44,1.54,77,.66,4,-.1),(29,.82,1.29,76,.65,1,.13),
+    (29,1.94,1.82,74,.59,6,.27),(30,.64,1.44,70,.58,3,-.42),
+    (30,1.98,2.66,69,.53,0,-.16),
+    (34,2.51,1.63,62,.51,2,-.3),(35,1.01,1.91,65,.52,1,-.28),
+    (35,2.75,1.91,62,.44,6,.13),(36,1.53,2.4,58,.38,0,-.27)
 ]:
     bow(*phrase)
 
@@ -188,8 +208,8 @@ for phrase in [
 def verb(x):
     n=rate*4
     t=np.arange(n)/rate
-    diffuse=air(n,11)*np.exp(-t*1.94)*ease((t-.039)/.071)
-    diffuse=diffuse/np.linalg.norm(diffuse)*.27
+    diffuse=air(n,11)*np.exp(-t*1.72)*ease((t-.039)/.071)
+    diffuse=diffuse/np.linalg.norm(diffuse)*.302
     for sec,gain in ((.035,.12),(.069,.127),(.117,.088),(.176,.068),(.298,.04)):
         diffuse[int((sec+rng.uniform(-.009,.009))*rate)]+=gain
     return np.fft.irfft(np.fft.rfft(x)*np.fft.rfft(diffuse,n=N),n=N)

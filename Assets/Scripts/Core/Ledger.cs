@@ -169,6 +169,7 @@ namespace GYH
         }
         void TickVale(float dt)
         {
+            if(Player.Temple){TickTemple(dt);return;}
             if(Player.Road){TickRoad(dt);return;}
             if(Trial){TickWarden(dt);return;}
             Slow=Cool(Slow,dt);

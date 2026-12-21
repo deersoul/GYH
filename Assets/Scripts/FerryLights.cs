@@ -218,13 +218,8 @@ public sealed partial class FerryGame
     static readonly Rect exitAmbush=new Rect(475,640,330,52);
     void AmbushHud(float mid,float top,float w,float r,Color blue,Color gold)
     {
-        TextAt(mid,top,w*.45f,.28f*r,fight.Surge?"물살귀    "+fight.Mobs[0].Hp+" / "+Encounter.SurgeHp:fight.EchoFight?"메아리귀    "+fight.Mobs[0].Hp+" / "+Encounter.EchoHp:(fight.Nets?"물에 잠긴 마을    ·    그물귀 ":"강 건너의 불빛    ·    물귀 ")+(fight.Mobs.Length-fight.Alive)+" / "+fight.Mobs.Length,gold);
         if(!fight.Finished)
         {
-            string tip=fight.Hurt>0?"피격  −"+fight.LastHurt:fight.Dodge>0?"회피 성공":
-                fight.Surge?SurgeHint():fight.EchoFight?(fight.Repeating?"같은 자리에 한 번 더!":"붉은 원 밖으로 구르세요."):
-                fight.LotusAge<1.25f?"금련진   "+fight.LotusHits+"명 적중":fight.Nets?"붉은 원이 차기 전에 굴러 피하세요.":"물귀를 모두 물리치세요";
-            TextAt(mid,top+r*.48f,w,.21f*r,tip,Color.white);
             ActionButtons(r,blue,gold,false);
             return;
         }

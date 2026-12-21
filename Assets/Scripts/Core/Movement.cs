@@ -29,6 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
+        public bool Beyond, Temple, TempleCleared, GateOpen;
         public bool Vale, BoundCourt, Slowed, Road, Riding, StationVisible;
         public bool OpenField, Willow, SurvivorVisible, ChildrenHome, PaperPath, BasinFight;
         public float Facing, Yaw, Pitch=.262f, Zoom=5.76f;
@@ -45,7 +46,19 @@ namespace GYH
         // Tilt above the inn and ferry roof as the camera approaches from the river.
         float ViewPitch { get {
             V behind=Forward*(-Zoom);
-            if(Road)return Pitch;
+            if(Beyond)
+            {
+                float edge=Clamp((Math.Abs(Position.x+behind.x)-(Position.z< -362?7.6f:5.7f))/2.4f,0,1);
+                return Math.Max(Pitch,.46f+.44f*edge);
+            }
+            if(Temple && GateOpen && Position.z<=-277)
+            {
+                // Look over the temple wall when orbiting along the narrow river bank.
+                float wall=Clamp((Position.z+behind.z+277)/3,0,1);
+                float edge=Clamp((Math.Abs(Position.x+behind.x)-15.5f)/3,0,1);
+                return Math.Max(Pitch,.86f*Math.Max(wall,edge));
+            }
+            if(Road || Temple)return Pitch;
             if(Vale)return Math.Max(Pitch,Hollow.RoofPitch(Position,behind));
             if(Willow)return Math.Max(Pitch,WillowBank.CameraPitch(Position,behind));
             if(OpenField && Position.z<-10)return Math.Max(Pitch,Riverbank.CameraPitch(Position,behind));
@@ -61,7 +74,17 @@ namespace GYH
             return Position+new V(0,.96f+lead*(float)Math.Cos(angle),0)+Forward*(lead*(float)Math.Sin(angle))
                    +new V(.121f*Zoom,0,0).Turn(Yaw);
         } }
-        public V Eye { get { return Target-Forward*(Zoom*(float)Math.Cos(ViewPitch))+new V(0,Zoom*(float)Math.Sin(ViewPitch),0); } }
+        public V Eye { get {
+            V eye=Target-Forward*(Zoom*(float)Math.Cos(ViewPitch))+new V(0,Zoom*(float)Math.Sin(ViewPitch),0);
+            if(Beyond && Position.z< -342)
+            {
+                // Pull the orbit inside the eaves. The last pair of houses opens onto the wider court.
+                float limit=8.26f+2.56f*Clamp((-eye.z-364)/2.1f,0,1);
+                eye.x=Clamp(eye.x,-limit,limit);
+                eye.z=Math.Max(eye.z,-372.6f);
+            }
+            return eye;
+        } }
         public static float Clamp(float a,float min,float max) { return Math.Max(min,Math.Min(max,a)); }
         public void Look(float x,float y,float wheel)
         {
@@ -120,6 +143,8 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(Beyond){Position=NightRiver.Walk(Position,next);return;}
+            if(Temple){Position=Ruins.Walk(Position,next,BoundCourt,TempleCleared,GateOpen);return;}
             if(Road){Position=Yucheon.Walk(next,Riding,StationVisible);return;}
             if(Vale)
             {

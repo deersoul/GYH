@@ -36,7 +36,7 @@ public sealed partial class FerryGame
             motor.Yaw=motor.Facing=-1;
             RefreshHero();
             yield return end;
-            CaptureScene("willow-trail");
+            CaptureScene("willow-trail");CaptureChart(Region.Willow,"willow");
             motor.Position=new V(-.94f,0,51.58f);
             Interact();
             yield return end;
@@ -160,7 +160,7 @@ public sealed partial class FerryGame
         {
             a="금줄 아래에서 낡은 그물이 꿈틀거린다.";
             b=quests.Flood==FloodStep.Complete?"다시 그물귀가 모여들었어.":"남은 그물귀를 먼저 처리해야겠어.";
-            c="발밑에 붉은 원이 생기면 굴러서 피하자.";
+            c="저 그물 너머에 누가 있는 것 같아.";
             action=quests.Flood==FloodStep.Complete?"그물귀 사냥":"전투 이어가기";
         }
         else if(floodTarget==FloodTarget.Survivor)
@@ -259,7 +259,7 @@ public sealed partial class FerryGame
     {
         if(quests.LedgerOpen)
         {
-            Card(s,20,"메인",quests.StationOpen?FerryQuests.StationTitle:quests.MissingOpen?FerryQuests.MissingTitle:FerryQuests.LedgerTitle,quests.StationOpen?quests.StationStage:quests.MissingOpen?quests.MissingStage:quests.LedgerStage,LedgerGoal(),amber);
+            Card(s,20,"메인",quests.ForgottenOpen?FerryQuests.ForgottenTitle:quests.NamesOpen?FerryQuests.NamesTitle:quests.NightOpen?FerryQuests.NightTitle:quests.FareOpen?FerryQuests.FareTitle:quests.TempleOpen?FerryQuests.TempleTitle:quests.StationOpen?FerryQuests.StationTitle:quests.MissingOpen?FerryQuests.MissingTitle:FerryQuests.LedgerTitle,quests.ForgottenOpen?quests.ForgottenStage:quests.NamesOpen?quests.NamesStage:quests.NightOpen?quests.Night:quests.FareOpen?quests.Fare:quests.TempleOpen?quests.TempleStage:quests.StationOpen?quests.StationStage:quests.MissingOpen?quests.MissingStage:quests.LedgerStage,LedgerGoal(),amber);
             if(OldPier.BeyondBank(motor.Position))Mark(s,OldPier.Launch,1.24f,"버들마을",jade);
         }
         else if(quests.SendOpen)SendMarkers(s);

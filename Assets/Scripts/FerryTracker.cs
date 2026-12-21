@@ -110,11 +110,11 @@ public sealed partial class FerryGame
     {
         // Most layouts have room for three full rows even above combat skills.
         float y=Mathf.Max(8,Mathf.Min(20,sightButton.y-202));
-        QuestStage main=quests.StationOpen?quests.StationStage:quests.MissingOpen?quests.MissingStage:quests.LedgerOpen?quests.LedgerStage:quests.SendOpen?quests.SendStage:quests.PaperOpen?quests.PaperStage:quests.EchoOpen?quests.EchoStage:quests.ShrineOpen?quests.ShrineStage:quests.CanSail?quests.FloodStage:quests.LightsUnlocked?LightStage:quests.GuestUnlocked?quests.Guest:quests.HuntUnlocked?quests.Hunt:quests.Stage(true);
+        QuestStage main=quests.ForgottenOpen?quests.ForgottenStage:quests.NamesOpen?quests.NamesStage:quests.NightOpen?quests.Night:quests.FareOpen?quests.Fare:quests.TempleOpen?quests.TempleStage:quests.StationOpen?quests.StationStage:quests.MissingOpen?quests.MissingStage:quests.LedgerOpen?quests.LedgerStage:quests.SendOpen?quests.SendStage:quests.PaperOpen?quests.PaperStage:quests.EchoOpen?quests.EchoStage:quests.ShrineOpen?quests.ShrineStage:quests.CanSail?quests.FloodStage:quests.LightsUnlocked?LightStage:quests.GuestUnlocked?quests.Guest:quests.HuntUnlocked?quests.Hunt:quests.Stage(true);
         for(int rank=0;rank<4;rank++)
         {
             if(Priority(main)==rank)
-                y=Card(s,y,"메인",quests.StationOpen?FerryQuests.StationTitle:quests.MissingOpen?FerryQuests.MissingTitle:quests.LedgerOpen?FerryQuests.LedgerTitle:quests.SendOpen?FerryQuests.SendTitle:quests.PaperOpen?FerryQuests.PaperTitle:quests.EchoOpen?FerryQuests.EchoTitle:quests.ShrineOpen?FerryQuests.ShrineTitle:quests.CanSail?FerryQuests.FloodTitle:quests.LightsUnlocked?FerryQuests.LightsTitle:quests.GuestUnlocked?FerryQuests.GuestTitle:quests.HuntUnlocked?FerryQuests.HuntTitle:FerryQuests.Name(true,quests.SecondChapter),
+                y=Card(s,y,"메인",quests.ForgottenOpen?FerryQuests.ForgottenTitle:quests.NamesOpen?FerryQuests.NamesTitle:quests.NightOpen?FerryQuests.NightTitle:quests.FareOpen?FerryQuests.FareTitle:quests.TempleOpen?FerryQuests.TempleTitle:quests.StationOpen?FerryQuests.StationTitle:quests.MissingOpen?FerryQuests.MissingTitle:quests.LedgerOpen?FerryQuests.LedgerTitle:quests.SendOpen?FerryQuests.SendTitle:quests.PaperOpen?FerryQuests.PaperTitle:quests.EchoOpen?FerryQuests.EchoTitle:quests.ShrineOpen?FerryQuests.ShrineTitle:quests.CanSail?FerryQuests.FloodTitle:quests.LightsUnlocked?FerryQuests.LightsTitle:quests.GuestUnlocked?FerryQuests.GuestTitle:quests.HuntUnlocked?FerryQuests.HuntTitle:FerryQuests.Name(true,quests.SecondChapter),
                     main,Goal(true),amber);
             if(Priority(quests.Side)==rank)
                 y=Card(s,y,"서브",FerryQuests.Name(false),quests.Side,Goal(false),jade);
@@ -127,7 +127,7 @@ public sealed partial class FerryGame
     float Card(StoryCanvas s,float y,string type,string title,QuestStage stage,string task,Color accent)
     {
         bool done=stage==QuestStage.Complete,ready=stage==QuestStage.Ready,offer=stage==QuestStage.Available;
-        string status=done?"완료":ready?"보상 받기":offer?"수락 가능":"진행 중";
+        string status=done?"완료":ready?(title==FerryQuests.FareTitle?"뱃삯 내기":"보상 받기"):offer?"수락 가능":"진행 중";
         if(done)accent=muted;
         Color state=ready?new Color(.58f,1,.59f):offer?muted:accent;
         Color dark=new Color(.027f,.063f,.09f,.976f);

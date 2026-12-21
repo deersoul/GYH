@@ -385,6 +385,211 @@ static class Check
         Require(center>740 && center<850 && edge>430 && edge<570,"wind and aim");
         Console.WriteLine("PASS: patrols, drops, one coin per arrow, fox once. Center {0}/1000, edge {1}/1000",center,edge);
     }
+    static void CheckFare()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,Flood=FloodStep.Complete,
+                Shrine=ShrineStep.Complete,Echo=EchoStep.Complete,Paper=PaperStep.Complete,Send=SendStep.Complete,
+                Ledger=LedgerStep.Complete,Missing=MissingStep.Complete,Station=StationStep.Complete,
+                Temple=TempleStep.Unseal,LitStones=7,TotalXp=11500,Coins=8};
+            var f=Encounter.TempleFight(q,0,false);
+            V pier=SpiritShore.Mujin+new V(0,0,2);
+            f.Player.Position=pier;
+            Require(!q.AcceptFare(f),"gate still locked");
+            q.Temple=TempleStep.Complete;
+            f=Encounter.TempleFight(q,0,false);
+            Require(!q.AcceptFare(f) && f.Alive==0,"talk at the pier only");
+            f.Player.Position=pier;
+            Require(q.AcceptFare(f) && !q.AcceptFare(f) && f.Alive==5 && !q.PayFare(f),"accept once, no early payment");
+            int pots=q.Potions;
+            foreach(int i in new[]{1,0,4,3,2})
+            {
+                if(f.Mobs[i].Hp==0)continue;
+                f.Player.Position=SpiritShore.Haunts[i]+new V(0,0,1);
+                if(i==1)
+                {
+                    for(int j=0;j<rate*30 && !f.Finished;j++)f.Tick(dt,0,0,false,false,false);
+                    q.Record(f);
+                    Require(f.Health==0 && q.Myeongjeon==0,"no coins on loss");
+                    f=Encounter.TempleFight(q,0,false);
+                    f.Player.Position=SpiritShore.Haunts[i]+new V(0,0,1);
+                }
+                int before=f.Alive;
+                for(int j=0;j<rate*16 && f.Mobs[i].Hp>0 && !f.Finished;j++)f.Tick(dt,0,0,false,false,true,true,true);
+                q.Record(f);q.Record(f);
+                Require(!f.Finished && f.Alive<before && q.Myeongjeon==5-f.Alive && !q.PayFare(f),"kill and record "+rate+" "+i);
+                Require(q.CollectHunt(f,before,new Random(7))==0,"no copper");
+                f=Encounter.TempleFight(q,0,false);
+                Require(f.Alive+q.Myeongjeon==5 && (f.Alive==0 || f.Mobs[i].Hp==0),"no duplicate spawns");
+                f.Player.Position=pier;
+                if(f.Alive>0)Require(!q.PayFare(f),"cannot pay with copper");
+            }
+            Require(q.Fare==QuestStage.Ready && q.Myeongjeon==5 && q.TotalXp==12000,"exact fare");
+            Require(q.PayFare(f) && !q.PayFare(f) && !q.AcceptFare(f) && q.Myeongjeon==0 &&
+                q.Potions==pots+5 && q.TotalXp==13150 && q.Coins==8,"one fare, one reward");
+            Require(q.StartNight(f) && q.Night==QuestStage.Accepted && !q.FinishNight(f,null),"night crossing starts at pier");
+            var voyage=new NightVoyage();
+            int heard=0;
+            for(int j=0;j<rate*25;j++)
+            {
+                voyage.Tick(dt);
+                if(voyage.Call>=0)heard|=1<<voyage.Call;
+            }
+            Require(heard==7 && voyage.Waiting && !q.FinishNight(f,voyage),"decision waits");
+            voyage.Decide(false);
+            for(int j=0;j<rate*10;j++)voyage.Tick(dt);
+            Require(voyage.Waiting && !voyage.Done && !q.InBeyond,"look back loops");
+            voyage.Decide(true);
+            for(int j=0;j<rate*14;j++)
+            {
+                voyage.Tick(dt);
+                if(voyage.Call>=0)heard|=1<<voyage.Call;
+            }
+            Require(heard==15 && q.FinishNight(f,voyage) && !q.FinishNight(f,voyage) && q.InBeyond &&
+                q.Coins==8 && q.TotalXp==13150+FerryQuests.NightXp && q.Potions==pots+5+FerryQuests.NightPotions,"one crossing");
+            f=Encounter.TempleFight(q,0,false);
+            f.Player.Position=NightRiver.Landing;
+            Require(f.Player.Beyond && q.AtNightPier(f),"beyond reload");
+            for(int j=0;j<rate*3;j++)f.Tick(dt,0,1,false,false,false);
+            Require(f.Player.Position.z< -330 && !q.AtNightPier(f),"walk into the netherworld");
+            CheckNames(q,f,rate);
+        }
+        Console.WriteLine("PASS: Mujin, five drops, payment, four calls, both choices, landing and reload at six rates");
+    }
+    static void CheckNames(FerryQuests q,Encounter f,int rate)
+    {
+        int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
+        float dt=1f/rate;
+        for(int j=0;j<rate*5 && !q.NearName(f);j++)f.Tick(dt,0,1,false,false,false);
+        Require(q.AdvanceName(f,NameStep.Offer,-1) && !q.AdvanceName(f,NameStep.Offer,-1),"enter and accept at the second gate");
+        for(int j=0;j<3;j++)
+        {
+            int id=(j+rate)%3;
+            f.Player.Position=StillTown.Plates[id];
+            f.LightLantern(false);
+            Require(!q.AdvanceName(f,NameStep.Search,id),"hidden tablet");
+            f.LightLantern(true);
+            Require(q.AdvanceName(f,NameStep.Search,id) && !q.AdvanceName(f,NameStep.Search,id),"single tablet");
+            f=Encounter.TempleFight(q,0,false);
+            Require(f.Alive==(j==2?1:0),"spawn only on third tablet");
+        }
+        f.Player.Position=StillTown.Square+new V(0,0,2);
+        for(int j=0;j<rate*30 && !f.Finished;j++)f.Tick(dt,0,0,false,false,false);
+        q.Record(f);
+        Require(f.Health==0 && q.Names==NameStep.Shade,"loss keeps tablets");
+        f=Encounter.TempleFight(q,0,false);
+        f.Player.Position=StillTown.Square+new V(0,0,2);
+        bool darkness=false;
+        for(int j=0;j<rate*60 && f.Alive>0 && !f.Finished;j++)
+        {
+            if(f.Shrouded){
+                Require(f.BannerTarget==0 && f.MaximumHp(0)==Encounter.OblivionHp && f.EnemyName(0)=="망각귀","banner during warning");
+                darkness=true;f.LightLantern(true);}
+            bool roll=f.Mobs[0].Warning>0 && f.Mobs[0].Warning<.21f;
+            f.Tick(dt,roll?(f.Player.Position.x>0?-1:1):0,0,false,roll,true,true,true);
+        }
+        q.Record(f);
+        Require(darkness && f.Alive==0 && q.Names==NameStep.Restore && q.TotalXp==xp+Encounter.OblivionXp,"fight and relight "+rate+" hp "+f.Health+" enemy "+f.Mobs[0].Hp);
+        for(int j=2;j>=0;j--)
+        {
+            f=Encounter.TempleFight(q,0,false);
+            f.Player.Position=StillTown.Owners[j];
+            Require(f.Alive==0 && q.AdvanceName(f,NameStep.Restore,j) && !q.AdvanceName(f,NameStep.Restore,j),"one name each");
+        }
+        f.Player.Position=StillTown.Seoyul;
+        Require(q.AdvanceName(f,NameStep.Report,-1) && !q.AdvanceName(f,NameStep.Report,-1) &&
+            q.TotalXp==xp+Encounter.OblivionXp+FerryQuests.NamesXp && q.Potions==pots+FerryQuests.NamesPotions &&
+            q.Coins==coins+FerryQuests.NamesCoins,"one village payout");
+        Require(f.BannerTarget==Encounter.NoEnemy && q.ForgottenOpen && !q.NearForgotten(f),"village unlock and quiet HUD");
+        xp=q.TotalXp;pots=q.Potions;coins=q.Coins;
+        for(int i=0;i<5;i++)
+        {
+            var step=(ForgottenStep)i;
+            f=Encounter.TempleFight(q,0,false);
+            Require(!q.AdvanceForgotten(f,step,2),"no remote memory");
+            f.Player.Position=q.ForgottenTarget;
+            f.LightLantern(false);
+            if(q.AtRecollection)Require(!q.AdvanceForgotten(f,step,2),"invisible memory");
+            f.LightLantern(true);
+            if(step==ForgottenStep.Willow)Require(!q.AdvanceForgotten(f,step,1),"loose knot");
+            Require(q.AdvanceForgotten(f,step,2) && !q.AdvanceForgotten(f,step,2),"one memory at a time");
+        }
+        Require(q.Forgotten==ForgottenStep.Complete && q.TotalXp==xp+FerryQuests.ForgottenXp &&
+            q.Potions==pots+FerryQuests.ForgottenPotions && q.Coins==coins+FerryQuests.ForgottenCoins,"memory payout");
+        Console.WriteLine("PASS: Forgotten Child, lantern, knots and one reward at "+rate);
+        Console.WriteLine("PASS: Nameless Village, three plates, loss, darkness, dodge, return names and reward at "+rate);
+    }
+    static void CheckTemple()
+    {
+        foreach(int rate in new[]{24,30,45,60,90,120})
+        {
+            float dt=1f/rate;
+            var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,Flood=FloodStep.Complete,
+                Shrine=ShrineStep.Complete,Echo=EchoStep.Complete,Paper=PaperStep.Complete,Send=SendStep.Complete,
+                Ledger=LedgerStep.Complete,Missing=MissingStep.Complete,TotalXp=9300};
+            var f=Encounter.ValeFight(q.TotalXp,MistVale.Elder,0,false);
+            f.LightLantern(true);
+            Require(!q.AdvanceTemple(f,TempleStep.Offer),"locked before reunion");
+            q.Station=StationStep.Complete;
+            Require(q.AdvanceTemple(f,TempleStep.Offer) && !q.AdvanceTemple(f,TempleStep.Offer),"accept once");
+            int seen=0;
+            foreach(int i in new[]{2,0,1})
+            {
+                f=Encounter.TempleFight(q,0,false);
+                Require(!q.AdvanceTemple(f,TempleStep.Stones) && !q.NearStation(f),"wrong map/position");
+                f.Player.Position=Ruins.Stones[i]+new V(0,0,1.65f);
+                f.LightLantern(false);
+                Require(!q.AdvanceTemple(f,TempleStep.Stones),"stone in darkness");
+                f.LightLantern(true);
+                seen|=1<<i;
+                Require(q.AdvanceTemple(f,TempleStep.Stones) && !q.AdvanceTemple(f,TempleStep.Stones) && q.LitStones==seen,"stone once");
+            }
+            Require(q.Temple==TempleStep.Challenge && !q.AdvanceTemple(f,TempleStep.Unseal),"closed before boss");
+            f=Encounter.TempleFight(q,0,true);
+            for(int j=0;j<rate*45 && !f.Finished;j++)f.Tick(dt,0,0,false,false,false);
+            q.Record(f);
+            Require(f.Health==0 && q.Temple==TempleStep.Challenge && q.LitStones==7,"defeat keeps stones");
+            f=Encounter.TempleFight(q,0,true);
+            for(int j=0;j<rate*30 && f.SoulBell<=0 && !f.Finished;j++)
+                f.Tick(dt,0,0,false,false,true,true,true);
+            Require(f.SoulBell>0 && !f.LanternLit,"bell snuffs lantern");
+            int health=f.Health,bossHp=f.Mobs[0].Hp;
+            f.Player.Position=f.Refuge;
+            while(f.SoulBell>0 && !f.Finished)f.Tick(dt,0,0,false,false,true,true,true);
+            Require(f.Health==Math.Max(0,health-82) && f.LastHurt==82 && f.Mobs[0].Hp==bossHp,"unlit shelter at "+rate+" health "+health+" to "+f.Health+" boss "+bossHp+" to "+f.Mobs[0].Hp);
+            f=Encounter.TempleFight(q,0,true);
+            for(int j=0;j<90*rate && !f.Finished;j++)
+            {
+                bool bell=f.SoulBell>0;
+                if(bell)f.LightLantern(true);
+                V dir=bell?(f.Refuge-f.Player.Position).Unit.Turn(-f.Player.Yaw):new V();
+                bool move=bell && !f.SafeFromBell;
+                bool roll=!bell && f.Mobs[0].Warning>0 && f.Mobs[0].Warning<.23f && f.Player.Cooldown<=0;
+                int hp=f.Health;
+                f.Tick(dt,move?dir.x:0,move?dir.z:0,false,roll,true,true,true);
+                if(bell && f.SoulBell==0)Require(f.SafeFromBell && hp==f.Health,"protected at chime");
+            }
+            q.Record(f);
+            Require(f.Bells==2 && q.Temple==TempleStep.Unseal && q.TotalXp==9820,"keeper and bell "+rate+" hp "+f.Health);
+            f=Encounter.TempleFight(q,0,false);
+            f.Player.Position=Ruins.Door+new V(0,0,1.63f);
+            f.LightLantern(false);
+            Require(!q.AdvanceTemple(f,TempleStep.Unseal),"sealed without lantern");
+            f.LightLantern(true);
+            int pots=q.Potions,coins=q.Coins;
+            Require(q.AdvanceTemple(f,TempleStep.Unseal) && !q.AdvanceTemple(f,TempleStep.Unseal) &&
+                q.TotalXp==11170 && q.Coins==coins+3 && q.Potions==pots+7,"one gate payout");
+            f=Encounter.TempleFight(q,0,false);
+            f.Player.Position=Ruins.Door+new V(0,0,2);
+            for(int j=0;j<rate*2;j++)f.Tick(dt,0,1,false,false,false);
+            Require(f.Player.GateOpen && f.Player.Position.z< -279 && !f.Finished,"walk past the gate");
+        }
+        Console.WriteLine("PASS: temple lantern, stele order, defeat, bell shelter, retry, opening and reward at six rates");
+    }
     static void CheckStation()
     {
         foreach(int rate in new[]{24,30,45,60,90,120})
@@ -631,6 +836,8 @@ static class Check
             f.Player.Position=new V(22,0,-36);
             for(int j=0;j<rate*3;j++)f.Tick(dt,1,0,false,false,false);
             Require(f.Roaming && f.Pursuers==1,"walk through gate and pull one");
+            Require(f.BannerTarget>=0 && f.Lives(f.BannerTarget) && f.MaximumHp(f.BannerTarget)==Encounter.WildHp &&
+                f.EnemyName(f.BannerTarget)=="물귀","field banner follows active target");
             for(int j=0;j<rate*2;j++)f.Tick(dt,-1,0,false,false,false);
             Require(f.Pursuers==0 && f.FieldKills==0 && f.Mobs[0].Temperament==Encounter.Temper.Watch,"village safe");
             for(int j=0;j<rate*4;j++)f.Tick(dt,1,0,false,false,false);
@@ -644,7 +851,7 @@ static class Check
             f.Tick(dt,0,0,false,false,false);
             f.Player.Position=new V(40,0,-49);
             f.Tick(dt,0,0,false,false,false);
-            Require(f.Pursuers==0,"tether range");
+            Require(f.Pursuers==0 && f.BannerTarget==Encounter.NoEnemy,"tether range and quiet field HUD");
         }
         Console.WriteLine("PASS: sendoff path, fog, family, one reward, attack growth, field aggro, leash, return, respawn at six rates");
     }
@@ -1138,6 +1345,8 @@ static class Check
         CheckLedger();
         CheckMissing();
         CheckStation();
+        CheckTemple();
+        CheckFare();
         CheckTuho();
         CheckLights();
         CheckGuest();

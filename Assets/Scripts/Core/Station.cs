@@ -61,7 +61,7 @@ namespace GYH
         }
         public bool NearStation(Encounter f)
         {
-            return StationOpen && !Across && !f.Finished && !f.Trial && !f.General && f.Player.Vale && f.Pursuers==0 &&
+            return StationOpen && !f.Player.Temple && !Across && !f.Finished && !f.Trial && !f.General && f.Player.Vale && f.Pursuers==0 &&
                 (StationTarget(f)-f.Player.Position).Length<2.45f;
         }
         public bool AdvanceStation(Encounter f,StationStep step)
@@ -149,14 +149,20 @@ namespace GYH
                 Pursuers=1;TickGeneral(dt);
                 if(Finished)return;
             }
+            TickGuards(dt);
+        }
+        void TickGuards(float dt)
+        {
             for(int i=General?1:0;i<Mobs.Length && !Finished;i++)
             {
                 var m=Mobs[i];
                 if(m.Hp==0){m.DeathAge+=dt;continue;}
                 m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
-                V home=General?Yucheon.Ring:Yucheon.Guard(i),d=Player.Position-m.Position;
-                if(m.Temperament==Temper.Watch && d.Length<6.7f)m.Temperament=Temper.Chase;
-                if(!General && (Player.Position-home).Length>11 && m.Temperament==Temper.Chase)
+                V home=General?Yucheon.Ring:FareHunt?SpiritShore.Haunts[i]:Yucheon.Guard(i),d=Player.Position-m.Position;
+                if(m.Temperament==Temper.Watch && d.Length<(FareHunt?4.9f:6.7f))m.Temperament=Temper.Chase;
+                bool retreat=FareHunt?(Player.Position-home).Length>8.3f || Player.Position.z> -277 || Math.Abs(Player.Position.x)<3.35f:
+                    !General && (Player.Position-home).Length>11;
+                if(retreat && m.Temperament==Temper.Chase)
                 {
                     m.Temperament=Temper.Return;m.Warning=0;
                     if(BrandTarget==i)BurnsLeft=0;
@@ -164,7 +170,7 @@ namespace GYH
                 if(m.Temperament==Temper.Return)
                 {
                     m.Position+=(home-m.Position).Unit*Math.Min((home-m.Position).Length,4.2f*dt);
-                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=GuardHp;}
+                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=FareHunt?WandererHp:GuardHp;}
                     continue;
                 }
                 if(m.Temperament!=Temper.Chase)continue;
@@ -175,7 +181,7 @@ namespace GYH
                     if(m.Warning==0)
                     {
                         m.Ready=1.48f;m.Splash=.23f;
-                        if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)ReceiveStrike(General?18:31);
+                        if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)ReceiveStrike(General?18:FareHunt?35:31);
                     }
                 }
                 else

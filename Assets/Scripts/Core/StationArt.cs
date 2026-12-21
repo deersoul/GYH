@@ -17,17 +17,7 @@ namespace GYH
             {
                 V p=new V(Rand(-23,23),0,Rand(-284,-232));
                 if(System.Math.Abs(p.x)<15 && p.z< -235 && p.z> -278)continue;
-                float h=Rand(5,13);
-                material=Fabric.Boundary;
-                V tip=p+Up*h+Right*Rand(-1.1f,1.1f);
-                Tube(p,tip,.124f,.06f,0x234037,6);
-                for(int i=0;i<6;i++)
-                {
-                    V branch=Ring(i*2.1f+j);
-                    V start=p+(tip-p)*(.41f+i*.109f),end=start+branch*1.13f+Up*.53f;
-                    Tube(start,end,.035f,.009f,0x375449,4);
-                    for(int l=0;l<7;l++)Tri(end,end+Ring(l+j)*.56f-Up*.31f,end+branch*.17f+Up*.066f,0x456652);
-                }
+                Bamboo(p,Rand(6,13),j,System.Math.Abs(p.x)<18 && j%3==0);
             }
             for(int i=0;i<395;i++)
             {
@@ -125,17 +115,8 @@ namespace GYH
                 material=Fabric.Wood;
                 Box(Up*(4.06f+.143f*i),15.9f,.16f,4.14f+.42f*i,i%2==0?0x22675c:0xa14a32);
             }
-            material=Fabric.Plain;
-            for(int i=-42;i<=42;i++)
-            for(int d=-1;d<=1;d+=2)
-            {
-                V eave=new V(i*.204f,4.52f+.00058f*i*i,d*3.31f);
-                V ridge=new V(i*.181f,6.4f+.00019f*i*i,0);
-                V mid=(eave+ridge)*.5f-Up*.44f;
-                Tube(eave,mid,.151f,.147f,i%2==0?0x283149:0x404863,7);
-                Tube(mid,ridge,.148f,.138f,Iron,7);
-                Oval(eave,.123f,.129f,.101f,0x6d6976,7,4);
-            }
+            GiwaRoof(Up*4.65f,8.63f,3.31f,1.74f,.883f,56);
+            for(int j=-4;j<=4;j++)Bracket(Right*(j*1.81f)+North*1.54f+Up*3.773f,1.22f);
             for(int s=-1;s<=1;s+=2)
             for(int i=0;i<3;i++)Lamp(new V(s*(2.55f+1.84f*i),3.32f,2.17f),1.12f);
         }

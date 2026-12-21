@@ -8,8 +8,10 @@ namespace GYH
         float Rand(float lo,float hi) { return lo+(float)random.NextDouble()*(hi-lo); }
         const int Timber=0x79543f, Rope=0xbd935c;
 
-        public Ferry(bool bank=false,bool skiff=false,bool willow=false,bool vale=false,bool road=false)
+        public Ferry(bool bank=false,bool skiff=false,bool willow=false,bool vale=false,bool road=false,bool temple=false,bool nightRiver=false)
         {
+            if(nightRiver){NightScenery();return;}
+            if(temple){TempleScenery();return;}
             if(road){StationScenery();return;}
             if(vale){ValeScenery();return;}
             if(skiff){Boat();return;}
@@ -171,7 +173,7 @@ namespace GYH
             }
             Tassel(p+Up*.87f-North*.66f,.71f);
         }
-        void House(V o,int sign)
+        void House(V o,int sign,bool tiled=false)
         {
             V outward=Right*sign;
             material=Fabric.Wood;
@@ -182,6 +184,13 @@ namespace GYH
                 V a=o+North*(i*1.83f-3.66f);
                 Patch(a,a+North*1.83f,a+North*1.83f+Up*2.36f,a+Up*2.36f,0xffbd68,Fabric.Paper);
                 Box(a+Up*1.25f,.2f,2.55f,.18f,Timber);
+                Box(a+Up*.36f+North*.9f,.135f,.55f,1.79f,0x48251d);
+                Box(a+Up*.69f+North*.9f,.163f,.078f,1.82f,0x89452b);
+                Box(a+Up*1.48f+North*.9f+outward*.037f,.08f,1.61f,.071f,0x5c3021);
+                Box(a+Up*2.245f+North*.9f,.13f,.088f,1.82f,0x512822);
+                Box(a+Up*2.242f+outward*.176f,.67f,.116f,.304f,0x8b4930);
+                Box(a+Up*2.142f+outward*.112f,.42f,.114f,.23f,0x59372a);
+                for(int k=1;k<5;k++)Box(a+Up*.37f+North*(k*.36f),.166f,.519f,.032f,0x75442c);
                 Box(a+Up*.17f+outward*.24f+North*.88f,.51f,.22f,1.78f,0x646064);
                 if(i%2==0)
                 {
@@ -198,7 +207,7 @@ namespace GYH
                 V wall=o+North*(s*3.72f);
                 V ridge=o-outward*2+Up*4.04f+North*(s*3.384f);
                 V eave=o-outward*2+Up*2.48f+North*(s*4.23f);
-                for(int j=0;j<8;j++)
+                if(!tiled)for(int j=0;j<8;j++)
                 {
                     V a=eave+outward*(.77f*j-3.08f);
                     V b=a+outward*.775f;
@@ -211,6 +220,11 @@ namespace GYH
                     Patch(a,a-outward*2.09f,a-outward*2.09f+Up*2.41f,a+Up*2.41f,0xf8b050,Fabric.Paper);
                 }
                 Box(wall+Up*1.3f,.25f,2.6f,.22f,Timber);
+            }
+            if(tiled)
+            {
+                GiwaRoof(o-outward*2+Up*2.731f,4.23f,3.12f,1.63f,.52f,30,false,false,true);
+                return;
             }
             for(int s=-1;s<=1;s+=2)
             {

@@ -19,7 +19,7 @@ Shader "GYH/River"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _Atlas, _Bank, _Reflection, _Portrait, _Silks;
-            float _Blink, _Webtoon;
+            float _Blink, _Webtoon, _Fishing;
             float4 _Expression;
             float _MirrorPass;
             float3 _BodyOrigin,_BodyRight,_BodyUp,_BodyNorth;
@@ -28,6 +28,7 @@ Shader "GYH/River"
                 return _BodyRight*p.x+_BodyUp*p.y+_BodyNorth*p.z;
             }
             float3 _Hero, _Lantern, _Ghost, _Face;
+            float4 _ShadeFocus;
             float _Clock, _Tuck, _Sight, _Beacon;
             float4 _Skiff; // xz centre, signed speed, reserved
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; float3 smoothN:TEXCOORD1; };
@@ -40,6 +41,14 @@ Shader "GYH/River"
                 // effects share the shader but already use world coordinates.
                 bool body=i.color.a>.70 && i.color.a<.80;
                 if(body)p=_BodyOrigin+BodyVector(p);
+                if(i.uv.z==37 || i.uv.z==38)
+                {
+                    float phase=_Clock*1.18+p.z*.53+p.x*.31;
+                    float curve=saturate(p.y*.119);
+                    p.xz+=float2(.095,.044)*curve*curve*(sin(phase)+.32*sin(2.39*phase));
+                    if(i.uv.z==38 && i.uv.y>=0)
+                        p.y+=.027*(i.uv.x+i.uv.y)*sin(phase*2.7+p.x*4);
+                }
                 if(i.uv.z==11 || i.uv.z==31)
                 {
                     float wind=sin(_Clock*1.61+p.x*.75+p.z*1.12)+.38*sin(_Clock*3.4+p.z*2.1);
@@ -85,6 +94,13 @@ Shader "GYH/River"
             {
                 if(pos.z< -130)
                 {
+                    if(_Skiff.y < -275)
+                    {
+                        float band=noise(pos.xz*.16+float2(.15,-.063)*_Clock);
+                        float fog=smoothstep(4,24,dist)*(.46+.45*exp(-abs(pos.y-.26)*.72));
+                        float3 haze=lerp(float3(.064,.132,.186),float3(.31,.471,.52),band*.82);
+                        return lerp(rgb*float3(.75,.91,.93),haze,fog);
+                    }
                     float mist=smoothstep(5,32,dist)*(.78+.18*exp(-abs(pos.y)*.57));
                     return lerp(rgb*float3(.79,.86,.96),float3(.112,.19,.244),mist);
                 }
@@ -102,6 +118,22 @@ Shader "GYH/River"
                 float3 rgb=i.tint.rgb;
                 float2 uv=i.uv.xy;
                 int kind=(int)round(i.uv.z);
+                // Fade nearby leaves and suspended offerings without cutting through roof geometry.
+                if(p.z< -339 && _Hero.z< -339 && _MirrorPass<.5 && p.y>.095 &&
+                   abs(unity_ObjectToWorld._m23)<.01 && i.tint.a>.95)
+                {
+                    float gap=distance(_WorldSpaceCameraPos.xyz,_Hero+float3(0,1,0))-dist;
+                    // Include the village willow trunk and hanging stems when they block combat.
+                    bool willow = (kind==11 || kind==12 || kind==15) && abs(p.x+3.29)<4.1 && abs(p.z+359.8)<4.3;
+                    if(willow && _ShadeFocus.w>.5)
+                    {
+                        // The spirit may be farther from the camera than Soha.
+                        float farther = max(gap,distance(_WorldSpaceCameraPos.xyz,_ShadeFocus.xyz)-dist);
+                        clip(hash(floor(i.pos.xy))-smoothstep(-.18,.18,farther));
+                    }
+                    else if(willow || kind==11 || kind==31 || (p.y>3.87 && abs(p.x)<7.9) || p.z> -344)
+                        clip(hash(floor(i.pos.xy)) - smoothstep(.32,1.16,gap));
+                }
                 if(kind==32)clip(dist-3.95);
                 if(_MirrorPass>.5)
                 {
@@ -125,6 +157,27 @@ Shader "GYH/River"
                 }
                 float t=_Clock;
                 float2 q=p.xz;
+                if(kind==37 || kind==38)
+                {
+                    clip(dist-3.95);
+                    float3 lit=float3(.37,.52,.61)+float3(.31,.38,.46)*saturate(n.y*.45+n.x*.48+.57);
+                    if(kind==37)
+                    {
+                        float v=frac(uv.y);
+                        float ring=1-smoothstep(.012,.049,abs(v-.053));
+                        float grain=noise(float2(uv.x*71,uv.y*2.7));
+                        rgb*=.86+.22*grain+.13*sin(uv.x*6.283)-.37*exp(-sq((v-.118)*27));
+                        rgb=lerp(rgb,float3(.57,.616,.357),.73*ring);
+                        rgb+=.085*exp(-sq((uv.x-.676)*23));
+                    }
+                    else if(uv.y>=0)
+                    {
+                        float rib=1-smoothstep(.008,.066,abs(uv.x-uv.y));
+                        rgb*=.67+.34*uv.x+.27*rib;
+                        rgb+=float3(.019,.045,.051)*saturate(n.y);
+                    }
+                    return float4(night(rgb*lit,p,dist),1);
+                }
                 if(kind==19)
                 {
                     float2 flow=q*float2(14,19)+p.y*9+t*3;
@@ -206,11 +259,13 @@ Shader "GYH/River"
                 if(kind==5)
                 {
                     float3 farBank=tex2D(_Bank,float2(1-abs(2*frac(uv.x*.5)-1),uv.y)).rgb;
+                    if(_Skiff.y < -275)return float4(farBank*float3(.28,.37,.52)+float3(.015,.065,.084),1);
                     return float4(farBank*float3(.66,.76,.86)+float3(.015,.042,.07),1);
                 }
                 if(kind==6)
                 {
-                    float2 flow=q*float2(1.9,14);
+                    // At the eastern rail, waves run across the angler's line of sight.
+                    float2 flow=lerp(q,q.yx,_Fishing)*float2(1.9,14);
                     float wave=noise(flow+float2(.9*t,-1.65*t))-.5;
                     float small=noise(flow*3.3+float2(t,2*t))-.5;
                     float r=wave*.8+small*.4;
@@ -225,7 +280,30 @@ Shader "GYH/River"
                     rgb=river*float3(.74,.95,1.1)+float3(.004,.038,.067)+float3(.09,.22,.27)*crest;
                     rgb+=gold*(glint(p,bulb,view,r)*1.1+glint(p,float3(2,1.3,11.65),view,r)*1.9)
                             *(.26+crest*1.8+abs(small));
+                    if(_Fishing>.5)
+                    {
+                        float across=(p.z-1.58)/(p.x-8.85+.001);
+                        float glitter=smoothstep(.15,.43,r);
+                        float moon=exp(-sq((across+.205+.088*r)*6));
+                        float lamps=exp(-sq((abs(across)-.416+.12*r)*9));
+                        rgb=rgb*float3(.38,.48,.51)+float3(.004,.078,.093);
+                        rgb+=float3(.28,.58,.72)*moon*(.08+glitter);
+                        rgb+=float3(1,.58,.18)*lamps*(.048+glitter);
+                        float2 delta=q-float2(13.33,1.58);
+                        rgb+=float3(.013,.104,.087)*_Sight*exp(-dot(delta,delta)*.53);
+                    }
                     rgb*=.48+.52*saturate(max(abs(p.x)-7,abs(p.z)-10)*.79);
+                    if(p.z< -275 && _Skiff.y< -275)
+                    {
+                        float drifting=noise(q*.34+float2(t*.12+t*.03,small*.4));
+                        rgb=lerp(rgb*float3(.51,.73,.66),float3(.41,.58,.61),.36*smoothstep(.42,.89,drifting));
+                        rgb+=float3(.015,.14,.15)*crest;
+                        float2 d=q-_Skiff.xy;
+                        float trail=-d.y*sign(_Skiff.z);
+                        float foam=saturate(1-1.6*abs(abs(d.x)-1.14-max(0,trail)*.18+r*.43));
+                        rgb+=float3(.29,.68,.76)*foam*abs(_Skiff.z)*smoothstep(-3,1,trail)*(1-smoothstep(3,10,trail))*(.33+crest);
+                        rgb+=gold*glint(p,float3(_Skiff.x+1,1.46,_Skiff.y),view,r)*(.52+crest*1.53);
+                    }
                     if(p.z>9)
                     {
                         float2 d=q-_Skiff.xy;
@@ -423,6 +501,42 @@ Shader "GYH/River"
                     if(kind==23) light+=float3(.093,.179,.234);
                     if(kind==24) light+=float3(.41,.15,.14);
                     return float4(rgb*light+(.096*shine+.148*rim)*float3(1,.84,.67),1);
+                }
+                if(kind==34)
+                {
+                    // Tile lap, clay grain and the dark joints either side of the half-round cap.
+                    float u=uv.x, v=uv.y;
+                    float grain=noise(p.xz*35+p.y*17);
+                    float edge=abs(frac(v+.5)-.5);
+                    float mist=saturate(1-fwidth(v)*1.46);
+                    float course=1-mist*(.46*(1-smoothstep(.021,.084,edge))-.21*exp(-sq((frac(v)-.087)*29)));
+                    float crown=1-sq(2*frac(u)-1);
+                    float profile=u<=1?.48+.51*crown:.54+.48*crown+.16*exp(-sq((u-1.57)*6));
+                    if(v<0)profile=.51+.33*smoothstep(-1,-.87,v)+.23*exp(-sq((v+.78)*17));
+                    rgb*=course*profile*(.68+.31*grain+.17*noise(p.xz*6+p.y));
+                    rgb+=float3(.039,.047,.054)*crown*moon;
+                    return float4(night(rgb*(light*float3(.86,.83,.74)+.091),p,dist),1);
+                }
+                if(kind==35)
+                {
+                    float d=length(uv);
+                    clip(1-d);
+                    float2 v=uv/max(d,.001);
+                    float flower=8*sq(2*sq(v.x)-1)*sq(v.x)*sq(v.y);
+                    float relief=exp(-sq((d-.83)*24))+.68*exp(-sq((d-.23)*35))
+                        +.81*exp(-sq((d-.4-.24*flower)*13))+.61*exp(-d*12);
+                    rgb*=.35+.53*relief+.17*uv.y+.15*noise(p.xy*98);
+                    return float4(night(rgb*(light+.22),p,dist),1);
+                }
+                if(kind==36)
+                {
+                    float h=abs(uv.y-.5)*2;
+                    float wave=abs(h-.37-.24*cos(6.283*uv.x));
+                    float pat=1-smoothstep(.062,.091,wave);
+                    rgb=lerp(rgb,float3(.67,.258,.16),smoothstep(.54,.61,h));
+                    rgb=lerp(rgb,float3(.95,.73,.39),max(.75*pat,1-smoothstep(.032,.067,abs(h-.79))));
+                    rgb*=.51+.33*noise(p.xz*14+p.y*54)+.072*sin(uv.y*77);
+                    return float4(night(rgb*(light+.14),p,dist),1);
                 }
                 float2 planar=abs(n.y)>.72?q:float2(abs(n.x)>abs(n.z)?p.z:p.x,p.y);
                 if(kind==4)

@@ -1,4 +1,4 @@
-"""Render the two original quest cues with the Python standard library."""
+"""Render the original quest cues with the Python standard library."""
 import math
 import random
 import wave
@@ -38,6 +38,9 @@ def render(name, length, notes, peak):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    render("TempleBell", 3.8, [(0, 146.83, .84, 1.61), (.002, 147.62, .54, 1.36),
+                              (0, 313.5, .37, 1.12), (.007, 417.1, .24, .97),
+                              (0, 693.4, .29, .49), (0, 94.1, .65, .09)], .77)
     render("QuestAccept", .64, [(0, 440, .94, .102), (.104, 659.25, .8, .145)], .54)
     render("QuestComplete", 1.38, [(0, 293.66, .85, .28), (.037, 440, .68, .18),
                                   (.127, 587.33, .76, .21), (.235, 880, .59, .22),

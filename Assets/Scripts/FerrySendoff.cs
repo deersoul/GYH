@@ -26,7 +26,7 @@ public sealed partial class FerryGame
             new Speech(HeroName,"작은 저고리에 바늘이 꽂혀 있어. 소매를 달다 말았구나."),
             new Speech(MotherName,"저 집에 아직 사람이 있어요! 이쪽으로 줄 좀 던져 주세요!"),
             new Speech(HeroName,"사람들을 구하러 물에 뛰어드셨구나.","뭔가 강 밑에서 혼들을 붙잡고 있어. 저 소용돌이야!")},
-        new[]{new Speech(HeroName,"물살귀가 아직 여기 있어.","안개가 끼면 등불을 다시 켜서 본체를 찾아야 해.")},
+        new[]{new Speech(HeroName,"물살귀가 아직 여기 있어.","저 안개 속에서 사람들 목소리가 들려.")},
         new[]{
             new Speech(MotherName,"우리 애들은요? 여울이랑 산이, 둘 다 무사한가요?"),
             new Speech(HeroName,"네. 사당에서 둘이 손을 꼭 잡고 있었어요.","지금은 다래 씨랑 같이 지내요."),
@@ -167,10 +167,5 @@ public sealed partial class FerryGame
         Tell("물살귀를 물리쳤어요. 아이들 엄마가 나타났어요.");
         return true;
     }
-    string SurgeHint()
-    {
-        if(fight.Mist && !fight.LanternLit)return "안개 속에 숨었어요! 등불을 다시 켜세요.";
-        if(fight.Mobs[0].Warning>0)return fight.Jet?"물줄기! 옆으로 피하세요.":"소용돌이! 붉은 원 밖으로 구르세요.";
-        return fight.Alive>1?"소환된 물귀를 금련진으로 공격하세요.":"안개가 끼면 등불을 다시 켜세요.";
-    }
+
 }

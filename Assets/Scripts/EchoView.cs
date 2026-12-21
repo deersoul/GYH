@@ -3,9 +3,8 @@ using GYH;
 
 public sealed partial class FerryGame
 {
-    readonly Mesh[] echoMeshes=new Mesh[4];
-    readonly Transform[] echoes=new Transform[2],masks=new Transform[3];
-    readonly Material[] veil=new Material[3];
+    readonly Mesh[] echoMeshes=new Mesh[2];
+    readonly Transform[] echoes=new Transform[2],afterVoices=new Transform[2];
     Transform windBell,mantle;
     AudioClip call,answer;
     Transform EchoPiece(EchoArt.Part part)
@@ -19,7 +18,6 @@ public sealed partial class FerryGame
     void ReleaseEcho()
     {
         foreach(var mesh in echoMeshes)Destroy(mesh);
-        foreach(var mat in veil)Destroy(mat);
         Destroy(call);Destroy(answer);
     }
     static AudioClip EchoNotes(bool falseVoice)
@@ -58,7 +56,7 @@ public sealed partial class FerryGame
         {
             if(echoTarget==EchoPoint.Darae)return World(FerryQuests.Survivor)+Vector3.up*1.59f;
             if(echoTarget==EchoPoint.Chime)return bellPoint-Vector3.up*.13f;
-            if(quests.Echo==EchoStep.Battle)return World(Hill.Ground(0,76.48f))+Vector3.up*1.59f;
+            if(quests.Echo==EchoStep.Battle)return World(Hill.Ground(0,76.48f))+Vector3.up*2.12f;
             return World(echoTarget==EchoPoint.West?Hill.West:Hill.East)+Vector3.up*1.53f;
         }
     }
@@ -72,7 +70,7 @@ public sealed partial class FerryGame
         }
         else
         {
-            float z=quests.Echo==EchoStep.Battle?4.76f:echoTarget==EchoPoint.Chime?2.65f:3.26f;
+            float z=quests.Echo==EchoStep.Battle?3.14f:echoTarget==EchoPoint.Chime?2.65f:3.26f;
             cam.transform.position=EchoFocus+new Vector3(.08f,.01f,-z);
             cam.transform.LookAt(EchoFocus+new Vector3(z*.256f,-.12f,0));
         }
@@ -107,49 +105,32 @@ public sealed partial class FerryGame
         bool boss=active && (fight.EchoFight || (EchoTalk && echoTarget==EchoPoint.West && quests.Echo==EchoStep.Battle));
         if(boss && !mantle)
         {
-            mantle=EchoPiece(EchoArt.Part.Mantle);
-            masks[0]=EchoPiece(EchoArt.Part.Face);
-            var shader=Resources.Load<Shader>("EchoVeil");
-            for(int i=0;i<3;i++)veil[i]=new Material(shader);
-            veil[0].SetFloat("_Body",1);
-            veil[0].renderQueue=2490;
-            veil[2].renderQueue=3000;
-            mantle.GetComponent<MeshRenderer>().sharedMaterial=veil[0];
-            masks[0].GetComponent<MeshRenderer>().sharedMaterial=veil[1];
-            for(int i=1;i<3;i++)
-            {
-                masks[i]=Instantiate(masks[0],transform);
-                masks[i].GetComponent<MeshRenderer>().sharedMaterial=veil[2];
-            }
+            mantle=SpiritFigure(transform,Apparition.Echo,out echoGhostInk);
+            mantle.localScale=Vector3.one*1.38f;
+            afterVoices[0]=SpiritFigure(transform,Apparition.Afterimage,out echoTraceInk);
+            afterVoices[0].localScale=Vector3.one*1.22f;
+            afterVoices[1]=Instantiate(afterVoices[0],transform);
         }
         if(!mantle)return;
         var m=fight.EchoFight?fight.Mobs[0]:null;
         float wind=m!=null && m.Warning>0?1-m.Warning/fight.WindupTime:0;
         DisplayHill(mantle.gameObject,boss);
-        for(int i=0;i<3;i++)DisplayHill(masks[i].gameObject,boss && (i==0 || wind>.04f));
+        foreach(var voice in afterVoices)DisplayHill(voice.gameObject,boss && wind>.04f);
         if(!boss)return;
-        float recoil=m==null?0:m.Flash;
         Vector3 pos=World(m==null?Hill.Ground(0,76.48f):m.Position);
         Vector3 d=m==null?Vector3.back:World(motor.Position)-pos;
         d.y=0;
         Quaternion facing=d.sqrMagnitude>.001f?Quaternion.LookRotation(d):Quaternion.identity;
-        Vector3 center=pos+Vector3.up*(.065f*Mathf.Sin(t*2.3f)+wind*.13f);
+        Vector3 center=pos+Vector3.up*(.094f+.05f*Mathf.Sin(t*2.3f)+wind*.11f);
         mantle.SetPositionAndRotation(center,facing);
-        Quaternion tilt=Quaternion.Euler(-wind*14-recoil*65,Mathf.Sin(t)*6,5+Mathf.Sin(t*1.5f)*4-wind*9);
-        masks[0].SetPositionAndRotation(center+facing*new Vector3(0,2.133f,.057f),facing*tilt);
-        for(int i=0;i<3;i++)
-        {
-            veil[i].SetFloat("_Clock",t);
-            veil[i].SetFloat("_Warn",wind);
-            veil[i].SetFloat("_Hurt",recoil*6);
-        }
+        RitualPose(echoGhostInk,wind,m==null?0:m.Splash/.23f,m==null?0:m.Flash);
         if(wind<=.04f)return;
-        veil[2].SetFloat("_Copy",Mathf.Lerp(.96f,.20f,Mathf.SmoothStep(0,1,wind*2)));
-        for(int i=1;i<3;i++)
+        RitualPose(echoTraceInk,wind,0,0);
+        for(int j=0;j<2;j++)
         {
-            int s=i==1?-1:1;
-            masks[i].SetPositionAndRotation(center+facing*new Vector3(s*(.38f+.77f*wind),2.194f+.116f*s,-.18f),
-                facing*Quaternion.Euler(-wind*12,s*32,-s*15));
+            int s=j==0?-1:1;
+            afterVoices[j].SetPositionAndRotation(center+facing*new Vector3(s*(.36f+.72f*wind),.24f+.11f*s,-.34f),
+                facing*Quaternion.Euler(4,s*24,-s*9));
         }
     }
 }

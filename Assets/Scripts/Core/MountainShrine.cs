@@ -86,12 +86,6 @@ namespace GYH
             Tube(p+Up*1.9f,p+Up*2.19f,.63f,.158f,0xa3a498);
             Oval(p+Up*2.26f,.12f,.18f,.12f,0xbfb196);
         }
-        static V Tile(V basePoint,float x,float t,int s)
-        {
-            float edge=x/5.96f;
-            float curl=edge*edge*edge*edge;
-            return basePoint+new V(x,4.02f+1.92f*(1-t)*(1-t)+curl*(.19f+.65f*t),2.73f+s*t*(3.83f+.54f*curl));
-        }
         void Hall(V p)
         {
             material=Fabric.Granite;
@@ -118,26 +112,8 @@ namespace GYH
                 if(Math.Abs(j)==3)Lamp(a+new V(-j*.236f,2.78f,-.38f),.78f);
             }
             for(int k=0;k<4;k++)Box(p+new V(0,3.52f+k*.14f,2.5f),9.87f,.154f,6.41f,k%2==0?0x29645a:0xca562e);
-            for(int s=-1;s<=1;s+=2)
-            {
-                for(int j=-26;j<26;j++)
-                {
-                    float x=j*.229f;
-                    material=Fabric.Plain;
-                    for(int k=0;k<6;k++)
-                    {
-                        float t=k/6f,u=(k+1)/6f;
-                        V a=Tile(p,x,t,s),b=Tile(p,x,u,s);
-                        Quad(a,b,Tile(p,x+.23f,u,s),Tile(p,x+.23f,t,s),0x253142);
-                        Tube(a,b,.056f,.056f,0x657283,5);
-                    }
-                    V end=Tile(p,x,1,s);
-                    Tube(end,end+North*(s*.08f),.089f,.086f,0x98a9ab,8);
-                    Box(end-Up*.16f,.24f,.19f,.29f,j%3==0?0xbf5930:0x327668);
-                }
-            }
-            for(int j=-26;j<26;j++)
-                Tube(Tile(p,j*.229f,0,1),Tile(p,(j+1)*.229f,0,1),.17f,.17f,0x8595a6);
+            GiwaRoof(p+new V(0,4.175f,2.73f),5.96f,3.88f,1.8f,.799f,42);
+
         }
     }
 }

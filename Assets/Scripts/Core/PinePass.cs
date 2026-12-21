@@ -7,7 +7,9 @@ namespace GYH
         {
             if(lit)
             {
-                Lamp(FerryQuests.BlueShrine+Up*1.56f+North*.18f,.77f);
+                Lamp(FerryQuests.BlueShrine+Up*1.831f-North*.121f,.454f);
+                material=Fabric.Metal;
+                Tube(FerryQuests.BlueShrine+Up*2.157f-North*.121f,FerryQuests.BlueShrine+Up*2.215f-North*.121f,.015f,.015f,0xae7a45,8);
                 return;
             }
             material=Fabric.Light;
@@ -67,12 +69,19 @@ namespace GYH
         void Shrine(V p,int color)
         {
             material=Fabric.Granite;
-            Box(p+Up*.18f,3.16f,.36f,2.09f,0x918879);
+            Box(p+Up*.166f,3.1f,.305f,2.06f,0x635e54);
+            for(int i=-2;i<=2;i++)
+            {
+                Box(p+Up*.314f+Right*(i*.639f),.633f,.093f,2.133f,i%2==0?0x958a74:0x817d71);
+                Box(p+Up*.159f+Right*(i*.611f)+North*1.023f,.604f,.211f,.042f,0x706c61);
+            }
             Box(p+North*1.15f+Up*.09f,1.78f,.18f,.58f,0x827972);
             material=Fabric.Wood;
             Box(p+Up*1.28f-North*.53f,2.59f,1.95f,.23f,0x713829);
             Box(p+Up*.76f,2.49f,.28f,1.39f,0x653b30);
             Box(p+Up*2.32f,3.38f,.28f,2.22f,0x277268);
+            Box(p+Up*.91f,2.57f,.056f,1.43f,0x86432c);
+            Box(p+Up*.794f+North*.703f,2.46f,.022f,.024f,0xb78348);
             for(int s=-1;s<=1;s+=2)
             {
                 V post=p+Right*(s*1.18f)+North*.73f;
@@ -81,19 +90,27 @@ namespace GYH
                 material=Fabric.Ribbon;
                 Box(post+Up*1.83f+North*.15f,.46f,1.38f,.032f,color);
                 Box(post+Up*1.46f+North*.17f,.42f,.038f,.028f,0xffdf87);
-                Lamp(p+Right*(s*.78f)+Up*1.22f+North*.48f,.42f);
-                for(int i=-10;i<=10;i++)
-                {
-                    V a=p+Right*(i*.174f)+North*(1.41f*s)+Up*(2.46f+.0034f*i*i);
-                    V b=p+Right*(i*.135f)+Up*(3.46f+.001f*i*i);
-                    material=Fabric.Plain;
-                    Tube(a,b,.126f,.11f,i%2==0?0x273b54:0x435877,6);
-                    Oval(a,.105f,.105f,.062f,0x9a956b,6,3);
-                }
+                for(int k=0;k<2;k++)Box(post+Up*1.81f+Right*((k-.5f)*.406f)+North*.17f,.012f,1.33f,.013f,0xcd9047);
+                Bracket(post+Up*2.023f,.86f);
+                material=Fabric.Granite;
+                Tube(post+Up*.33f,post+Up*.51f,.182f,.159f,0x80776a,10);
+                material=Fabric.Wood;
+                Tube(post+Up*.51f,post+Up*.562f,.14f,.14f,0x51312a,10);
+                Box(post+Up*2.02f+North*.16f,.535f,.069f,.074f,0xc68a50);
+                for(int k=0;k<2;k++)
+                    Box(post+Up*(1.56f+.49f*k)+North*.171f,.435f,.018f,.018f,0xc79559);
             }
-            Tube(p-Right*1.74f+Up*3.56f,p+Right*1.74f+Up*3.56f,.143f,.143f,0x243040);
-            material=Fabric.Metal;
-            Tube(p+Up*.91f,p+Up*1.14f,.21f,.32f,0xba7d3b);
+            V beam=p+North*1.116f+Up*2.305f;
+            Patch(beam-Right*1.69f-Up*.123f,beam+Right*1.69f-Up*.123f,beam+Right*1.69f+Up*.123f,
+                  beam-Right*1.69f+Up*.123f,0x348679,Fabric.Dancheong,0,0,12,1);
+            material=Fabric.Wood;
+            for(int k=0;k<=2;k++)
+                Box(p+Up*(2.168f+k*.134f)+North*1.129f,3.43f,.033f,.043f,k==1?0x7d3a25:0xab7643);
+            for(int k=-7;k<=7;k++)
+                Box(p+Right*(k*.153f)+Up*1.54f-North*.392f,.032f,1.25f,.034f,0x462824);
+            for(int k=0;k<5;k++)
+                Box(p+Up*(1.06f+k*.267f)-North*.38f,2.39f,.04f,.05f,0x4f2e23);
+            GiwaRoof(p+Up*2.514f,1.86f,1.41f,.984f,.308f,16);
         }
     }
 }

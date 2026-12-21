@@ -167,7 +167,7 @@ public sealed partial class FerryGame
                 s.Text(395,318,19,"블로그",amber);
                 s.Text(500,318,20,"https://blog.naver.com/deersoul6662",paper);
                 s.Box(new Rect(374,350,532,1),new Color(1,.79f,.44f,.33f));
-                s.Text(640,375,18,"종이배의 왈츠   ·   음원 발췌 및 편곡",amber,true);
+                s.Text(640,375,18,"강에 두고 온 말   ·   음원 발췌 및 편곡",amber,true);
                 s.Text(640,402,16,"해금   국립국악원 (2022)   서도민요 006·007, 정악 009   공공누리 제1유형",paper,true);
                 s.Text(640,428,16,"피아노   Salamander Grand Piano v3   ·   Alexander Holm   ·   CC BY 3.0",paper,true);
                 FrontButton(s,dismiss,"돌아가기",false);

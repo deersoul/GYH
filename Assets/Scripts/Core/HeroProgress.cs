@@ -46,6 +46,9 @@ namespace GYH
 
         void RewardKill(int id)
         {
+            if(Oblivion){GrantExperience(OblivionXp);return;}
+            if(FareHunt){GrantExperience(WandererXp);return;}
+            if(Gatekeeper){GrantExperience(520);return;}
             if(General){if(id==0)GrantExperience(450);return;}
             if(Player.Road){GrantExperience(85);return;}
             if(Trial){if(id==0)GrantExperience(WardenXp);return;}

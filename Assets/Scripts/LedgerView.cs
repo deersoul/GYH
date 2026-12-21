@@ -22,7 +22,8 @@ public sealed partial class FerryGame
         valeRoot=new GameObject("안개골");
         valeRoot.transform.SetParent(transform,false);
         ValeObject("대숲과 서낭당",new Ferry(vale:true));
-        for(int i=0;i<props.Length;i++)if(i!=9)
+        AddCenser(valeRoot.transform,MistVale.Shrine-new V(0,0,1.26f));
+        for(int i=0;i<props.Length;i++)if(i!=9 && i!=4)
             props[i]=ValeObject("안개골 소품 "+i,new ValeProp(i));
         ValeObject("어린 소하의 한복",new ShrineProps(ShrineProps.Piece.Older)).SetParent(props[12],false);
         youngFace=hostHead.Child(props[12],false);
@@ -31,6 +32,7 @@ public sealed partial class FerryGame
             youngFeet[k]=ValeObject("어린 소하의 발 "+k,new ShrineProps(ShrineProps.Piece.Foot));
             youngFeet[k].SetParent(props[12],false);
         }
+        props[4]=SpiritFigure(valeRoot.transform,Apparition.Judge,out judgeInk);
         for(int i=0;i<2;i++)copies[i]=Instantiate(props[4],valeRoot.transform);
         elderBody=InnkeeperBody.Create(valeRoot.transform,World(MistVale.Elder));
         elderBody.transform.rotation=Quaternion.identity;
@@ -43,8 +45,8 @@ public sealed partial class FerryGame
     }
     void PoseElder(float t,float dt)
     {
-        if(!motor.Vale || motor.Road || !elderBody)return;
-        bool talk=StationTalk && stationLines[verse].who=="월령" || LedgerTalk && LedgerLines[verse].who=="월령" || MissingTalk && missingLines[verse].who=="월령";
+        if(!motor.Vale || motor.Temple || motor.Road || !elderBody)return;
+        bool talk=TempleTalk && templeScene==TempleStep.Offer && templeLines[verse].who=="월령" || StationTalk && stationLines[verse].who=="월령" || LedgerTalk && LedgerLines[verse].who=="월령" || MissingTalk && missingLines[verse].who=="월령";
         PoseResidents(t,dt);
         bool close=(motor.Position-MistVale.Elder).Length<14;
         elderBody.Pose(t,pageTime,talk,talk,false,dt,close);
@@ -60,16 +62,16 @@ public sealed partial class FerryGame
     bool WardenAppears=>LedgerTalk && reading==LedgerStep.Shard && verse>=2;
     void SyncVale()
     {
-        if(!motor.Vale || motor.Road){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
+        if(!motor.Vale || motor.Temple || motor.Road){if(valeRoot && valeRoot.activeSelf)valeRoot.SetActive(false);return;}
         if(!valeRoot)BuildVale();
         if(!valeRoot.activeSelf)valeRoot.SetActive(true);
         bool lit=fight.LanternLit && !fight.Trial && !WardenAppears;
-        bool field=!fight.Trial && !LedgerTalk && !MissingTalk && !StationTalk;
+        bool field=!fight.Trial && !LedgerTalk && !MissingTalk && !StationTalk && !TempleTalk;
         Vector3 hero=World(motor.Position);
         float t=fight.Time;
         elderBody.gameObject.SetActive(lit);
         elderFace.gameObject.SetActive(lit);
-        props[6].gameObject.SetActive(lit && (quests.StationOpen && quests.Station==StationStep.Offer || !quests.MissingOpen || quests.Missing==MissingStep.Offer || quests.Missing==MissingStep.Report));
+        props[6].gameObject.SetActive(lit && (quests.TempleOpen && quests.Temple==TempleStep.Offer || quests.StationOpen && quests.Station==StationStep.Offer || !quests.MissingOpen || quests.Missing==MissingStep.Offer || quests.Missing==MissingStep.Report));
         SyncMissing(lit,field);
         props[7].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Ribbon && !Flashback);
         props[8].gameObject.SetActive(lit && quests.Ledger==LedgerStep.Stocking && fight.Mobs[0].Hp==0 && !Flashback);
@@ -101,14 +103,17 @@ public sealed partial class FerryGame
             Vector3 center=World(WardenAppears?MistVale.Shrine:fight.Mobs[0].Position);
             Vector3 viewer=WardenAppears?center+Vector3.forward:hero;
             float rise=WardenAppears && verse==2?Mathf.Clamp01(pageTime):1;
-            FaceVale(props[4],center+Vector3.up*(.13f*Mathf.Sin(t*2)+.21f-3.6f*(1-rise)),viewer,1.42f);
+            FaceVale(props[4],center+Vector3.up*(.13f*Mathf.Sin(t*2)+.21f-3.6f*(1-rise)),viewer,1.54f);
+            var mob=fight.Trial?fight.Mobs[0]:null;
+            float wind=mob!=null && mob.Warning>0?1-mob.Warning/fight.WindupTime:0;
+            RitualPose(judgeInk,wind,mob==null?0:mob.Splash/.26f,mob==null?0:mob.Flash,fight.Sealed?1:0);
         }
         for(int j=0;j<2;j++)
         {
             copies[j].gameObject.SetActive(fight.Trial && fight.Mirage>0);
             if(!copies[j].gameObject.activeSelf)continue;
             Vector3 p=World(MistVale.Court)+new Vector3(j==0?0:(fight.Mobs[0].Position.x>0?-3:3),.21f+.13f*Mathf.Sin(t*2),j==0?-3:-1);
-            FaceVale(copies[j],p,hero,fight.LanternLit?.85f:1.42f);
+            FaceVale(copies[j],p,hero,fight.LanternLit?.93f:1.54f);
         }
         props[12].gameObject.SetActive(Flashback);
         props[13].gameObject.SetActive(Flashback && reading==LedgerStep.Shard);
@@ -141,8 +146,8 @@ public sealed partial class FerryGame
         }
         else if(WardenAppears)
         {
-            focus=World(MistVale.Shrine)+Vector3.up*1.91f;
-            offset=new Vector3(-2.09f,-.22f,7.51f);
+            focus=World(MistVale.Shrine)+Vector3.up*2.32f;
+            offset=new Vector3(-.69f,.13f,4.29f);
         }
         else if(reading>=LedgerStep.Ribbon && reading<=LedgerStep.Trial)
         {

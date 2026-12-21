@@ -4,11 +4,11 @@ using System.Runtime.CompilerServices;
 namespace GYH
 {
     // Triangle soup with per-face shading. Reuse the buffer for the animated model.
-    public class Shapes
+    public partial class Shapes
     {
         public V[] Points=new V[4096];
         public V[] Surface=new V[4096];
-        protected enum Fabric { Plain, Deck, Skirt, Paper, Straw, Shore, Water, Light, Silk, Spirit, Effect, Leaf, Wood, Skin, Hair, Ribbon, Metal, Flame, Pot, Wave, Portrait, Ivory, Locks, Jade, Crimson, Neck, Nail, Filament, Ear, Meadow, Granite, Pine, Boundary, ChildSilk }
+        protected enum Fabric { Plain, Deck, Skirt, Paper, Straw, Shore, Water, Light, Silk, Spirit, Effect, Leaf, Wood, Skin, Hair, Ribbon, Metal, Flame, Pot, Wave, Portrait, Ivory, Locks, Jade, Crimson, Neck, Nail, Filament, Ear, Meadow, Granite, Pine, Boundary, ChildSilk, Giwa, EndTile, Dancheong, Bamboo, BambooLeaf }
         protected Fabric material;
         public int[] Colors=new int[4096];
         public int Count;

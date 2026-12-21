@@ -22,7 +22,7 @@ public sealed partial class FerryGame
             {
                 motor.Position=Yucheon.Totems[i]+new V(0,0,1.38f);
                 RefreshHero();
-                if(i==0){yield return end;CaptureScene("station-seal");}
+                if(i==0){yield return end;CaptureScene("station-seal");CaptureChart(Region.Road,"road");}
                 Interact();
                 if(fight.Alive!=2){StationError("guard "+i);yield break;}
                 for(int j=0;j<600 && !fight.Finished && fight.Alive>0;j++)

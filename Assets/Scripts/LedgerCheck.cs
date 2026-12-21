@@ -22,6 +22,43 @@ public sealed partial class FerryGame
             fight.LightLantern(true);
             motor.Yaw=-2.32f;
             RefreshHero();yield return end;CaptureScene("vale");
+            CaptureChart(Region.Vale,"vale",3);
+            var view=cam.transform;
+            view.position=World(MistVale.Shrine)+new Vector3(3.3f,2.02f,6.23f);
+            view.LookAt(World(MistVale.Shrine)+new Vector3(0,2.02f,-1.19f));
+            cam.fieldOfView=34;
+            CaptureScene("shrine-roof");
+            bool oldPortrait=portrait;
+            portrait=true;
+            var offering=CenserPosition(MistVale.Shrine-new V(0,0,1.26f));
+            view.position=offering+new Vector3(-.24f,.734f,1.744f);
+            view.LookAt(offering+Vector3.up*.412f);
+            cam.fieldOfView=33;
+            CaptureScene("incense");
+            view.position=offering+new Vector3(.561f,.569f,2.24f);
+            view.LookAt(offering+Vector3.up*.461f);
+            CaptureScene("incense-side");
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhIncenseReel")>=0)
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(Application.dataPath,"..","GYH-censer-reel"));
+                int previousRate=Time.captureFramerate;
+                try
+                {
+                    Time.captureFramerate=30;
+                    for(int i=0;i<180;i++)
+                    {
+                        yield return end;
+                        float u=.5f-.5f*Mathf.Cos(i*Mathf.PI/179);
+                        view.position=offering+new Vector3(Mathf.Lerp(.561f,-.245f,u),Mathf.Lerp(.569f,.734f,u),Mathf.Lerp(2.24f,1.89f,u));
+                        view.LookAt(offering+Vector3.up*Mathf.Lerp(.461f,.453f,u));
+                        cam.fieldOfView=33;
+                        CaptureScene("censer-reel/frame-"+i.ToString("D3"),true);
+                    }
+                }
+                finally { Time.captureFramerate=previousRate; }
+            }
+            portrait=oldPortrait;
+            RefreshHero();
             for(int part=1;part<=4;part++)
             {
                 motor.Position=quests.LedgerTarget+new V(0,0,1.61f);

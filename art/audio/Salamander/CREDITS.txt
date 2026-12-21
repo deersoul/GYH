@@ -3,7 +3,7 @@
   https://github.com/sfzinstruments/SalamanderGrandPiano
   Tone.js 배포본  https://github.com/Tonejs/audio/tree/master/salamander
   Creative Commons Attribution 3.0  https://creativecommons.org/licenses/by/3.0/
-  〈종이배의 왈츠〉에 그랜드피아노 단음 녹음을 사용했습니다.
+  〈강에 두고 온 말〉에 그랜드피아노 단음 녹음을 사용했습니다.
   음높이, 음량, 음색과 페달 여운을 조절하고 잔향을 더해 다른 악기와 섞었습니다.
 
 해금 음원 출처

@@ -41,7 +41,7 @@ public sealed partial class FerryGame
             new Speech("명부지기","윤소하. 죽은 자가 어찌 산 자의 땅을 걷고 있느냐."),
             new Speech(HeroName,"당신은 그날 무슨 일이 있었는지 알고 있어?"),
             new Speech("명부지기","네게 허락된 시간은 이미 끝났다.")},
-        new[]{new Speech(HeroName,"분신이 나타나면 등불을 켜자.","사망 선고가 시작되면 금빛 부적부터 깨야 해.")},
+        new[]{new Speech(HeroName,"내 시간이 끝났다고?","그럼 그날 날 살려 준 사람은 누구야?")},
         new[]{
             new Speech("월령","다 기억이 났니?","그날 강에서 건져 낸 넌 이미 숨이 멎어 있었어."),
             new Speech(HeroName,"그럼… 지금 여기 있는 저는 뭔데요?"),
@@ -58,6 +58,7 @@ public sealed partial class FerryGame
     bool Flashback=>LedgerTalk && verse==1 && reading>=LedgerStep.Ribbon && reading<=LedgerStep.Shard;
     string LedgerGoal()
     {
+        if(quests.TempleOpen)return TempleGoal();
         if(quests.StationOpen)return StationGoal();
         if(quests.MissingOpen)return MissingGoal();
         if(quests.Across)return OldPier.BeyondBank(motor.Position)?"물길을 따라 버들마을로 돌아가기":"선착장에서 배 타고 주막으로";
@@ -79,7 +80,7 @@ public sealed partial class FerryGame
     void EnterVale(bool trial,bool retry=false)
     {
         bool lit=fight.LanternLit;
-        quests.OnRoad=false;quests.InVale=true;
+        quests.InTemple=quests.OnRoad=false;quests.InVale=true;
         village=true;
         inspectKeeper=portrait=false;
         V at=trial?MistVale.Court+new V(0,0,3.2f):MistVale.Exit-new V(0,0,3);
@@ -91,7 +92,7 @@ public sealed partial class FerryGame
     }
     void LeaveVale()
     {
-        quests.OnRoad=false;quests.InVale=false;
+        quests.InTemple=quests.OnRoad=false;quests.InVale=false;
         int hp=fight.Health;
         Scene(true);
         if(hp>0)fight.Health=hp;
@@ -162,13 +163,14 @@ public sealed partial class FerryGame
     }
     void DrawVale(StoryCanvas s)
     {
+        if(motor.Temple){DrawTempleField(s);return;}
         if(motor.Road){DrawRoad(s);return;}
         string tip="안개골";
         if(fight.Trial)
         {
             var boss=fight.Mobs[0];
-            tip=fight.Sealed?"사망 선고   "+fight.Sentence.ToString("0.0")+"초   ·   부적 파괴  "+fight.Mobs[1].Hp:
-                fight.Veiled?"분신 출현   ·   등불을 켜세요":boss.Warning>0?(fight.Chains?"저승의 사슬   ·   옆으로 회피":"먹물 폭발   ·   원 밖으로 회피"):"명부지기   "+boss.Hp+" / "+Encounter.WardenHp;
+            tip=fight.Sealed?"사망 선고   "+fight.Sentence.ToString("0.0")+"초   ·   봉인 부적  "+fight.Mobs[1].Hp:
+                fight.Veiled?"분신 출현":null;
             if(fight.Mirage>0 && !fight.Veiled)Mark(s,boss.Position,3.62f,"본체",jade);
             if(fight.Sealed)Mark(s,fight.Mobs[1].Position,2.34f,"봉인 부적",amber);
         }
@@ -180,6 +182,7 @@ public sealed partial class FerryGame
                     quests.Ledger==LedgerStep.Ribbon?"붉은 댕기":quests.Ledger==LedgerStep.Stocking?"강가":"서낭당",amber);
             if((motor.Position-MistVale.Exit).Length<10 || quests.Station==StationStep.Complete)
                 Mark(s,MistVale.Exit,2,"솔재 숲",jade);
+            if(quests.TempleOpen)DrawTempleRoute(s);
             if(quests.StationOpen)DrawStationField(s);
             else if(quests.MissingOpen)DrawMissingField(s);
             for(int i=0;i<4;i++)if(fight.Lives(i))Mark(s,fight.Mobs[i].Position,i==3?2.64f:2.21f,MistVale.Names[i],paper);
@@ -187,6 +190,7 @@ public sealed partial class FerryGame
                 Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(AtValeGate?"솔재 숲으로":!fight.LanternLit?"등불 켜기":
                     quests.Ledger==LedgerStep.Elder || quests.Ledger==LedgerStep.Return?"월령과 대화":quests.Ledger==LedgerStep.Trial?"다시 도전":"기억 조사"),amber);
         }
+        if(EnemyBanner(s,fight.Trial || fight.Slow>0?tip:null))return;
         s.Round(new Rect(432,25,416,52),12,inkBlue);
         s.Text(640,51,20,tip,fight.Sealed?amber:paper,true);
     }

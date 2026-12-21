@@ -44,7 +44,7 @@ public sealed partial class FerryGame
         if(quests.Station==StationStep.Complete)return "유천역에서 아버지와 재회";
         if(quests.Across)return OldPier.BeyondBank(motor.Position)?"물길을 따라 버들마을로":"배 타고 주막으로 돌아가기";
         if(!motor.Vale)return "솔재 숲 끝에서 안개골로 이동";
-        if(fight.General)return fight.Veiled?"등불로 장막 걷어 내기":"흑마장군 처치";
+        if(fight.General)return "흑마장군 처치";
         if(!fight.LanternLit)return "등불을 켜세요";
         if(quests.Station==StationStep.Offer)return "월령에게 지도에 관해 묻기";
         if(!motor.Road)return "마을 북쪽 숲길로 이동";
@@ -58,6 +58,7 @@ public sealed partial class FerryGame
     }
     void EnterRoad(bool boss,bool retry=false)
     {
+        quests.InTemple=false;
         quests.InVale=quests.OnRoad=village=true;
         portrait=inspectKeeper=false;
         fight=Encounter.RoadFight(quests,retry?0:fight.Health,boss);
@@ -159,11 +160,9 @@ public sealed partial class FerryGame
         string tip="북쪽 숲길   ·   귀병 "+Hollow.Count(quests.GuardKills)+" / 6";
         if(fight.General)
         {
-            var m=fight.Mobs[0];
             if(fight.Veiled)s.Box(new Rect(-1500,-900,4280,2520),new Color(.018f,.01f,.062f,.69f));
-            tip=fight.Veiled?"암흑 장막   ·   등불 켜기   "+fight.Darkness.ToString("0.0")+"초":
-                m.Warning>0?(fight.Charging?(fight.Frenzy?"연속 돌진":"돌진")+"   ·   옆으로 회피":"대월도   ·   원 밖으로 회피"):
-                (fight.Frenzy?"격노   ·   ":"")+"흑마장군   "+m.Hp+" / "+Encounter.GeneralHp;
+            tip=fight.Veiled?"암흑 장막   "+fight.Darkness.ToString("0.0")+"초":
+                fight.Frenzy?"격노":null;
         }
         else
         {
@@ -173,6 +172,7 @@ public sealed partial class FerryGame
             if(!NearRoadExit && quests.Station!=StationStep.Complete && (motor.Position-Yucheon.Exit).Length<7)
                 Mark(s,Yucheon.Exit,1.8f,"안개골",jade);
         }
+        if(EnemyBanner(s,tip))return;
         s.Round(new Rect(432,25,416,52),12,inkBlue);
         s.Text(640,51,20,tip,fight.General?amber:paper,true);
     }

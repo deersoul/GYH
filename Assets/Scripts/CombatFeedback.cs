@@ -20,8 +20,8 @@ sealed class CombatFeedback : MonoBehaviour
     Camera cam;
     AudioSource audioBus;
     readonly AudioClip[] sounds=new AudioClip[(int)Cue.Count];
-    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,Count}
-    int cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
+    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Count}
+    int bells,cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
     float pause,shock,rollStart,impactTime;
     Vector3 dustOrigin;
     Encounter previous;
@@ -62,6 +62,19 @@ sealed class CombatFeedback : MonoBehaviour
     {
         audioBus.PlayOneShot(sounds[(int)cue],gain*.75f);
     }
+    public void FishingSound(CastStage state)
+    {
+        switch(state)
+        {
+            case CastStage.Waiting:Play(Cue.Throw,.51f);break;
+            case CastStage.Bite:Play(Cue.Oar,.91f);Play(Cue.QuestAccept,.71f);break;
+            case CastStage.Reel:Play(Cue.Throw,.6f);break;
+            case CastStage.Lift:Play(Cue.Oar,.95f);break;
+            case CastStage.Caught:Play(Cue.QuestComplete,.88f);break;
+            case CastStage.Stone:Play(Cue.Step,.87f);break;
+            case CastStage.Lost:Play(Cue.Strike,.5f);break;
+        }
+    }
     public void TuhoSound(int points)
     {
         Play(points<0?Cue.Throw:points==10?Cue.QuestComplete:points==3?Cue.Strike:Cue.Step,.73f);
@@ -90,7 +103,7 @@ sealed class CombatFeedback : MonoBehaviour
         if(f!=previous)
         {
             previous=f;
-            calls=cast=hit=roll=beat=wave=lotus=brand=burn=foot=0;
+            bells=calls=cast=hit=roll=beat=wave=lotus=brand=burn=foot=0;
             hp=f.Hero.MaxHealth;
             level=f.StartingLevel;
             pause=shock=0;
@@ -103,6 +116,7 @@ sealed class CombatFeedback : MonoBehaviour
         if(f.LotusCasts!=lotus){ Play(Cue.Lotus); Impact(.049f,.046f); }
         if(f.BrandCasts!=brand) Play(Cue.Brand);
         if(f.BurnTicks!=burn) Play(Cue.Ember,.68f);
+        if(f.Bells!=bells){Play(Cue.TempleBell,.95f);bells=f.Bells;}
         if(f.Calls!=calls){Play(Cue.TigerCall,.75f);calls=f.Calls;}
         if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave); Impact(0,.023f); }
         if(f.OarBeats!=beat)Play(f.Tiger?Cue.TigerSnarl:Cue.Oar,.85f);
@@ -190,7 +204,7 @@ sealed class CombatFeedback : MonoBehaviour
         for(int i=0;i<f.Mobs.Length;i++)
         {
             var m=f.Mobs[i];
-            if(f.Veiled || (f.Player.Vale && !f.Player.Road && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
+            if(f.Veiled || (f.Player.Vale && !f.Player.Temple && !f.Player.Road && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
             if(f.Surge && i==0)
             {
                 Vector3 basePoint=P(m.Position)+up*.135f;
@@ -226,17 +240,49 @@ sealed class CombatFeedback : MonoBehaviour
                 continue;
             }
             bool commander=f.General && i==0;
-            float ratio=m.Hp/(float)(f.Player.Road?(commander?Encounter.GeneralHp:f.General?Encounter.RetainerHp:Encounter.GuardHp):f.Trial?(i==0?Encounter.WardenHp:Encounter.SealHp):f.Player.Vale?Hollow.Strength(i):f.EchoFight?Encounter.EchoHp:f.Nets?Encounter.CrabHp:f.Rescue?Encounter.AmbushHp:f.Surge?64:f.Roaming?Encounter.WildHp:Encounter.Drowned.MaxHp);
-            Vector3 top=origin+up*(commander?3.88f:f.Player.Road?2.46f:f.Trial && i==0?3.53f:f.Player.Vale && (i==3 || i>=Hollow.First)?(i==8?2.68f:2.41f):f.Player.Vale?2.08f:f.EchoFight?2.88f:1.98f);
-            Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
-            Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
-                m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);
-            FloorRing(origin+up*(f.Nets?.09f:.047f),f.Nets?.97f:.565f,0,pool,.38f);
+            if(i!=0 || !f.MobBoss || f.BannerTarget!=0)
+            {
+                float ratio=m.Hp/(float)f.MaximumHp(i);
+                Vector3 top=origin+up*(f.Oblivion?3.36f:f.FareHunt?2.48f:f.Player.Road?2.46f:
+                    f.Player.Vale && (i==3 || i>=Hollow.First)?(i==8?2.68f:2.41f):f.Player.Vale?2.08f:1.98f);
+                Quad(top,right*.383f,vertical*.036f,new Color(.085f,.042f,.032f),.94f,5);
+                Quad(top-right*(.36f*(1-ratio)),right*(.36f*ratio),vertical*.017f,
+                    m.Flash>.016f?white:new Color(.96f,.23f,.126f),1,5);
+            }
+            if(f.FareHunt)
+            {
+                var mist=new Color(.33f,.54f,.62f);
+                for(int k=0;k<7;k++)
+                {
+                    float phase=i*3.3f+k*2.39f+f.Time*.67f;
+                    float age=Mathf.Repeat(k*.38f+f.Time*.27f,1);
+                    Vector3 wisp=origin+Ring(phase)*(.19f+age*.24f)+up*(.1f+.32f*age);
+                    Quad(wisp,right*.49f,vertical*(.12f+.24f*age),mist,.18f*Mathf.Sin(age*Mathf.PI),4);
+                    Streak(wisp+up*(age*.87f),up*.056f,.011f,pool,.39f*(1-age));
+                }
+            }
+            else FloorRing(origin+up*(f.Nets?.09f:.047f),f.Nets?.97f:.565f,0,pool,.38f);
+            if(f.SoulBell>0)
+            {
+                float u=1-f.SoulBell/Encounter.BellTime;
+                Vector3 center=P(Ruins.Court)+up*.1f;
+                FloorRing(center,Ruins.Radius/.84f,0,fire,.93f);
+                FloorRing(center,(1-u)*Ruins.Radius/.84f,0,fire,.92f);
+                if(f.LanternLit)
+                {
+                    Vector3 safe=P(f.Refuge)+up*.125f;
+                    FloorRing(safe,Ruins.RefugeRadius/.84f,0,gold,1);
+                    FloorRing(safe,(Ruins.RefugeRadius-.16f)/.84f,0,gold,.55f);
+                    for(int k=0;k<26;k++)
+                        Glow(safe+Ring(k*2.4f+f.Time)*1.56f+up*Mathf.Repeat(f.Time+k*.17f,.89f),.21f,gold,.79f);
+                }
+                continue;
+            }
             if(m.Warning>0 || m.Splash>0)
             {
-                float u=m.Warning>0?1-m.Warning/(commander?f.RoadDelay:f.WindupTime):1;
+                float u=m.Warning>0?1-m.Warning/(f.Gatekeeper?f.StaffTime:commander?f.RoadDelay:f.WindupTime):1;
                 Vector3 mark=P(m.Strike)+up*.091f;
-                float size=(commander?3.66f:f.StrikeRadius)/.84f;
+                float size=(f.Gatekeeper?f.StaffRadius:commander?3.66f:f.StrikeRadius)/.84f;
                 if(commander && f.Charging)
                 {
                     Vector3 start=P(f.DashFrom)+up*.084f,end=P(f.DashTo)+up*.084f;
@@ -306,7 +352,7 @@ sealed class CombatFeedback : MonoBehaviour
             Glow(p,.14f,tint,.84f*bright);
         }
     }
-    void Seals(Encounter f,Guide g)
+    void Seals(Encounter f,Guide g,bool sailing)
     {
         float t=f.Time;
         Vector3 hero=P(f.Player.Position);
@@ -405,7 +451,7 @@ sealed class CombatFeedback : MonoBehaviour
                 Vector3 spark=lamp+up*(u*.72f)+Ring(t*2+j*2.4f)*(.08f+u*.23f);
                 Glow(spark,.056f,pool,.82f*(1-u));
             }
-            if(age<.84f)FloorRing(hero+up*.067f,.15f+age*10,0,pool,.68f*(1-age/.84f));
+            if(!sailing && age<.84f)FloorRing(hero+up*.067f,.15f+age*10,0,pool,.68f*(1-age/.84f));
             if(f.Tiger && f.Spirit>0)
             {
                 Vector3 target=P(f.Ghost)+up*.084f;
@@ -493,7 +539,7 @@ sealed class CombatFeedback : MonoBehaviour
         headEcho.enabled=age<.23f && g.Sculpted;
         if(age<.23f)echoInk.SetFloat("_Strength",.26f*(1-age/.23f));
     }
-    public void Sync(Encounter f,Guide g,GuideHead head,bool inspecting)
+    public void Sync(Encounter f,Guide g,GuideHead head,bool inspecting,bool sailing=false)
     {
         Events(f);
         right=cam.transform.right;
@@ -501,7 +547,7 @@ sealed class CombatFeedback : MonoBehaviour
         forward=cam.transform.forward;
         count=0;
         if(!inspecting) DrownedEffects(f);
-        Seals(f,g);
+        Seals(f,g,sailing);
         LevelLights(f);
         RollEcho(f,g,head);
         if(count==0)

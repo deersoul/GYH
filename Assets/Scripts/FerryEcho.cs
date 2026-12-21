@@ -222,8 +222,8 @@ public sealed partial class FerryGame
         if(quests.Echo==EchoStep.Battle)
         {
             a="석등을 봉인하니 메아리귀가 모습을 드러냈어.";
-            b="메아리귀는 같은 자리를 두 번 공격해.";
-            c="붉은 원 밖으로 피하고 두 번째 울림을 기다리자.";
+            b="아직도 아이들 엄마 목소리를 흉내 내고 있어.";
+            c="이제 그만해. 애들이 듣고 있잖아.";
             action="메아리귀와 전투";
             return;
         }

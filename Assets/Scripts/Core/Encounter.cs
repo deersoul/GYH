@@ -115,7 +115,7 @@ namespace GYH
             if(Targets!=null && !Player.Vale)FieldBoundary(dt);
             if(Targets!=null && !InRange)cast=lotus=brand=false;
             // A hidden beast cannot be locked onto. In-flight hits and burns still resolve.
-            if(Veiled)cast=lotus=brand=false;
+            if(Veiled || SoulBell>0)cast=lotus=brand=false;
             if(TigerHidden || (Mist && !LanternLit))cast=brand=false;
             Skills(dt,lotus && !roll,brand && !roll);
             // Keep short button presses responsive even on a hit-stop frame.
@@ -168,7 +168,7 @@ namespace GYH
                 else if(EchoFight)TickEcho(step);
                 else if(Mobs.Length>0) TickMobs(step);
                 if(Finished)return;
-                if(cast && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                if(cast && SoulBell<=0 && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {
                     for(int i=0;i<Charms.Length;i++)
                     {

@@ -4,51 +4,9 @@ namespace GYH
     {
         public WillowProps(FloodTarget kind)
         {
-            if(kind==FloodTarget.Bowl)Porridge();
-            else if(kind==FloodTarget.Ribbon)Sash();
+            if(kind==FloodTarget.Ribbon)Sash();
             else if(kind==FloodTarget.Nest)Trail();
             else Hairpin(kind==FloodTarget.Healer);
-        }
-        void Porridge()
-        {
-            material=Fabric.Wood;
-            Box(Up*.135f-Right*.072f,.93f,.18f,.63f,0x693624,.19f);
-            Box(Up*.24f-Right*.072f,.98f,.06f,.67f,0xaa6541,.19f);
-            V p=Up*.274f;
-            material=Fabric.Plain;
-            Tube(p,p+Up*.04f,.106f,.104f,0x679194,24);
-            Tube(p+Up*.039f,p+Up*.108f,.104f,.183f,0xafdada,24);
-            Tube(p+Up*.106f,p+Up*.221f,.182f,.222f,0xd2f2ef,24);
-            Tube(p+Up*.18f,p+Up*.197f,.211f,.218f,0x20578a,24);
-            Tube(p+Up*.222f,p+Up*.225f,.223f,.224f,0x4a92b4,24);
-            Tube(p+Up*.225f,p+Up*.229f,.209f,.208f,0xffe4ae,24);
-            for(int i=0;i<6;i++)
-            {
-                V outwards=Ring(i*Pi/3),c=p+outwards*.205f+Up*.144f;
-                for(int j=0;j<5;j++)
-                {
-                    float a=j*Pi*.4f;
-                    Oval(c+V.Cross(Up,outwards)*(.022f*Sin(a))+Up*(.018f*Cos(a)),.012f,.012f,.011f,0xc82835,6,3);
-                }
-                Oval(c+outwards*.008f,.011f,.011f,.011f,0xe7b549,6,3);
-            }
-            for(int i=0;i<60;i++)
-            {
-                V grain=p+Up*.227f+Ring(i*2.4f)*(.022f*(float)System.Math.Sqrt(i));
-                Oval(grain,.024f,.008f,.012f,i%8==0?0x82a648:0xffe5a7,5,3);
-            }
-            material=Fabric.Metal;
-            // A pair of children's brass spoons, laid across the low table.
-            for(int i=0;i<2;i++)
-            {
-                V spoon=p+new V(-.331f-i*.113f,.017f,.198f).Turn(.19f);
-                V stem=North.Turn(.19f);
-                V tip=spoon-stem*.434f+Up*.004f;
-                Tube(spoon-stem*.057f,tip,.01f,.016f,0xe09947,10);
-                Oval(tip,.018f,.01f,.024f,0xffc460);
-                Oval(spoon,.049f,.019f,.073f,0xe9ae54,18,7);
-                Oval(spoon+Up*.009f,.039f,.013f,.059f,0xffd78a,18,6);
-            }
         }
         void Sash()
         {
