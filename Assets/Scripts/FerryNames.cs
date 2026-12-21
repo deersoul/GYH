@@ -38,6 +38,7 @@ public sealed partial class FerryGame
     bool GrannyHere=>NamesTalk && nameScene==NameStep.Report && verse>=2 && verse<=7;
     string NamesGoal()
     {
+        if(quests.VerdictOpen)return VerdictGoal();
         if(quests.ForgottenOpen)return ForgottenGoal();
         if(quests.Names==NameStep.Complete)return "서율에게 아버지의 기록 확인";
         if(!motor.Beyond)return !motor.Vale?"안개골로 돌아가기":!motor.Temple?"폐사찰로 이동":"무진의 배로 저승 나루 가기";
@@ -105,9 +106,10 @@ public sealed partial class FerryGame
     }
     void DrawNamesField(StoryCanvas s)
     {
-        if(AtNight || quests.Forgotten==ForgottenStep.Complete || motor.Position.z> -330)
-            Mark(s,NightRiver.Pier,1.9f,"황천 나루행",jade);
+        if(!motor.TribunalHall && (AtNight || quests.Forgotten==ForgottenStep.Complete || motor.Position.z> -330))
+            Mark(s,NightRiver.Pier,1.9f,quests.WitnessOpen && quests.Witness==QuestStage.Available?"무진  ·  주막행":"황천 나루행",jade);
         if(AtNight)Button(s,interact,(Application.isMobilePlatform?"":"F   ")+"배 타기",amber);
+        if(quests.VerdictOpen){DrawVerdictField(s);return;}
         if(quests.ForgottenOpen){DrawForgottenField(s);return;}
         if(quests.Names==NameStep.Complete)return;
         NameStep step=quests.Names;

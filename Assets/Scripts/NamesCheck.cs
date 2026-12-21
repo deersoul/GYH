@@ -124,6 +124,8 @@ public sealed partial class FerryGame
            quests.TotalXp!=xp+FerryQuests.NamesXp+Encounter.OblivionXp || quests.Coins!=coins+FerryQuests.NamesCoins ||
            quests.Potions!=pots+FerryQuests.NamesPotions){NightError("name reward");yield break;}
         yield return CheckForgottenScene(end,key);
+        yield return CheckVerdict(end,key);
+        yield return CheckWitness(end,key);
         Interact();ConfirmNight();pageTime=8;NightInput(false,false);
         if(motor.Beyond){NightError("last ferry");yield break;}
         Debug.Log("GYH names: Seoyul, three tablets, reload, shade, relight, three residents, memory, reward and ferry passed");

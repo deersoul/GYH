@@ -122,6 +122,8 @@ namespace GYH
         }
         void TickTemple(float dt)
         {
+            if(Sentencer){TickSentencer(dt);return;}
+            if(Jailers){Pursuers=0;TickGuards(dt);return;}
             if(Oblivion){TickOblivion(dt);return;}
             if(FareHunt){Pursuers=0;TickGuards(dt);return;}
             if(!Gatekeeper)return;

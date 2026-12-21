@@ -8,8 +8,9 @@ namespace GYH
         float Rand(float lo,float hi) { return lo+(float)random.NextDouble()*(hi-lo); }
         const int Timber=0x79543f, Rope=0xbd935c;
 
-        public Ferry(bool bank=false,bool skiff=false,bool willow=false,bool vale=false,bool road=false,bool temple=false,bool nightRiver=false)
+        public Ferry(bool bank=false,bool skiff=false,bool willow=false,bool vale=false,bool road=false,bool temple=false,bool nightRiver=false,bool tribunal=false)
         {
+            if(tribunal){TribunalScenery();return;}
             if(nightRiver){NightScenery();return;}
             if(temple){TempleScenery();return;}
             if(road){StationScenery();return;}

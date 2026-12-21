@@ -37,7 +37,7 @@ public sealed partial class FerryGame
     void DrawNightOffer(StoryCanvas s)
     {
         bool ferry=PaidTrip;
-        var line=ferry?new Speech("무진",motor.Beyond?"황천 나루로 돌아가겠나?":"다시 저승 나루로 가겠나?","뱃삯은 이미 받았으니 걱정 말게."):nightIntro[verse];
+        var line=InnRoute?new Speech("무진","그날 밤 자네를 업고 간 주모를 만나러 가나?","오늘은 주막 앞 나루까지 데려다주지. 뱃삯은 됐네."):ferry?new Speech("무진",motor.Beyond?"황천 나루로 돌아가겠나?":"다시 저승 나루로 가겠나?","뱃삯은 이미 받았으니 걱정 말게."):nightIntro[verse];
         s.Round(new Rect(395,20,490,50),12,inkBlue);
         s.Text(640,45,22,ferry?"무진의 나룻배":"제3장   ·   "+FerryQuests.NightTitle,amber,true,true);
         s.Round(new Rect(87,438,1106,230),22,inkBlue);
@@ -45,17 +45,19 @@ public sealed partial class FerryGame
         s.Text(126,514,23,line.a,paper);
         s.Text(126,550,23,line.b,paper);
         if(!ferry)s.Text(296,615,18,"보상   경험치 "+FerryQuests.NightXp+"   ·   체력 물약 "+FerryQuests.NightPotions+"개",jade);
-        string action=!ferry && verse+1<nightIntro.Length?"다음":
+        if(InnRoute)Button(s,tieOnce,(Application.isMobilePlatform?"":"2   ")+"황천 나루로",paper);
+        string action=InnRoute?"주막 나루로":!ferry && verse+1<nightIntro.Length?"다음":
             quests.Night==QuestStage.Available?"의뢰 수락 후 승선":"배 타기";
         Button(s,sendClose,(Application.isMobilePlatform?"":"Esc   ")+"닫기",paper);
         Button(s,sendNext,(Application.isMobilePlatform?"":"F   ")+action,amber);
     }
-    void ConfirmNight()
+    void ConfirmNight(bool ordinary=false)
     {
         if(!NightOffer)return;
         if(!PaidTrip && verse+1<nightIntro.Length){verse++;pageTime=0;return;}
         var before=quests.Night;
         if(!quests.StartNight(fight)){Open(Page.Play);return;}
+        sailingHome=InnRoute && !ordinary;
         if(!PaidTrip && !father)
         {
             father=gameObject.AddComponent<AudioSource>();
@@ -128,6 +130,9 @@ public sealed partial class FerryGame
     {
         if(father)father.Stop();
         QuestStage before=quests.Night;
+        bool home=sailingHome;
+        sailingHome=false;
+        if(landed && home){voyage=null;LandAtInn();return;}
         if(landed)
         {
             if(PaidTrip)quests.InBeyond=!quests.InBeyond;
@@ -144,6 +149,7 @@ public sealed partial class FerryGame
         if(NightOffer)
         {
             if(esc || Pressed(sendClose)){Open(Page.Play);RefreshHero();}
+            else if(InnRoute && (Pressed(tieOnce) || Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)))ConfirmNight(true);
             else if(advance || Pressed(sendNext))ConfirmNight();
             else {SyncTemple();NightCamera();}
             return;
@@ -166,9 +172,15 @@ public sealed partial class FerryGame
     {
         s.Box(new Rect(-1500,-940,4300,1000),Color.black);
         s.Box(new Rect(-1500,660,4300,1000),Color.black);
-        string title=PaidTrip?(motor.Beyond?"황천 나루로":"저승 나루로"):"제3장    ·    돌아보지 마라";
+        string title=sailingHome?"그날 밤의 증인    ·    이승으로":PaidTrip?(motor.Beyond?"황천 나루로":"저승 나루로"):"제3장    ·    돌아보지 마라";
         s.Text(640,31,22,title,amber,true,true);
         string who="",words="";
+        if(sailingHome)
+        {
+            s.Round(new Rect(207,532,866,91),16,inkBlue);
+            s.Text(640,555,19,pageTime<3.4f?"무진":HeroName,amber,true,true);
+            s.Text(640,593,25,pageTime<3.4f?"저기 주막에 불이 켜져 있군.":"그날 밤에도 저 불이 보였어요. 저를 부르는 소리도…",paper,true,true);
+        }
         if(!PaidTrip)
         {
             float t=voyage.Time;

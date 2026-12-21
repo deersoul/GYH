@@ -131,13 +131,13 @@ static class Check
         }
         Console.WriteLine("PASS: radial damage, five burns, two 7s clocks, post-roll kill, three knocks");
     }
-    static void WalkTo(Encounter f,float x,float z)
+    static void WalkTo(Encounter f,float x,float z,int rate=60)
     {
-        for(int i=0;i<600;i++)
+        for(int i=0;i<10*rate;i++)
         {
             V d=new V(x,0,z)-f.Player.Position;
             if(d.Length<.1f)return;
-            f.Explore(1f/60,d.Unit.x,d.Unit.z,false,false);
+            f.Explore(1f/rate,d.Unit.x,d.Unit.z,false,false);
             Require(Riverbank.OnGround(f.Player.Position.x,f.Player.Position.z),"walk off bank");
         }
         throw new Exception("Blocked field path "+x+" "+z+" at "+f.Player.Position.x+" "+f.Player.Position.z);
@@ -459,6 +459,84 @@ static class Check
         }
         Console.WriteLine("PASS: Mujin, five drops, payment, four calls, both choices, landing and reload at six rates");
     }
+    static void CheckVerdict(FerryQuests q,Encounter f,int rate)
+    {
+        float dt=1f/rate;
+        int xp=q.TotalXp,coins=q.Coins,pots=q.Potions;
+        Require(!q.WitnessOpen,"no witness before verdict");
+        Require(q.VerdictOpen && q.AdvanceVerdict(f,VerdictStep.Offer),"verdict prerequisite");
+        Require(!q.AdvanceVerdict(f,VerdictStep.Archive),"no archive from village");
+        q.InTribunal=true;
+        f=Encounter.TribunalFight(q,0,false);
+        for(int j=0;j<rate*2;j++)f.Tick(dt,0,1,false,false,false);
+        Require(f.Player.Position.z>=-401.21f && q.NearVerdict(f) && !q.AdvanceVerdict(f,VerdictStep.Archive),"dark archive stays sealed");
+        f.LightLantern(true);
+        Require(q.AdvanceVerdict(f,VerdictStep.Archive),"archive seal");
+        f=Encounter.TribunalFight(q,0,false);
+        for(int i=0;i<5 && f.Alive>0;i++)
+        {
+            int alive=f.Alive;
+            f.Player.Position=q.VerdictTarget(f)+new V(0,0,2.62f);
+            for(int j=0;j<rate*18 && alive==f.Alive && !f.Finished;j++)f.Tick(dt,0,0,false,false,true,true,true);
+            Require(f.Alive<alive,"jailer defeat");
+            q.Record(f);
+            int left=f.Alive;
+            f=Encounter.TribunalFight(q,0,false);
+            Require(f.Alive==left,"no jailer respawn");
+        }
+        Require(q.Verdict==VerdictStep.Challenge && q.JailersSlain==31,"boss unlock");
+        f=Encounter.TribunalFight(q,0,true);
+        f.Health=1;
+        for(int j=0;j<rate*5 && !f.Finished;j++)f.Tick(dt,0,0,false,false,false);
+        q.Record(f);
+        Require(f.Finished && q.Verdict==VerdictStep.Challenge,"retry without waves");
+        f=Encounter.TribunalFight(q,0,true);
+        for(int j=0;j<rate*70 && !f.Finished && f.Alive>0;j++)
+        {
+            float w=f.Mobs[0].Warning;
+            bool roll=w>0 && w<.22f;
+            f.Tick(dt,roll?(f.Player.Position.x>0?-1:1):0,0,false,roll,true,true,true);
+        }
+        q.Record(f);
+        Require(q.Verdict==VerdictStep.Scroll && f.Waves>=2 && !f.Finished,"dodge and defeat sentencer");
+        f=Encounter.TribunalFight(q,0,false);
+        Require(!q.AdvanceVerdict(f,VerdictStep.Scroll),"no remote verdict");
+        f.Player.Position=Tribunal.Desk+new V(0,0,1);
+        f.LightLantern(false);
+        Require(!q.AdvanceVerdict(f,VerdictStep.Scroll),"hidden writing");
+        f.LightLantern(true);
+        Require(q.AdvanceVerdict(f,VerdictStep.Scroll) && !q.AdvanceVerdict(f,VerdictStep.Scroll) &&
+            q.TotalXp==xp+1285+FerryQuests.VerdictXp && q.Coins==coins+FerryQuests.VerdictCoins &&
+            q.Potions==pots+FerryQuests.VerdictPotions,"verdict paid once");
+        Console.WriteLine("PASS: Tribunal, five jailers, retry, dodge, hidden writing, one reward at "+rate);
+    }
+    static void CheckWitness(FerryQuests q,int rate)
+    {
+        Require(q.WitnessOpen && !q.HasTestimony,"witness after verdict");
+        q.InTribunal=q.InBeyond=q.InTemple=q.InVale=q.Across=false;
+        var f=new Encounter(false,q.TotalXp,training:true);
+        f.Player.OpenField=true;
+        f.Player.Position=new V(0,0,-7.8f);
+        int xp=q.TotalXp,coins=q.Coins,pots=q.Potions;
+        Require(!q.AdvanceWitness(f,QuestStage.Available),"no remote offer");
+        WalkTo(f,0,-21,rate);
+        WalkTo(f,FerryQuests.Arrival.x,FerryQuests.Arrival.z,rate);
+        Require(q.AdvanceWitness(f,QuestStage.Available) && !q.AdvanceWitness(f,QuestStage.Accepted),"inn offer");
+        WalkTo(f,0,-21,rate);
+        WalkTo(f,0,FerryQuests.WetBoards.z,rate);
+        WalkTo(f,FerryQuests.WetBoards.x+1,FerryQuests.WetBoards.z,rate);
+        f.LightLantern(false);
+        Require(!q.AdvanceWitness(f,QuestStage.Accepted),"footprints need lantern");
+        f.LightLantern(true);
+        Require(q.AdvanceWitness(f,QuestStage.Accepted) && !q.AdvanceWitness(f,QuestStage.Ready),"recover memory on pier");
+        WalkTo(f,0,FerryQuests.WetBoards.z,rate);
+        WalkTo(f,0,-21,rate);
+        WalkTo(f,FerryQuests.Arrival.x,FerryQuests.Arrival.z,rate);
+        Require(q.AdvanceWitness(f,QuestStage.Ready) && q.HasTestimony && !q.AdvanceWitness(f,QuestStage.Ready)
+            && q.TotalXp==xp+FerryQuests.WitnessXp && q.Coins==coins+FerryQuests.WitnessCoins
+            && q.Potions==pots+FerryQuests.WitnessPotions,"testimony and reward once");
+        Console.WriteLine("PASS: Witness, walk from landing to inn and back to trail, lantern and receipt at "+rate);
+    }
     static void CheckNames(FerryQuests q,Encounter f,int rate)
     {
         int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
@@ -519,6 +597,8 @@ static class Check
         }
         Require(q.Forgotten==ForgottenStep.Complete && q.TotalXp==xp+FerryQuests.ForgottenXp &&
             q.Potions==pots+FerryQuests.ForgottenPotions && q.Coins==coins+FerryQuests.ForgottenCoins,"memory payout");
+        CheckVerdict(q,f,rate);
+        CheckWitness(q,rate);
         Console.WriteLine("PASS: Forgotten Child, lantern, knots and one reward at "+rate);
         Console.WriteLine("PASS: Nameless Village, three plates, loss, darkness, dodge, return names and reward at "+rate);
     }

@@ -85,7 +85,13 @@ public sealed partial class FerryGame
         if(!templeRoot.activeSelf)templeRoot.SetActive(true);
         bool river=OnRiver || motor.Beyond;
         if(templeGround.gameObject.activeSelf==river)templeGround.gameObject.SetActive(!river);
-        if(namesRoot)namesRoot.SetActive(motor.Beyond && !OnRiver);
+        if(namesRoot)namesRoot.SetActive(motor.Beyond && !OnRiver && !motor.TribunalHall);
+        if(tribunalRoot)tribunalRoot.SetActive(motor.TribunalHall);
+        if(motor.TribunalHall)
+        {
+            if(nightBank)nightBank.gameObject.SetActive(false);
+            SyncTribunal();return;
+        }
         if(river)
         {
             SyncNightView();

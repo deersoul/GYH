@@ -11,6 +11,7 @@ public sealed partial class FerryGame
 
     void SetMeal(int index)
     {
+        if(floodProps[index])return;
         var table=floodProps[index]=new GameObject("다래의 죽상");
         table.transform.SetParent(transform,false);
         table.transform.position=World(FerryQuests.Bowl);

@@ -49,6 +49,8 @@ public sealed partial class FerryGame
         quests.OnRoad=false;
         quests.InTemple=quests.InVale=village=true;
         portrait=inspectKeeper=false;
+        if(quests.InTribunal && quests.InBeyond && quests.VerdictOpen && quests.Verdict!=VerdictStep.Offer)
+        {EnterTribunal(false,retry);return;}
         fight=Encounter.TempleFight(quests,retry?0:fight.Health,battle);
         if(!battle && quests.Temple==TempleStep.Challenge)motor.Position=Ruins.Altar+new V(0,0,2);
         if(quests.Temple>=TempleStep.Unseal)motor.Position=Ruins.Door+new V(0,0,5);
@@ -166,7 +168,8 @@ public sealed partial class FerryGame
         }
         else
         {
-            if(motor.Beyond)tip=fight.Oblivion && fight.Pursuers>0?null:
+            if(motor.TribunalHall)tip=fight.Pursuers>0?null:"저승   ·   재판소";
+            else if(motor.Beyond)tip=fight.Oblivion && fight.Pursuers>0?null:
                 motor.Position.z< -342?"저승   ·   이름 없는 마을":"저승   ·   망자의 나루";
             else if(quests.FareOpen)tip=motor.Position.z> -277?"저승문   ·   상사화길":
                 fight.Pursuers>0?"떠도는 망자   ·   "+fight.Pursuers+"명 추격 중":quests.Fare==QuestStage.Complete?"황천 나루   ·   뱃삯 지불 완료":"황천 나루";

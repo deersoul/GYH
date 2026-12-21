@@ -29,6 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
+        public bool TribunalHall,ArchiveShut;
         public bool Beyond, Temple, TempleCleared, GateOpen;
         public bool Vale, BoundCourt, Slowed, Road, Riding, StationVisible;
         public bool OpenField, Willow, SurvivorVisible, ChildrenHome, PaperPath, BasinFight;
@@ -79,9 +80,10 @@ namespace GYH
             if(Beyond && Position.z< -342)
             {
                 // Pull the orbit inside the eaves. The last pair of houses opens onto the wider court.
-                float limit=8.26f+2.56f*Clamp((-eye.z-364)/2.1f,0,1);
+                // Keep the near plane on the arena side of the lamps and tiled eaves.
+                float limit=TribunalHall?8.24f:8.26f+2.56f*Clamp((-eye.z-364)/2.1f,0,1);
                 eye.x=Clamp(eye.x,-limit,limit);
-                eye.z=Math.Max(eye.z,-372.6f);
+                eye.z=Math.Max(eye.z,TribunalHall?-422.35f:-372.6f);
             }
             return eye;
         } }
@@ -143,6 +145,7 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(TribunalHall){Position=Tribunal.Walk(next,ArchiveShut,BoundCourt);return;}
             if(Beyond){Position=NightRiver.Walk(Position,next);return;}
             if(Temple){Position=Ruins.Walk(Position,next,BoundCourt,TempleCleared,GateOpen);return;}
             if(Road){Position=Yucheon.Walk(next,Riding,StationVisible);return;}

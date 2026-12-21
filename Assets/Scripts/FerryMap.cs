@@ -10,9 +10,9 @@ public sealed partial class FerryGame
         public MapSite(string title,V world){name=title;position=world;}
     }
 
-    enum Region { Bank, Willow, Vale, Road, Temple, Beyond }
+    enum Region { Bank, Willow, Vale, Road, Temple, Beyond, Tribunal }
     // The road and temple overlap in world space. Select the active area before projecting.
-    Region CurrentRegion=>motor.Beyond?Region.Beyond:motor.Temple?Region.Temple:
+    Region CurrentRegion=>motor.TribunalHall?Region.Tribunal:motor.Beyond?Region.Beyond:motor.Temple?Region.Temple:
         motor.Road?Region.Road:motor.Vale?Region.Vale:motor.Willow?Region.Willow:Region.Bank;
 
     sealed class Chart
@@ -73,9 +73,13 @@ public sealed partial class FerryGame
         new Chart("이름 없는 마을",0,-348,10.2f,new[]{
             new MapSite("저승 나루",NightRiver.Landing),new MapSite("마을 입구",StillTown.Seoyul),
             new MapSite("장독대",StillTown.Plates[0]),new MapSite("우물가",StillTown.Plates[1]),
-            new MapSite("버드나무",StillTown.Plates[2]),new MapSite("마을 끝",StillTown.Square)},
+            new MapSite("버드나무",StillTown.Plates[2]),new MapSite("마을 끝",StillTown.Square),new MapSite("재판소 문",Tribunal.Gate)},
             new[]{NightRiver.Landing,XZ(0,-342),XZ(.35f,-350),XZ(.22f,-362),StillTown.Square},
-            new[]{StillTown.Plates[0],XZ(0,-351),StillTown.Plates[1]})
+            new[]{StillTown.Plates[0],XZ(0,-351),StillTown.Plates[1]}),
+        new Chart("저승 재판소",0,-409,16,new[]{
+            new MapSite("마을로 가는 문",Tribunal.Exit),new MapSite("기록고 봉인",Tribunal.Seal),
+            new MapSite("형벌지기",Tribunal.Arena),new MapSite("판결문",Tribunal.Desk)},
+            new[]{Tribunal.Exit,Tribunal.Seal,Tribunal.Arena,Tribunal.Desk})
     };
     static readonly Rect MapPaper=new Rect(76,106,772,552),MapClose=new Rect(1116,44,88,48);
     static Rect PlaceRow(int i)=>new Rect(882,184+i*51,300,46);
@@ -180,6 +184,8 @@ public sealed partial class FerryGame
                 return x>=-29 && z>=(x< -16?-181:-182.6f) && z<=(x< -16?-148:-145.5f)?1:2;
             case Region.Road:
                 return d<14 && z>=-273 && z<=-236?1:2;
+            case Region.Tribunal:
+                return z>=-421 && z<=-395.6f && d<(z> -403?2.88f:8.2f)?1:2;
             case Region.Temple:
                 if(z< -284.12f)return 0;
                 return z<=-236 && d<(z< -277?17.4f:z< -273?1.92f:12)?1:2;

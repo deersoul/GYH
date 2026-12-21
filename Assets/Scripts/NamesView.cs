@@ -48,12 +48,13 @@ public sealed partial class FerryGame
     void SyncNames()
     {
         if(!namesRoot)BuildNames();
+        SyncTribunalGate();
         Vector3 hero=World(motor.Position),post=World(StillTown.Seoyul);
         float t=Time.time;
         bool talking=NamesTalk && !GrannyHere && nameScene!=NameStep.Restore;
         bool report=Remembering && memoryScene==ForgottenStep.Report;
-        FaceVale(seoyul,post,talking || report || (hero-post).sqrMagnitude>19?post+Vector3.forward:hero,1.12f);
-        seoyulInk.SetFloat("_Speaking",(talking && nameLines[verse].who!=HeroName || report && MemoryLines[verse].who!=HeroName)?1:0);
+        FaceVale(seoyul,post,ReadingVerdict || talking || report || (hero-post).sqrMagnitude>19?post+Vector3.forward:hero,1.12f);
+        seoyulInk.SetFloat("_Speaking",(ReadingVerdict && VerdictLines[verse].who!=HeroName || talking && nameLines[verse].who!=HeroName || report && MemoryLines[verse].who!=HeroName)?1:0);
         for(int i=0;i<3;i++)
         {
             bool show=!NamesTalk && quests.Names==NameStep.Search && (quests.FoundNames&(1<<i))==0 && fight.Reveals(StillTown.Plates[i]);

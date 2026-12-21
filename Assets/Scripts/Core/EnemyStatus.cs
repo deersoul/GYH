@@ -4,7 +4,7 @@ namespace GYH
     {
         public const int NoEnemy=-2;
         // The keeper and tiger use the spirit slot (-1). A boss stays pinned during summons and invulnerable phases.
-        public bool MobBoss {get{return Trial || General || Gatekeeper || Surge || EchoFight || Oblivion;}}
+        public bool MobBoss {get{return Trial || General || Gatekeeper || Surge || EchoFight || Oblivion || Sentencer;}}
         public int BannerTarget
         {
             get
@@ -21,6 +21,7 @@ namespace GYH
         public int MaximumHp(int id)
         {
             if(id<0)return Tiger?TigerHealth:MaxSpirit;
+            if(Sentencer || Jailers)return Sentencer?SentencerHp:JailerHp;
             if(Oblivion)return OblivionHp;
             if(FareHunt)return WandererHp;
             if(Gatekeeper)return GatekeeperHp;
@@ -36,6 +37,7 @@ namespace GYH
         public string EnemyName(int id)
         {
             if(id<0)return Tiger?"장산범":"나루지기";
+            if(Sentencer || Jailers)return Sentencer?"형벌지기":"옥졸귀";
             if(Oblivion)return "망각귀";
             if(FareHunt)return "떠도는 망자";
             if(Gatekeeper)return "문지기 망령";

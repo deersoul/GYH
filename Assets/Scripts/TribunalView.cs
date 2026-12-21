@@ -1,0 +1,105 @@
+using GYH;
+using UnityEngine;
+using Piece=GYH.TribunalArt.Part;
+
+public sealed partial class FerryGame
+{
+    GameObject tribunalRoot;
+    Transform returnGate,justiceGate,archiveSeal,judgement,judge,clerk,ironTrail,ironThorns;
+    Material sentenceInk;
+    readonly Transform[] jailers=new Transform[Tribunal.Watch.Length];
+    void SyncTribunalGate()
+    {
+        bool open=quests.VerdictOpen && quests.Verdict!=VerdictStep.Offer;
+        if(open && !justiceGate)
+        {
+            justiceGate=TempleObject("재판소 정문",new TribunalArt(Piece.Gate),namesRoot.transform);
+            justiceGate.position=World(Tribunal.Gate)-Vector3.forward*1.91f;
+        }
+        if(justiceGate)justiceGate.gameObject.SetActive(open);
+    }
+    Transform CourtPiece(string title,Piece part,V p)
+    {
+        var node=TempleObject(title,new TribunalArt(part),tribunalRoot.transform);
+        node.position=World(p);return node;
+    }
+    void BuildTribunal()
+    {
+        if(!namesRoot)BuildNames();
+        namesRoot.SetActive(false);
+        tribunalRoot=new GameObject("저승 재판소");
+        tribunalRoot.transform.SetParent(templeRoot.transform,false);
+        TempleObject("기록고와 판결대",new Ferry(tribunal:true),tribunalRoot.transform);
+        returnGate=CourtPiece("마을로 가는 문",Piece.Gate,Tribunal.Exit+new V(0,0,1.25f));
+        returnGate.localRotation=Quaternion.Euler(0,180,0);
+        archiveSeal=CourtPiece("기록고 봉인",Piece.Seal,Tribunal.Seal);
+        judgement=CourtPiece("아버지의 판결문",Piece.Scroll,Tribunal.Desk);
+        judge=new GameObject("형벌지기").transform;
+        judge.SetParent(tribunalRoot.transform,false);
+        var sentencer=new RiverFigure().BuildSentencer();
+        valeMeshes.Add(sentencer);
+        judge.gameObject.AddComponent<MeshFilter>().sharedMesh=sentencer;
+        sentenceInk=new Material(Resources.Load<Shader>("Sentencer"));
+        judge.gameObject.AddComponent<MeshRenderer>().sharedMaterial=sentenceInk;
+        if(smokeTest)Debug.Log("GYH sentencer vertices "+sentencer.vertexCount);
+        ironTrail=CourtPiece("형벌의 사슬",Piece.Chain,Tribunal.Arena);
+        ironThorns=CourtPiece("형벌의 가시",Piece.Spikes,Tribunal.Arena);
+        jailers[0]=CourtPiece("옥졸귀",Piece.Jailer,Tribunal.Watch[0]);
+        for(int i=1;i<jailers.Length;i++)jailers[i]=Instantiate(jailers[0],tribunalRoot.transform);
+        clerk=Instantiate(seoyul,tribunalRoot.transform);
+    }
+    void SyncTribunal()
+    {
+        if(!tribunalRoot)BuildTribunal();
+        float t=Time.time;
+        Vector3 hero=World(motor.Position);
+        VerdictStep step=quests.Verdict;
+        returnGate.gameObject.SetActive(motor.Eye.z< -395.25f);
+        archiveSeal.gameObject.SetActive(step==VerdictStep.Archive && fight.Reveals(Tribunal.Seal));
+        archiveSeal.position=World(Tribunal.Seal)+Vector3.up*(.135f+.07f*Mathf.Sin(t*2));
+        judgement.gameObject.SetActive(step==VerdictStep.Scroll);
+        clerk.gameObject.SetActive(step==VerdictStep.Archive || step>=VerdictStep.Scroll);
+        Vector3 witness=step==VerdictStep.Archive?new Vector3(2.03f,0,-401.45f):new Vector3(-2.12f,0,-421.48f);
+        FaceVale(clerk,witness,ReadingVerdict?witness+Vector3.forward:hero,1.12f);
+        seoyulInk.SetFloat("_Speaking",ReadingVerdict && VerdictLines[verse].who=="서율"?1:0);
+        for(int i=0;i<jailers.Length;i++)
+        {
+            Transform node=jailers[i];
+            bool alive=fight.Jailers && fight.Mobs[i].Hp>0;
+            node.gameObject.SetActive(alive);
+            if(!alive)continue;
+            var guard=fight.Mobs[i];
+            Vector3 foot=World(guard.Position)+Vector3.up*(.025f+.048f*Mathf.Sin(i+2*t));
+            FaceVale(node,foot,hero,.91f);
+            node.Rotate(-guard.Warning*9+guard.Splash*65-55*guard.Flash,0,2*Mathf.Sin(i+t));
+        }
+        judge.gameObject.SetActive(step==VerdictStep.Challenge);
+        ironTrail.gameObject.SetActive(fight.Sentencer && fight.Chains && fight.Mobs[0].Splash>0);
+        ironThorns.gameObject.SetActive(fight.Sentencer && !fight.Chains && fight.Mobs[0].Splash>0);
+        if(step!=VerdictStep.Challenge)return;
+        var m=fight.Sentencer?fight.Mobs[0]:null;
+        float charge=m!=null && m.Warning>0?1-m.Warning/fight.WindupTime:0;
+        float impact=m==null?0:Mathf.Sin(Mathf.PI*m.Splash/.39f);
+        Vector3 pos=World(m==null?Tribunal.Arena-new V(0,0,1.8f):m.Position)+Vector3.up*(.133f+.071f*Mathf.Sin(t*2));
+        Vector3 look=m==null?pos+Vector3.forward:m.Warning>0 || m.Splash>0?World(m.Strike):hero;
+        FaceVale(judge,pos,look,1.63f);
+        judge.Rotate(-charge*8+impact*13-(m==null?0:m.Flash*46),0,1.4f*Mathf.Sin(t));
+        // Follow through after the telegraph without snapping the raised hand down.
+        float held=m==null?0:Mathf.SmoothStep(0,1,(m.Splash-.21f)/.18f);
+        sentenceInk.SetVector("_Rite",new Vector4(charge+held,impact,m==null?0:m.Flash,t));
+        sentenceInk.SetFloat("_Lash",fight.Chains?1:0);
+        sentenceInk.SetFloat("_Wrath",fight.Wrath?1:0);
+        sentenceInk.SetFloat("_Speaking",ReadingVerdict && VerdictLines[verse].who=="형벌지기"?1:0);
+        if(m==null || m.Splash<=0)return;
+        if(fight.Chains)
+        {
+            ironTrail.SetPositionAndRotation(World(fight.ChainOrigin)+Vector3.up*(.37f+impact*.21f),Quaternion.LookRotation(World(fight.ChainAxis)));
+            ironTrail.localScale=new Vector3(1.53f,1.53f,Mathf.Clamp01((.39f-m.Splash)*16));
+        }
+        else
+        {
+            ironThorns.position=World(m.Strike);
+            ironThorns.localScale=new Vector3(1,impact,1);
+        }
+    }
+}

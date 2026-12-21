@@ -46,6 +46,7 @@ namespace GYH
 
         void RewardKill(int id)
         {
+            if(Sentencer || Jailers){GrantExperience(Sentencer?710:115);return;}
             if(Oblivion){GrantExperience(OblivionXp);return;}
             if(FareHunt){GrantExperience(WandererXp);return;}
             if(Gatekeeper){GrantExperience(520);return;}
