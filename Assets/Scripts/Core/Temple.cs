@@ -146,7 +146,7 @@ namespace GYH
                 {
                     TempleStrikes++;
                     if((Player.Position-m.Strike).Length<StaffRadius)ReceiveStrike(StaffSweep?62:47);
-                    m.Ready=m.Hp<GatekeeperHp*.4f?.57f:.86f;m.Splash=.34f;
+                    m.Ready=m.Hp<GatekeeperHp*.4f?.47f:.69f;m.Splash=.34f;
                 }
                 return;
             }

@@ -98,11 +98,15 @@ public sealed partial class FerryGame
         s.EndBrush();
         s.Text(640-half,32,22,title,shine);
         s.Text(640-half+nameWidth+22,33,17,amount,paper);
+        bool perfect=fight.PerfectAge<.74f;
+        bool counter=fight.CounterHit && fight.HitAge<.47f;
+        if(counter)status="반격  ·  "+fight.LastCharmDamage+" 피해";
+        else if(perfect)status="완벽 회피";
         if(!string.IsNullOrEmpty(status))
         {
             float span=Mathf.Min(530,s.TextWidth(17,status)+42);
             s.Round(new Rect(640-span*.5f,81,span,31),10,inkBlue);
-            s.Text(640,96,17,status,amber,true);
+            s.Text(640,96,17,status,perfect || counter?new Color(.52f,1,.96f):amber,true);
         }
         return true;
     }

@@ -81,7 +81,7 @@ namespace GYH
         static int HardHit(int damage){return damage+(damage+2)/5;}
         void ReceiveStrike(int damage)
         {
-            if(Player.Evading){Dodges++;Dodge=.43f;return;}
+            if(Player.Evading){RegisterDodge(.43f);return;}
             LastHurt=damage=HardHit(damage);
             Health=Math.Max(0,Health-damage);
             Hurt=.31f;
@@ -114,12 +114,12 @@ namespace GYH
                     if(i==0)
                     {
                         Waves++;
-                        m.Ready=.98f;
+                        m.Ready=.79f;
                         if(InSurge(Player.Position))ReceiveStrike(Jet?58:52);
                     }
                     else
                     {
-                        m.Ready=2.7f;
+                        m.Ready=2.16f;
                         if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(21);
                     }
                     continue;

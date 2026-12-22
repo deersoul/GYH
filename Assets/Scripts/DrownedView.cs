@@ -157,7 +157,8 @@ sealed class DrownedView : MonoBehaviour
             if(!active){pursuit[i]=0;continue;}
             V d=(m.Warning>0?m.Strike:f.Player.Position)-m.Position;
             if(f.Roaming && m.Temperament==Encounter.Temper.Return)d=f.FieldHomes[i]-m.Position;
-            obj.transform.SetPositionAndRotation(Point(m.Position),d.Length<.01f?Quaternion.identity:Quaternion.LookRotation(Point(d)));
+            float recoil=Mathf.Sin(Mathf.PI*Mathf.Clamp01(m.Flash/.20f));
+            obj.transform.SetPositionAndRotation(Point(m.Position)-Point(d).normalized*(.105f*recoil),d.Length<.01f?Quaternion.identity:Quaternion.LookRotation(Point(d)));
             var mat=variants[i];
             bool pursuing=f.Roaming?m.Temperament==Encounter.Temper.Chase:f.State==ActionState.Skirmish;
             pursuit[i]=Mathf.MoveTowards(pursuit[i],pursuing?1:0,Time.deltaTime*5);

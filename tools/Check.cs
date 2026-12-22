@@ -1579,8 +1579,42 @@ static class Check
         }
         Console.WriteLine("PASS: straw targets, range, repeat damage, no XP or quest credit at 6 rates");
     }
+    static void CheckPerfect(int hz)
+    {
+        float dt=1f/hz;
+        var f=new Encounter();
+        f.State=ActionState.Warning;f.Remaining=.12f;f.Center=f.Player.Position;
+        f.Tick(dt,1,0,false,true,false);
+        while(f.Time<.43f)f.Tick(dt,0,0,false,false,false);
+        Require(f.PerfectDodges==1 && f.CounterReady && f.Health==100,"perfect roll "+hz);
+        f.Tick(dt,0,0,false,false,true);
+        while(f.Time<1.4f)f.Tick(dt,0,0,false,false,false);
+        Require(f.Casts==1 && f.Hits==1 && f.CounterHit && f.Spirit==108 && !f.CounterReady,"buffered counter "+hz);
+        f.Tick(dt,0,0,false,false,true);
+        f.Tick(.91f,0,0,false,false,false);
+        Require(f.Hits==2 && !f.CounterHit && f.Spirit==100,"one counter only");
+        foreach(float when in new[]{.004f,.12f,.26f})
+        {
+            f=new Encounter{State=ActionState.Warning,Remaining=when};
+            f.Center=f.Player.Position;
+            f.Tick(.28f,0,0,false,true,false);
+            Require(f.Health==100 && f.Dodges==1 && f.CounterReady==(when<.16f),"dodge timing");
+        }
+        f=new Encounter{State=ActionState.Warning,Remaining=.08f};
+        f.Center=f.Player.Position+new V(8,0,0);
+        f.Tick(.1f,0,0,false,true,false);
+        Require(f.Dodges==1 && !f.CounterReady,"no reward outside danger");
+        f=new Encounter(true){State=ActionState.Skirmish};
+        for(int i=0;i<2;i++){f.Mobs[i].Strike=f.Player.Position;f.Mobs[i].Warning=.06f+.03f*i;}
+        f.Tick(.12f,0,0,false,true,false);
+        Require(f.Dodges==2 && f.PerfectDodges==1,"one perfect per roll");
+        f.Tick(Encounter.CounterWindow+.1f,0,0,false,false,false);
+        Require(!f.CounterReady,"counter expiry");
+        Console.WriteLine("PASS: perfect dodge, queued counter, crowd and expiry at "+hz);
+    }
     static void Main()
     {
+        foreach(int hz in new[]{20,30,60,90,120,144})CheckPerfect(hz);
         CheckFlood();
         CheckShrine();
         CheckEcho();

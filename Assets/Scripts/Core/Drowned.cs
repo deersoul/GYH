@@ -118,14 +118,14 @@ namespace GYH
             }
             if(LotusBoss){Damage(-1,power,.20f);LotusHits++;}
         }
-        void Damage(int id,int amount,float flash)
+        bool Damage(int id,int amount,float flash)
         {
-            if(!Lives(id) || Shrouded || SoulBell>0 || Veiled || (id==0 && Mist && !LanternLit))return;
+            if(!Lives(id) || Shrouded || SoulBell>0 || Veiled || (id==0 && Mist && !LanternLit))return false;
             if(Training)
             {
                 Targets[id].LastDamage=amount;
                 Targets[id].HitTime=Time;
-                return;
+                return true;
             }
             if(id<0)
             {
@@ -156,6 +156,7 @@ namespace GYH
                 if(id==BrandTarget){BurnsLeft=0;BurnAge=10;}
             }
             if((!Roaming || Trial || General || Gatekeeper) && Spirit==0 && Alive==0) Enter(ActionState.Cleared,0);
+            return true;
         }
         void TickMobs(float step)
         {
@@ -171,12 +172,12 @@ namespace GYH
                     m.Warning=Math.Max(0,m.Warning-step);
                     if(m.Warning==0)
                     {
-                        m.Ready=1.84f+i*.15f;
+                        m.Ready=1.48f+i*.135f;
                         m.Splash=.26f;
                         if(Nets)Waves++;
                         if((Player.Position-m.Strike).Length<=StrikeRadius)
                         {
-                            if(Player.Evading){Dodge=.43f;Dodges++;}
+                            if(Player.Evading)RegisterDodge(.43f);
                             else if(Hurt<=.08f)
                             {
                                 LastHurt=Nets?20:Rescue?13:8;
@@ -197,7 +198,7 @@ namespace GYH
                     continue;
                 }
                 // Keep the spirits in separate lanes when they close on Soha.
-                V move=d.Unit*Movement.Clamp((d.Length-(Nets?2.19f:1.41f))*3,-1,1.48f+.13f*i);
+                V move=d.Unit*Movement.Clamp((d.Length-(Nets?2.19f:1.41f))*3,-1,1.65f+.14f*i);
                 for(int j=0;j<Mobs.Length;j++)
                 {
                     if(j==i || !Lives(j))continue;

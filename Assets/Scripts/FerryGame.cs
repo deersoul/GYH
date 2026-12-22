@@ -546,6 +546,36 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH hero font ready "+HeroName);
         score.timeSamples=score.clip.samples-score.clip.frequency/3;
         Scene(true);
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhCombatReel")>=0)
+        {
+            Scene(false);
+            fight=new Encounter();
+            fight.Ghost=motor.Position+new V(.37f,0,3.61f);
+            motor.Zoom=5.31f;
+            motor.Pitch=.335f;
+            const float dt=1f/30;
+            int counters=0;
+            for(int frame=0;frame<240;frame++)
+            {
+                bool evade=fight.State==ActionState.Warning && fight.Remaining<.126f && !motor.Rolling;
+                bool attack=(frame==8 || frame==116 || frame==183 || (fight.CounterReady && motor.Phase>.79f));
+                bool lotus=frame>=83 && fight.LotusReady && fight.LotusCasts==0;
+                int hits=fight.Hits;
+                feedback.CaptureFrame=frame;
+                fight.Tick(dt,evade?(motor.Position.x>0?-1:1):0,0,false,evade,attack,lotus,frame==27,feedback.Pause(dt));
+                if(fight.Hits>hits && fight.CounterHit)counters++;
+                V d=fight.Ghost-motor.Position;
+                motor.Yaw=Mathf.LerpAngle(motor.Yaw*Mathf.Rad2Deg,Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,.114f)*Mathf.Deg2Rad;
+                RefreshHero();
+                yield return end;
+                CaptureScene("combat-"+frame.ToString("D3"),true);
+            }
+            feedback.CaptureFrame=-1;
+            Debug.LogFormat("GYH combat perfect={0} counters={1} lotus={2} burns={3} hp={4}",fight.PerfectDodges,counters,fight.LotusHits,fight.BurnTicks,fight.Health);
+            if(counters<1 || fight.LotusHits!=1 || fight.BurnTicks!=5){Application.Quit(7);yield break;}
+            Debug.Log("GYH combat reel passed");
+            Application.Quit();yield break;
+        }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhSnowPortrait")>=0)
         {
             yield return SnowPortrait(end);
@@ -1641,7 +1671,7 @@ public sealed partial class FerryGame : MonoBehaviour
         SkillButton(LotusCenter,3,Application.isMobilePlatform?"금련진":"1  금련진",fight.LotusCooldown,fight.LotusReady);
         SkillButton(BrandCenter,4,Application.isMobilePlatform?"홍염부":"2  홍염부",fight.BrandCooldown,true);
         Badge(2,CastCenter.x,Screen.height-CastCenter.y,.93f*r,1-.47f*fight.CastDelay/Encounter.CastPeriod);
-        TextAt(CastCenter.x,Screen.height-CastCenter.y+1.01f*r,r*2,.19f*r,"부적",gold);
+        TextAt(CastCenter.x,Screen.height-CastCenter.y+1.01f*r,r*2,.19f*r,fight.CounterReady?"반격 부적":"부적",fight.CounterReady?new Color(.52f,1,.96f):gold);
         GUI.color=Color.white;
     }
     void OnDestroy()

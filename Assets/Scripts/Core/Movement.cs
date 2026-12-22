@@ -42,7 +42,7 @@ namespace GYH
         public float Cooldown { get; private set; }
         public bool Rolling { get { return Cooldown>Recovery; } }
         public float Phase { get { return Rolling ? 1-(Cooldown-Recovery)/RollSeconds : 0; } }
-        public bool Evading { get { return Rolling && Phase>=.15f && Phase<.76f; } }
+        public bool Evading { get { return Rolling && Phase<.76f; } }
         public V Forward { get { return new V(0,0,1).Turn(Yaw); } }
         // Tilt above the inn and ferry roof as the camera approaches from the river.
         float ViewPitch { get {
@@ -104,7 +104,9 @@ namespace GYH
         }
 
         // Integrate a smooth distance curve rather than accumulating a speed per frame.
-        static float Curve(float p) { return p*p*(3-2*p); }
+        // Lead with the push-off and spend a little longer finding footing.
+        public static float RollProgress(float p) { return p+.22f*p*(1-p); }
+        static float Curve(float p) { p=RollProgress(p); return p*p*(3-2*p); }
         public void Tick(float dt,float horizontal,float vertical,bool walk,bool roll,V? aim=null)
         {
             V wish=new V(horizontal,0,vertical).Turn(Yaw);

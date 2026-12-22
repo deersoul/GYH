@@ -85,6 +85,14 @@ for start,note,gain in [(0,587.33,.56),(.12,880,.5),(.24,1174.66,.4),(.41,1396.9
     k=round(rate*start)
     chime[k:]+=bell(note)[:len(t)-k]*gain
 save('LevelUp',chime,.54)
+# A breath of silk, two struck jade notes and a low wooden heel on the return.
+begin(1.16)
+save('Perfect',noise(2700,1900)*env(.067,0,.018)*.21
+     +.31*wood(226)+.55*bell(880)+.42*np.roll(bell(1318.51),round(.062*rate))
+     +.17*noise(522,372)*env(.15,.03,.044),.67)
+begin(.72)
+save('Counter',.68*wood(186)+tone(82,212,.029)*env(.132)
+     +.34*noise(1740,1550)*env(.034,.009)+.24*bell(659.25),.72)
 demo=np.zeros(8*rate)
 for offset,key in [(.16,'Step'),(.49,'Step'),(1,'Throw'),(1.56,'Strike'),(2.2,'Oar'),(2.54,'Oar'),(2.88,'Oar'),
                    (3.1,'Roll'),(3.3,'Wave'),(4.27,'Lotus'),(5.39,'Brand'),(5.59,'Ember'),(6.59,'Ember'),(7.59,'Ember')]:

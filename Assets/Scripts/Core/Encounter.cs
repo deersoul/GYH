@@ -15,6 +15,29 @@ namespace GYH
         public ActionState State=ActionState.Waiting;
         public float Remaining, CastDelay, Hurt, Flash, Dodge, Time;
         public int Hits, Dodges, Casts;
+        public const float PerfectWindow=.16f, CounterWindow=1.6f;
+        public int PerfectDodges {get;private set;}
+        public V PerfectPoint {get;private set;}
+        public float PerfectAge {get{return Time-perfectAt;}}
+        public bool CounterReady {get{return counterArmed && PerfectAge<CounterWindow && !Finished;}}
+        public bool CounterHit {get;private set;}
+        public int LastCharmDamage {get;private set;}
+        float perfectAt=-10;
+        int rewardedRoll=-1;
+        bool counterArmed,queuedCharm;
+        void RegisterDodge(float duration,bool threatened=true)
+        {
+            Dodge=duration;
+            Dodges++;
+            // A miss outside the circle still counts in the results, but grants no counter.
+            if(!threatened || !Player.Evading || rewardedRoll==Rolls ||
+                Player.Phase*Movement.RollSeconds>PerfectWindow+.00001f)return;
+            rewardedRoll=Rolls;
+            PerfectDodges++;
+            perfectAt=Time;
+            PerfectPoint=Player.Position;
+            counterArmed=true;
+        }
         public bool Finished { get { return State==ActionState.Cleared || State==ActionState.Fallen; } }
         public float Stance;
         // Ordinary warm light remains on the paper lantern. The spirit flame is player controlled.
@@ -35,7 +58,7 @@ namespace GYH
             if(lit)LitAt=Time;
         }
         public const float Windup=.134f;
-        public struct Charm { public int Target; public V Point, Direction; public bool Live; public float Windup; }
+        public struct Charm { public int Target; public V Point, Direction; public bool Live, Counter; public float Windup; }
         public readonly Charm[] Charms=new Charm[2];
 
         // Skills use independent clocks. The real-time budget includes the brief
@@ -113,6 +136,10 @@ namespace GYH
             if(Finished || dt<=0)return;
             awardedThisTick=false;
             if(Targets!=null && !Player.Vale)FieldBoundary(dt);
+            // Remember a tap in the last part of the tumble, including on touch screens.
+            if(Player.Rolling && Player.Phase>.70f && cast)queuedCharm=true;
+            if(roll || lotus || brand)queuedCharm=false;
+            cast|=queuedCharm;
             if(Targets!=null && !InRange)cast=lotus=brand=false;
             // A hidden beast cannot be locked onto. In-flight hits and burns still resolve.
             if(Veiled || SoulBell>0)cast=lotus=brand=false;
@@ -146,6 +173,7 @@ namespace GYH
                 V? aim=aiming ? (V?)(Ground(target)-Player.Position):null;
                 Player.Slowed=Slow>0;
                 Player.Tick(step,x,z,walk,roll,aim);
+                if(!Player.Rolling)queuedCharm=false;
                 roll=false;
                 Hurt=Math.Max(0,Hurt-step);
                 Flash=Math.Max(0,Flash-step);
@@ -175,7 +203,8 @@ namespace GYH
                         if(Charms[i].Live) continue;
                         CastDelay=CastPeriod;
                         Casts++;
-                        Charms[i]=new Charm{Live=true,Target=target,Windup=Windup,Point=Player.Position+new V(0,1.32f,0),Direction=(Ground(target)-Player.Position).Unit};
+                        Charms[i]=new Charm{Live=true,Counter=CounterReady,Target=target,Windup=Windup,Point=Player.Position+new V(0,1.32f,0),Direction=(Ground(target)-Player.Position).Unit};
+                        counterArmed=false;
                         break;
                     }
                 }
@@ -195,10 +224,15 @@ namespace GYH
                     if(delta.Length<=.42f+step*16)
                     {
                         Charms[i].Live=false;
+                        int id=Charms[i].Target;
+                        bool counter=Charms[i].Counter;
+                        int power=Hero.Attack+(counter?(Hero.Attack+1)/2:0);
+                        if(!Damage(id,power,counter?.26f:.2f))continue;
                         HitAge=0;
                         Hits++;
-                        HitTarget=Charms[i].Target;
-                        Damage(HitTarget,Hero.Attack,.2f);
+                        HitTarget=id;
+                        LastCharmDamage=power;
+                        CounterHit=counter;
                         if(Finished)return;
                     }
                     else
@@ -214,7 +248,7 @@ namespace GYH
                     case ActionState.Pursuit:
                         // A floating spirit can cross crates. Commit the strike to a fixed point.
                         if(toGhost.Length>2.4f)
-                            Ghost=Ghost-toGhost.Unit*(step*3.52f);
+                            Ghost=Ghost-toGhost.Unit*(step*3.88f);
                         else
                         {
                             Center=Player.Position;
@@ -229,8 +263,7 @@ namespace GYH
                         Enter(ActionState.Impact,.29f);
                         if((Player.Position-Center).Length>Radius || Player.Evading)
                         {
-                            Dodge=.55f;
-                            Dodges++;
+                            RegisterDodge(.55f,(Player.Position-Center).Length<=Radius);
                         }
                         else
                         {
@@ -241,7 +274,7 @@ namespace GYH
                         }
                         break;
                     case ActionState.Impact:
-                        if(Remaining<=0) Enter(ActionState.Recovery,.42f);
+                        if(Remaining<=0) Enter(ActionState.Recovery,.32f);
                         break;
                     case ActionState.Recovery:
                         if(Remaining<=0) Enter(ActionState.Pursuit,0);

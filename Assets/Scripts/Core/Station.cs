@@ -182,7 +182,7 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning==0)
                     {
-                        m.Ready=1.24f;m.Splash=.23f;
+                        m.Ready=1f;m.Splash=.23f;
                         if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)ReceiveStrike(Player.Garden?53:Player.WolhaVillage?48:General?18:ReleaseGuards?46:Jailers?39:FareHunt?35:31);
                     }
                 }
@@ -203,7 +203,7 @@ namespace GYH
                 Gallop=Cool(Gallop,dt);
                 m.Position=DashFrom+(DashTo-DashFrom)*(1-Gallop/.52f);
                 if(!trampled && (Player.Position-m.Position).Length<1.46f){trampled=true;ReceiveStrike(62);}
-                if(Gallop==0){m.Ready=secondCharge?.19f:.79f;m.Splash=.19f;}
+                if(Gallop==0){m.Ready=secondCharge?.19f:.64f;m.Splash=.19f;}
                 return;
             }
             if(m.Warning>0)
@@ -215,7 +215,7 @@ namespace GYH
                 {
                     Swings++;
                     if((Player.Position-m.Position).Length<3.66f)ReceiveStrike(55);
-                    m.Splash=.35f;m.Ready=.78f;
+                    m.Splash=.35f;m.Ready=.63f;
                 }
                 return;
             }

@@ -137,7 +137,7 @@ namespace GYH
                 m.Warning=Cool(m.Warning,dt);
                 if(m.Warning==0)
                 {
-                    m.Splash=.32f;m.Ready=snuffed?.86f:1.19f;
+                    m.Splash=.32f;m.Ready=snuffed?.69f:.95f;
                     if((Player.Position-m.Strike).Length<=StrikeRadius && Hurt<.055f)ReceiveStrike(snuffed?47:38);
                 }
                 return;

@@ -131,7 +131,7 @@ namespace GYH
             {
                 m.Warning=Cool(m.Warning,dt);
                 if(m.Warning>0)return;
-                m.Splash=.39f;m.Ready=Wrath?.83f:1.24f;
+                m.Splash=.39f;m.Ready=Wrath?.67f:1f;
                 if(Chains?InChains(Player.Position):(Player.Position-m.Strike).Length<=StrikeRadius)
                     ReceiveStrike(Chains?56:49);
                 Waves++;

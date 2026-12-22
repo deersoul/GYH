@@ -100,7 +100,8 @@ sealed class Ferryman : MonoBehaviour
         Vector3 d=World(f.Player.Position)-position;
         d.y=0;
         if(d.sqrMagnitude<.0001f)d=Vector3.forward;
-        transform.SetPositionAndRotation(position,Quaternion.LookRotation(d));
+        float recoil=passenger.HasValue?0:Mathf.Sin(Mathf.PI*Mathf.Clamp01(f.Flash/.2f));
+        transform.SetPositionAndRotation(position-d.normalized*(.072f*recoil),Quaternion.LookRotation(d));
         float raise=f.State==ActionState.Warning?Mathf.SmoothStep(0,1,1-f.Remaining/Encounter.WarningTime):0;
         // Land the oar on the warning boundary, exactly when damage is tested.
         if(f.State==ActionState.Warning)

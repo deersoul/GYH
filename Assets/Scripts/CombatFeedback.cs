@@ -20,9 +20,10 @@ sealed class CombatFeedback : MonoBehaviour
     Camera cam;
     AudioSource audioBus;
     readonly AudioClip[] sounds=new AudioClip[(int)Cue.Count];
-    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Count}
-    int bells,cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
-    float pause,shock,rollStart,impactTime;
+    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Perfect,Counter,Count}
+    int perfect,bells,cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
+    const float SlowSeconds=.26f;
+    float slowLeft,pause,shock,rollStart,impactTime;
     Vector3 dustOrigin;
     Encounter previous;
     public bool Muted { get {return audioBus.mute;} set {audioBus.mute=value;} }
@@ -58,8 +59,10 @@ sealed class CombatFeedback : MonoBehaviour
         Muted=silent;
         Debug.Log("GYH sound effects loaded "+sounds.Length);
     }
+    public int CaptureFrame=-1;
     void Play(Cue cue,float gain=1)
     {
+        if(CaptureFrame>=0)Debug.Log("GYH cue "+CaptureFrame+" "+cue+" "+(gain*.75f).ToString("F4",System.Globalization.CultureInfo.InvariantCulture));
         audioBus.PlayOneShot(sounds[(int)cue],gain*.75f);
     }
     public void FishingSound(CastStage state)
@@ -85,9 +88,14 @@ sealed class CombatFeedback : MonoBehaviour
     }
     public float Pause(float dt)
     {
-        float d=Mathf.Min(pause,dt*.98f);
-        pause-=d;
-        return d;
+        // Integrate a linear ramp from 30% speed to full speed independently
+        // of frame rate. Only the encounter slows, never UI, music or skill clocks.
+        float hold=Mathf.Min(pause,dt*.98f);
+        pause-=hold;
+        float span=Mathf.Min(dt-hold,slowLeft);
+        float slow=span*.70f*(slowLeft-.5f*span)/SlowSeconds;
+        slowLeft-=span;
+        return hold+slow;
     }
     void Impact(float seconds,float amplitude)
     {
@@ -106,19 +114,41 @@ sealed class CombatFeedback : MonoBehaviour
             bells=calls=cast=hit=roll=beat=wave=lotus=brand=burn=foot=0;
             hp=f.Hero.MaxHealth;
             level=f.StartingLevel;
-            pause=shock=0;
+            perfect=0;
+            slowLeft=pause=shock=0;
             rollStart=-10;
             echoAt=-10;
         }
         if(f.Hero.Level>level){level=f.Hero.Level;Play(Cue.LevelUp);}
         if(f.Casts!=cast) Play(Cue.Throw,.78f);
-        if(f.Hits!=hit){ Play(Cue.Strike,.79f); Impact(.032f,.026f); }
-        if(f.LotusCasts!=lotus){ Play(Cue.Lotus); Impact(.049f,.046f); }
+        if(f.Hits!=hit)
+        {
+            Play(f.CounterHit?Cue.Counter:Cue.Strike,.86f);
+            if(f.CounterHit)Impact(.065f,.063f);
+            else Impact(.038f,.032f);
+        }
+        if(f.LotusCasts!=lotus)
+        {
+            Play(Cue.Lotus);
+            if(f.LotusHits>0)Impact(.054f,.051f);
+        }
         if(f.BrandCasts!=brand) Play(Cue.Brand);
-        if(f.BurnTicks!=burn) Play(Cue.Ember,.68f);
+        if(f.BurnTicks!=burn && f.BurnAge<.2f)
+        {
+            bool ignition=f.BrandAge<.5f;
+            Play(Cue.Ember,ignition?1:.66f);
+            if(ignition)Impact(.034f,.036f);
+        }
+        if(f.PerfectDodges!=perfect)
+        {
+            perfect=f.PerfectDodges;
+            Play(Cue.Perfect);
+            slowLeft=SlowSeconds;
+            Impact(.028f,.033f);
+        }
         if(f.Bells!=bells){Play(Cue.TempleBell,.95f);bells=f.Bells;}
         if(f.Calls!=calls){Play(Cue.TigerCall,.75f);calls=f.Calls;}
-        if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave); Impact(0,.023f); }
+        if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave,f.PerfectAge<.15f?.44f:1); Impact(0,.023f); }
         if(f.OarBeats!=beat)Play(f.Tiger?Cue.TigerSnarl:Cue.Oar,.85f);
         if(f.Health<hp){Play(Cue.Hurt); Impact(.043f,.058f);}
         if(f.Rolls!=roll)
@@ -136,7 +166,7 @@ sealed class CombatFeedback : MonoBehaviour
         if(age<.17f && shock>0)
         {
             float s=shock*Mathf.Pow(1-age/.17f,2);
-            cam.transform.position+=s*(cam.transform.right*Mathf.Cos(age*143)+up*Mathf.Sin(age*109));
+            cam.transform.position+=s*(cam.transform.right*(.54f*Mathf.Cos(age*91))+up*(.63f*Mathf.Sin(age*81))+cam.transform.forward*Mathf.Cos(age*52));
         }
         else shock=0;
     }
@@ -352,18 +382,66 @@ sealed class CombatFeedback : MonoBehaviour
             Glow(p,.14f,tint,.84f*bright);
         }
     }
+    // Curved ribbons follow the casting hand. Budgeted inside the shared effect mesh.
+    void Arc(Vector3 pivot,Vector3 x,Vector3 y,float angle,float sweep,float width,Color tint,float opacity)
+    {
+        Vector3 last=pivot+x*Mathf.Cos(angle)+y*Mathf.Sin(angle);
+        for(int i=1;i<=12;i++)
+        {
+            float u=i/12f, a=angle+sweep*u;
+            Vector3 next=pivot+x*Mathf.Cos(a)+y*Mathf.Sin(a);
+            Streak((last+next)*.5f,(next-last)*.84f,width*(.22f+.78f*u),tint,u*opacity);
+            last=next;
+        }
+    }
+    void EvadeLight(Encounter f,Guide g,Vector3 hero)
+    {
+        float age=f.PerfectAge;
+        if(age<.58f)
+        {
+            float u=age/.58f,fade=(1-u)*(1-u);
+            Vector3 center=P(f.PerfectPoint)+up*.086f;
+            float radius=.46f+2.64f*u*(2-u);
+            FloorRing(center,radius,-u,pool,fade);
+            for(int i=0;i<3;i++)
+                Arc(center+up*(.16f+.46f*u),right*radius,forward*radius+up*.23f,
+                    2.094f*i+u*2.6f,1.47f,.049f,i==0?white:pool,fade);
+            Scatter(center+up*.64f,age,.53f,pool,29,1.26f);
+        }
+        if(f.CounterReady && !f.Player.Rolling)
+        {
+            Vector3 p=P(g.Palm);
+            float fade=Mathf.Clamp01((Encounter.CounterWindow-age)*4);
+            Glow(p,.27f,pool,.73f*fade);
+            for(int i=0;i<5;i++)
+                Glow(p+Ring(age*6+i*1.257f)*.123f+up*(.067f*Mathf.Sin(age*9+i)),.045f,white,fade);
+        }
+        if(!f.Player.Rolling)return;
+        float phase=f.Player.Phase;
+        Vector3 axis=P(new V(0,0,1).Turn(f.Player.Facing)),side=Vector3.Cross(up,axis);
+        float pulse=Mathf.Sin(phase*Mathf.PI);
+        for(int i=-1;i<=1;i+=2)
+            Streak(hero+up*(.18f+.08f*i)+side*(i*.34f)-axis*(.62f*pulse),axis*(.7f*pulse),
+                .024f,age<.53f?pool:white,pulse*.66f);
+    }
     void Seals(Encounter f,Guide g,bool sailing)
     {
         float t=f.Time;
         Vector3 hero=P(f.Player.Position);
+        EvadeLight(f,g,hero);
         foreach(var c in f.Charms)
         {
             if(!c.Live || f.TigerHidden)continue;
             Vector3 pos=c.Windup>0?P(g.Fingertip):P(c.Point);
-            Glow(pos,.34f,gold,.53f);
+            Glow(pos,c.Counter?.48f:.34f,c.Counter?pool:gold,.6f);
             if(c.Windup>0)continue;
             Vector3 d=P(c.Direction);
-            Streak(pos-d*.55f,d*.58f,.07f,gold,.95f);
+            Streak(pos-d*.55f,d*.58f,.07f,c.Counter?pool:gold,.95f);
+            if(c.Counter)
+            {
+                Streak(pos-d*.79f,d*.84f,.12f,pool,.59f);
+                Streak(pos-d*.52f,d*.54f,.035f,white,1);
+            }
             for(int j=1;j<=19;j++)
             {
                 float a=j*.089f;
@@ -375,12 +453,16 @@ sealed class CombatFeedback : MonoBehaviour
         {
             Vector3 chest=Contact(f,f.HitTarget);
             float a=f.HitAge;
-            float flare=Mathf.Clamp01(1-Mathf.Abs(a-.09f)*6);
+            float flare=Mathf.Clamp01(1-a*4.8f);
+            float scale=f.CounterHit?1.34f:1;
+            Color sparks=f.CounterHit?pool:gold;
+            Streak(chest,(vertical*.58f-right*.15f)*scale,.046f,sparks,flare*flare);
+            Glow(chest,.37f*scale,white,flare);
             Glow(chest,.77f,gold,.59f*flare);
             Quad(chest,right*.108f+up*.035f,up*.26f-right*.076f,fire,1-a*4,2);
-            Quad(chest,right*(.13f+a*1.82f),vertical*(.13f+a*1.82f),gold,flare,3);
+            Quad(chest,right*(.13f+a*1.82f),vertical*(.13f+a*1.82f),sparks,flare,3);
             Streak(chest,right*.92f+up*.09f,.051f,white,flare);
-            Scatter(chest,a-.064f,.37f,gold,44,.96f);
+            Scatter(chest,a,.37f,sparks,36,.96f*scale);
         }
         if(f.LotusAge<1)
         {
@@ -394,7 +476,19 @@ sealed class CombatFeedback : MonoBehaviour
             float size=Encounter.LotusRadius;
             FloorRing(origin,size*1.05f,t*.3f,gold,fade,1);
             FloorRing(origin,size*1.19f*Mathf.SmoothStep(.23f,1,a*3.1f),0,white,fade*.65f);
-            for(int i=0;i<84;i++)
+            if(a<.45f)
+            {
+                float u=a/.45f,open=u*(2-u);
+                for(int petal=0;petal<12;petal++)
+                {
+                    Vector3 dir=Ring(petal*Mathf.PI/6+.16f*open);
+                    Vector3 p=origin+dir*(.66f+2.58f*open)+up*(.05f+.56f*Mathf.Sin(u*Mathf.PI));
+                    Vector3 axis=(dir+up*(1.1f-open)).normalized;
+                    Streak(p,axis*(.57f-.36f*u),.13f,gold,(1-u)*fade);
+                    Streak(p,axis*.37f,.033f,white,(1-u)*fade);
+                }
+            }
+            for(int i=0;i<62;i++)
             {
                 float u=Frac(i*.3417f);
                 float w=Frac(i*.771f+.27f);
@@ -417,6 +511,18 @@ sealed class CombatFeedback : MonoBehaviour
             float fade=f.BurnsLeft>0?1:Mathf.Clamp01(1-f.BurnAge*2.25f);
             Vector3 mark=Vector3.Lerp(P(g.Palm),chest+up*.12f,Mathf.Clamp01(a*5));
             float pulse=Mathf.Clamp01(1-3*f.BurnAge);
+            if(a<.34f)
+            {
+                float cut=Mathf.SmoothStep(0,1,(a-.084f)/.154f);
+                Vector3 axis=P(new V(0,0,1).Turn(f.Player.Facing));
+                Arc(hero+up*1.39f,axis*.95f,up*.84f+Vector3.Cross(up,axis)*.32f,
+                    2.12f-1.68f*cut,-1.25f,.076f,fire,cut*Mathf.Clamp01((.34f-a)*8));
+            }
+            if(pulse>0)
+            {
+                Streak(mark,up*(.81f*pulse)+right*.14f,.086f,gold,pulse);
+                FloorRing(boss+up*.105f,1.52f-.92f*pulse,0,fire,.89f*pulse);
+            }
             Glow(mark,.69f+.21f*pulse,fire,.46f*fade);
             Quad(mark,right*.146f-up*.049f,up*.338f+right*.114f,new Color(.83f,.034f,.012f),fade,2);
             FloorRing(boss+up*.11f,1.05f,-a,fire,fade*.84f,1);
@@ -537,7 +643,7 @@ sealed class CombatFeedback : MonoBehaviour
         if(!silhouette)return;
         bodyEcho.enabled=age<.23f;
         headEcho.enabled=age<.23f && g.Sculpted;
-        if(age<.23f)echoInk.SetFloat("_Strength",.26f*(1-age/.23f));
+        if(age<.23f)echoInk.SetFloat("_Strength",(f.PerfectAge<.55f?.49f:.24f)*(1-age/.23f));
     }
     public void Sync(Encounter f,Guide g,GuideHead head,bool inspecting,bool sailing=false)
     {

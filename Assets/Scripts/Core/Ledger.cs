@@ -140,7 +140,7 @@ namespace GYH
                 m.Splash=.26f;
                 if(Chains?InChains(Player.Position):(Player.Position-m.Strike).Length<=StrikeRadius)ReceiveStrike(Chains?63:57);
                 Waves++;
-                m.Ready=m.Hp>WardenHp/2?.94f:.65f;
+                m.Ready=m.Hp>WardenHp/2?.76f:.53f;
                 return;
             }
             if(m.Hp<=WardenHp*(Judgments==0?.68f:.28f) && Judgments<2)
@@ -201,7 +201,7 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning>0)continue;
                     m.Splash=.26f;
-                    m.Ready=i>=Hollow.First?1.27f:i==3?1.21f:1.54f;
+                    m.Ready=i>=Hollow.First?1.02f:i==3?.97f:1.23f;
                     if((Player.Position-m.Strike).Length<=StrikeRadius && Hurt<.07f)
                     {
                         if(i==2 && !Player.Evading)Slow=1.66f;

@@ -160,7 +160,7 @@ namespace GYH
                     InkCenter=m.Strike;InkLeft=DreamLord?6:4.8f;inkTick=.76f;
                     if((Player.Position-InkCenter).Length<=InkRadius)ReceiveStrike(DreamLord?56:44);
                 }
-                m.Splash=.35f;Waves++;m.Ready=DreamLord?(DreamFury?.67f:1.11f):m.Hp>InkHp/2?1.41f:.94f;
+                m.Splash=.35f;Waves++;m.Ready=DreamLord?(DreamFury?.54f:.89f):m.Hp>InkHp/2?1.13f:.76f;
                 return;
             }
             if(Calls<2 && m.Hp<=(DreamLord?LordHp:InkHp)*(Calls==0?.7f:DreamLord?.30f:.32f))

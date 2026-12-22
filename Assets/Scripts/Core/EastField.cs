@@ -33,6 +33,7 @@ namespace GYH
             if(inside==Roaming)return;
             Roaming=inside;
             for(int i=0;i<Charms.Length;i++)Charms[i].Live=false;
+            counterArmed=queuedCharm=false;perfectAt=-10;
             BurnsLeft=0;BurnAge=BrandAge=LotusAge=HitAge=10;
             Pursuers=Alive=0;
             Spirit=inside?0:MaxSpirit;
@@ -88,7 +89,8 @@ namespace GYH
                 {
                     m.Temperament=Temper.Return;
                     m.Warning=m.Splash=0;
-                    if(BrandTarget==i){BurnsLeft=0;BurnAge=10;}
+                    if(BrandTarget==i){counterArmed=queuedCharm=false;perfectAt=-10;
+            BurnsLeft=0;BurnAge=10;}
                     for(int j=0;j<Charms.Length;j++)if(Charms[j].Target==i)Charms[j].Live=false;
                 }
                 if(m.Temperament==Temper.Return)
@@ -105,14 +107,14 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning==0)
                     {
-                        m.Splash=.26f;m.Ready=1.29f;
+                        m.Splash=.26f;m.Ready=1.04f;
                         if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(Player.Willow?23:13);
                     }
                     continue;
                 }
                 m.Ready=Cool(m.Ready,dt);
                 if(distance<=1.41f && m.Ready<=0){m.Warning=Drowned.Windup;m.Strike=Player.Position;continue;}
-                V move=distance>1.15f?d.Unit*3.46f:new V();
+                V move=distance>1.15f?d.Unit*3.81f:new V();
                 for(int j=0;j<Mobs.Length;j++)
                 {
                     if(i==j || Mobs[j].Hp==0)continue;

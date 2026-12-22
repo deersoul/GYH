@@ -157,12 +157,16 @@ namespace GYH
             {
                 wrist=Lerp(wrist,a.neck+new V(.316f,.081f,.085f),a.draw);
                 wrist=Lerp(wrist,a.neck+new V(.223f,.095f,.66f),a.reach);
+                wrist+=new V(.057f,-.049f,-.076f)*a.snap;
+                wrist=Lerp(wrist,a.neck+new V(.37f,.411f,.143f),a.lift);
+                wrist=Lerp(wrist,a.neck+new V(.04f,-.18f,.625f),a.cut);
             }
             else
             {
                 wrist+=new V(-.081f,.056f,-.113f)*a.stance;
                 wrist=Lerp(wrist,a.neck+new V(-.531f,-.219f,-.392f),a.reach);
             }
+            wrist=Lerp(wrist,a.neck+new V(.70f*s,s>0?.095f:-.045f,.16f),a.bloom);
             if(Embrace>0)wrist=Lerp(wrist,shoulder+new V(.093f*s,s>0?.017f:-.121f,.51f),Embrace);
             wrist=Lerp(wrist,a.hip+new V(.454f*s,.175f,.363f),a.tuck);
             ProjectCloth(ref wrist,.14f,true);

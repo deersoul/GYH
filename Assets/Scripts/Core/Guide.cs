@@ -74,6 +74,7 @@ namespace GYH
         struct Motion
         {
             public float time,run,step,tuck,lean,reach,draw,stance,twist,turn,impact,trail;
+            public float bloom,lift,cut,snap,land;
             public V hip,waist,neck,head,direction;
         }
         Motion Animate(Movement m,Encounter combat)
@@ -81,22 +82,41 @@ namespace GYH
             Motion a=new Motion();
             a.time=m.Time;
             float phase=m.Phase;
-            a.tuck=Pulse(phase,.19f,.76f,1);
+            a.tuck=Pulse(phase,.184f,.705f,.965f);
+            a.land=Pulse(phase-.69f,.165f,.19f,.31f);
             a.run=Sat(m.Speed/Movement.Run)*(1-a.tuck);
             a.step=Sin(m.Stride)*a.run;
             a.direction=m.LocalStep;
             float age=combat==null?1:Math.Min(combat.SkillAge,Encounter.CastPeriod-combat.CastDelay);
             float free=1-a.tuck;
-            a.draw=Pulse(age,.063f,.069f,.137f)*free;
-            a.reach=Pulse(age-.054f,.084f,.22f,.424f)*free;
+            // Choose the newest cast. Each follow-through yields to movement or a roll.
+            bool skill=combat!=null && age==combat.SkillAge;
+            if(skill && age==combat.BrandAge)
+            {
+                a.lift=Pulse(age,.104f,.112f,.212f)*free;
+                a.cut=Pulse(age-.11f,.098f,.235f,.46f)*free;
+                a.draw=a.lift;
+                a.reach=.82f*a.cut;
+            }
+            else if(skill)
+            {
+                a.bloom=Pulse(age,.138f,.252f,.47f)*free;
+                a.reach=.46f*a.bloom;
+            }
+            else
+            {
+                a.draw=Pulse(age,.058f,.072f,.135f)*free;
+                a.reach=Pulse(age-.061f,.073f,.177f,.45f)*free;
+                a.snap=Pulse(age-.129f,.064f,.082f,.234f)*free;
+            }
             a.stance=(combat==null?0:combat.Stance)*free;
             a.impact=combat==null?0:Pulse(.43f-combat.Hurt,.065f,.106f,.43f)*free;
             a.turn=m.TrailTurn*free;
             a.trail=m.TrailSpeed*free;
-            a.twist=.23f*a.step+.38f*a.draw-.89f*a.reach-.17f*a.stance+.22f*a.impact;
-            a.lean=.13f*a.run+.14f*a.reach-.074f*a.draw-.23f*a.impact+.62f*a.tuck;
+            a.twist=.23f*a.step+.38f*a.draw-.89f*a.reach-.17f*a.stance+.22f*a.impact+.39f*a.bloom+.15f*a.snap-.14f*a.cut;
+            a.lean=.13f*a.run+.14f*a.reach-.074f*a.draw-.23f*a.impact+.62f*a.tuck+.14f*a.land+.092f*a.cut-.105f*a.bloom-.058f*a.snap;
             float breath=.006f*Sin(a.time*2.37f);
-            float drop=.054f*a.run*Cos(m.Stride)*Cos(m.Stride)+.085f*a.stance+.055f*a.reach+.049f*a.impact;
+            float drop=.054f*a.run*Cos(m.Stride)*Cos(m.Stride)+.085f*a.stance+.055f*a.reach+.049f*a.impact+.074f*a.bloom+.045f*a.cut+.066f*a.land;
             a.hip=new V(.026f*a.step-.034f*a.reach,.907f-drop+.026f*a.tuck,.039f*a.reach);
             a.waist=a.hip+Bend(Up*.282f,a.lean*.52f);
             a.neck=a.waist+Bend(Up*(.271f+breath),a.lean)+Right*(.034f*a.reach);
@@ -157,7 +177,7 @@ namespace GYH
             Motion a=Animate(m,combat);
             Expression(a,combat);
 
-            float p=m.Phase,rot=2*Pi*Ease((p-.033f)/.921f);
+            float p=m.Phase,rot=2*Pi*Ease((Movement.RollProgress(p)-.037f)/.902f);
             long begin=System.Diagnostics.Stopwatch.GetTimestamp();
             BeginDrape(m,rot);
             for(int s=-1;s<=1;s+=2) Leg(a,s,m.Stride);
@@ -171,7 +191,7 @@ namespace GYH
             ClothTicks=System.Diagnostics.Stopwatch.GetTimestamp()-begin;
             Head(a);
             float c=Cos(rot),sn=Sin(rot),cy=Cos(m.Facing),sy=Sin(m.Facing);
-            float bank=.27f*a.tuck*Cos(p*Pi);
+            float bank=.31f*a.tuck*Cos(p*Pi)-.08f*a.land;
             V pivot=Up*(.86f+.1f*a.tuck)+North*(.31f*a.tuck);
             float low=100,cb=Cos(bank),sb=Sin(bank);
             BodyCount=Count;

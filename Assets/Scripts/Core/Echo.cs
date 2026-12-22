@@ -111,11 +111,11 @@ namespace GYH
             m.Warning=Math.Max(0,m.Warning-dt);
             if(m.Warning>0)return;
             Waves++;
-            m.Ready=Repeating?.24f:1.05f;
+            m.Ready=Repeating?.24f:.84f;
             m.Splash=.23f;
             V d=Player.Position-m.Strike;
             if(d.x*d.x+d.z*d.z>StrikeRadius*StrikeRadius)return;
-            if(Player.Evading){Dodges++;Dodge=.43f;return;}
+            if(Player.Evading){RegisterDodge(.43f);return;}
             LastHurt=Repeating?36:48;
             LastHurt=HardHit(LastHurt);
             Health=Math.Max(0,Health-LastHurt);

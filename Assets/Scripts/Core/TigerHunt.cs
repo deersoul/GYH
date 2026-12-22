@@ -86,8 +86,7 @@ namespace GYH
                     Enter(ActionState.Impact,.29f);
                     if((Player.Position-Center).Length>Radius || Player.Evading)
                     {
-                        Dodge=.55f;
-                        Dodges++;
+                        RegisterDodge(.55f,(Player.Position-Center).Length<=Radius);
                     }
                     else
                     {
@@ -99,7 +98,7 @@ namespace GYH
                     }
                     break;
                 case ActionState.Impact:
-                    if(Remaining==0)Enter(ActionState.Recovery,Enraged?.63f:1.07f);
+                    if(Remaining==0)Enter(ActionState.Recovery,Enraged?.51f:.86f);
                     break;
                 case ActionState.Recovery:
                     if(Remaining==0)Enter(ActionState.Pursuit,Enraged?.54f:.92f);
