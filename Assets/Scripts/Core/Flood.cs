@@ -13,7 +13,7 @@ namespace GYH
         public static readonly V Healer=new V(3.17f,0,45.92f);
         public static readonly V Bowl=new V(4.88f,0,49.51f);
         public static readonly V Ribbon=new V(-1.49f,0,53);
-        public static readonly V Survivor=new V(.03f,0,57.32f);
+        public static readonly V Survivor=new V(.03f,0,57.32f+Hill.RoadLength);
         public FloodStep Flood;
         public int NetsCleared;
         public bool InWillow {get {return CanSail && Across;}}
@@ -86,8 +86,8 @@ namespace GYH
     {
         public bool Nets {get;private set;}
         public const int CrabHp=102,CrabXp=45;
-        public float StrikeRadius {get {return InkJudge?InkRadius:Sentencer?2.75f:Oblivion?2.38f:Trial?2.56f:EchoFight?1.91f:Nets?2.08f:Drowned.Reach;}}
-        public float WindupTime {get {return InkJudge?(Mobs[0].Hp>InkHp/2?1.21f:1.01f):Sentencer?(Wrath?.92f:1.16f):Oblivion?1.12f:Trial?1.18f:EchoFight?(Repeating?.81f:1.11f):Nets?1.16f:Drowned.Windup;}}
+        public float StrikeRadius {get {return DreamLord || InkJudge?InkRadius:Sentencer?2.75f:Oblivion?2.38f:Trial?2.56f:EchoFight?1.91f:Nets?2.08f:Drowned.Reach;}}
+        public float WindupTime {get {return DreamLord?(DreamFury?.87f:1.12f):InkJudge?(Mobs[0].Hp>InkHp/2?1.21f:1.01f):Sentencer?(Wrath?.92f:1.16f):Oblivion?1.12f:Trial?1.18f:EchoFight?(Repeating?.81f:1.11f):Nets?1.16f:Drowned.Windup;}}
         public static readonly V NetStart=new V(.54f,0,50.83f);
 
         public static Encounter NetCrabs(int xp,int health,int defeated)

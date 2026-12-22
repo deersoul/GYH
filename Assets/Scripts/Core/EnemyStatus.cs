@@ -4,7 +4,7 @@ namespace GYH
     {
         public const int NoEnemy=-2;
         // The keeper and tiger use the spirit slot (-1). A boss stays pinned during summons and invulnerable phases.
-        public bool MobBoss {get{return InkJudge || Trial || General || Gatekeeper || Surge || EchoFight || Oblivion || Sentencer;}}
+        public bool MobBoss {get{return DreamLord || InkJudge || Trial || General || Gatekeeper || Surge || EchoFight || Oblivion || Sentencer;}}
         public int BannerTarget
         {
             get
@@ -21,6 +21,7 @@ namespace GYH
         public int MaximumHp(int id)
         {
             if(id<0)return Tiger?TigerHealth:MaxSpirit;
+            if(Player.Garden)return DreamLord?LordHp:DreamHp;
             if(Player.WolhaVillage)return InkJudge?InkHp:FacelessHp;
             if(Sentencer || Jailers)return Sentencer?SentencerHp:GuardHealth;
             if(Oblivion)return OblivionHp;
@@ -33,11 +34,12 @@ namespace GYH
             if(Nets)return CrabHp;
             if(Rescue)return AmbushHp;
             if(Surge)return id==0?SurgeHp:64;
-            return Roaming?WildHp:Drowned.MaxHp;
+            return Roaming?FieldHealth:Drowned.MaxHp;
         }
         public string EnemyName(int id)
         {
             if(id<0)return Tiger?"장산범":"나루지기";
+            if(Player.Garden)return DreamLord?"식몽귀":"몽귀";
             if(Player.WolhaVillage)return InkJudge?"기록살귀":"무명귀";
             if(Sentencer || Jailers)return Sentencer?"형벌지기":ReleaseGuards?"봉인된 옥졸귀":"옥졸귀";
             if(Oblivion)return "망각귀";

@@ -9,7 +9,7 @@ public sealed partial class FerryGame
         try
         {
             Interact();FinishSailing();
-            motor.Position=new V(.73f,0,55.92f);
+            motor.Position=new V(.73f,0,55.92f+Hill.RoadLength);
             Interact();
             yield return end;
             CaptureScene("shrine-offer");
@@ -75,7 +75,7 @@ public sealed partial class FerryGame
             if(!motor.ChildrenHome || !children[0].activeSelf || !children[1].activeSelf)
             {Debug.LogError("GYH rescued children reload");Application.Quit(62);yield break;}
             noticeTime=0;
-            motor.Position=new V(.73f,0,55.78f);
+            motor.Position=new V(.73f,0,55.78f+Hill.RoadLength);
             motor.Yaw=motor.Facing=0;
             RefreshHero();
             yield return end;
@@ -119,7 +119,7 @@ public sealed partial class FerryGame
         if(!quests.Across)return "선착장에서 버들마을로 건너가기";
         switch(quests.Shrine)
         {
-            case ShrineStep.Offer:return "금줄 너머 다래와 대화";
+            case ShrineStep.Offer:return "둑길 건너 다래와 대화";
             case ShrineStep.Trail:return fight.LanternLit?"뒷산 돌탑에서 종이배 조사":"등불 켜고 뒷산 발자국 찾기";
             case ShrineStep.Lamps:return (fight.LanternLit?"사당 앞 석등 밝히기   ":"등불 켜고 석등 밝히기   ")+
                 (quests.WestLit || quests.EastLit?"1":"0")+" / 2";

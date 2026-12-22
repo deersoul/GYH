@@ -6,6 +6,7 @@ Shader "GYH/River"
         _Bank ("Opposite shore",2D)="white"{}
         _Portrait ("Face",2D)="white"{}
         _Silks ("Hanbok",2D)="white"{}
+        _TuhoInlay ("Tuho gold leaf",2D)="black"{}
     }
     SubShader
     {
@@ -18,6 +19,7 @@ Shader "GYH/River"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            sampler2D _Needles, _TuhoInlay;
             sampler2D _Atlas, _Bank, _Reflection, _Portrait, _Silks;
             float _Blink, _Webtoon, _Fishing;
             float4 _Expression;
@@ -41,6 +43,23 @@ Shader "GYH/River"
                 // effects share the shader but already use world coordinates.
                 bool body=i.color.a>.70 && i.color.a<.80;
                 if(body)p=_BodyOrigin+BodyVector(p);
+                if(i.uv.z>=41 && i.uv.z<=45)
+                {
+                    float gust=sin(_Clock*1.12+p.x*.52+p.z*.74)+.29*sin(_Clock*2.83+p.x*1.31+p.z*1.41);
+                    float flex=saturate(p.y*1.76);
+                    if(i.uv.z==44)flex=.45+1.9*saturate((5.4-p.y)*.29);
+                    else if(i.uv.z==42 || i.uv.z==43)flex=2.66*saturate((p.y+.72)*.56);
+                    p.xz+=float2(.043,.018)*flex*gust;
+                    if(i.uv.z==44)p.y+=.04*cos(_Clock*1.29+p.x+p.z*1.37);
+                }
+                if(i.uv.z==40)
+                {
+                    float s=i.uv.x,f=1-i.uv.y;
+                    float phase=2.5*_Clock+8*s-1.3*f;
+                    p.z+=f*(.22*sin(phase)+.055*cos(phase*1.6));
+                    p.x+=f*(.1*sin(phase-.52)+.12);
+                    p.y+=.077*f*sin(phase);
+                }
                 if(i.uv.z==37 || i.uv.z==38)
                 {
                     float phase=_Clock*1.18+p.z*.53+p.x*.31;
@@ -90,8 +109,85 @@ Shader "GYH/River"
                 float2 e=h.xz+float2(ripple,ripple*.55);
                 return 1.35*exp2(-dot(e,e)*26)/(1+dot(d,d)*.067);
             }
+            // Use the same angle on both sides of the waterline, even when the camera is off-centre.
+            float shoreU(float2 direction)
+            {
+                float u=atan2(direction.x,direction.y)*.63661977+.749;
+                // Seam at the back of the forest, with the moon over the mouth of the pier.
+                return 1-abs(2*frac(u*.5)-1);
+            }
+            sampler2D _BankShade,_ActorShade;
+            float4 _FieldTile,_MovingTile,_MoonRay;
+            float _BankLighting;
+            float eclipse(sampler2D map,float4 tile,float2 projected,float y,float spread)
+            {
+                float2 q=(projected-tile.xy)*tile.z;
+                float inside=saturate((.5-max(abs(q.x),abs(q.y)))*16);
+                float2 u=q+.5;
+                float2 r=tile.w*spread*float2(.91,.41);
+                float2 s=float2(-r.y,r.x);
+                float4 h=float4(tex2D(map,u+r).r,tex2D(map,u-r).r,tex2D(map,u+s).r,tex2D(map,u-s).r);
+                return dot(smoothstep(.044,.164,10*h-y),float4(.25,.25,.25,.25))*inside;
+            }
+            float shadowAt(float3 p)
+            {
+                if(_BankLighting<.5 || p.z< -56 || p.z>16)return 0;
+                float2 q=p.xz+p.y*_MoonRay.xy;
+                float b=eclipse(_BankShade,_FieldTile,q,p.y,.92);
+                float a=eclipse(_ActorShade,_MovingTile,q,p.y,1.07);
+                return max(.63*b,.89*a);
+            }
+            // The vessel mesh stores the turn around the axis and the slope of
+            // the potter's profile. Reconstruct a continuous normal at any distance.
+            float3 tuhoWare(float2 uv,float3 p,float3 view,float3 clay,int kind)
+            {
+                float angle=uv.x*6.2831853;
+                float3 radial=float3(-sin(angle),0,cos(angle));
+                float3 normal=radial*cos(uv.y)+float3(0,sin(uv.y),0);
+                float h=p.y;
+                if(kind==53)
+                {
+                    float light=smoothstep(.68,.94,h);
+                    return float3(.038,.022,.033)+light*light*(.12+.21*saturate(-radial.z))*clay;
+                }
+                float3 reflected=reflect(-view,normal);
+                float edge=1-saturate(dot(view,normal));
+                float seat=smoothstep(.04,.26,h);
+                float3 key=normalize(float3(-.55,.73,-.59));
+                float diffuse=saturate(dot(normal,key));
+                float lantern=pow(saturate(dot(reflected,normalize(float3(-.87,.56,-.28)))),21);
+                float sky=pow(saturate(dot(reflected,normalize(float3(.42,.79,-.41)))),7);
+                float wick=pow(saturate(dot(reflected,normalize(float3(-.87,.56,-.28)))),180);
+                float band=exp(-sq((reflected.y-.18)*13))*smoothstep(.23,.92,abs(reflected.x));
+                float grain=noise(p.xz*75+h*39);
+                float3 color=clay*(.49+.54*diffuse+.18*normal.y)*(.94+.09*grain);
+                color*=.64+.36*seat;
+                color+=float3(.12,.22,.34)*(sky+.41*edge*edge);
+                color+=float3(1,.58,.24)*(.22*lantern+.43*wick+.11*band);
+
+                // Four repeats around the belly. Use continuous gradients at the seam.
+                float2 tile=float2(uv.x*4+.5,(h-.105)/.566);
+                float2 coord=float2(.5*(frac(tile.x)+step(clay.r,clay.g)),saturate(tile.y));
+                float2 grad=tile*float2(.5,1);
+                float inlay=tex2Dgrad(_TuhoInlay,coord,ddx(grad),ddy(grad)).r;
+                float thin=clamp(fwidth(h),.001,.014);
+                float borderDist=min(abs(h-.136),min(abs(h-.649),abs(h-.83)));
+                float trim=1-smoothstep(.004,.004+thin,borderDist);
+                float petals=.619-.036*abs(cos(angle*9));
+                float leaf=abs(h-petals);
+                float seed=length(float2(sin(angle*9)*.030,h-.609));
+                float filigree=min(leaf-.003,seed-.009);
+                trim=max(trim,1-smoothstep(0,thin,filigree));
+                float lip=min(abs(h-.885)-.008,abs(h-.918)-.005);
+                trim=max(trim,1-smoothstep(0,thin,lip));
+                float3 gilding=float3(1,.685,.294)*(.60+.46*diffuse+.21*normal.y+.06*grain);
+                gilding+=float3(.56,.46,.33)*(.34*sky+.42*lantern+.34*wick+.26*band);
+                float metal=kind==52?1:max(trim,inlay);
+                return lerp(color,gilding,metal);
+            }
             float3 night(float3 rgb,float3 pos,float dist)
             {
+                float3 result=rgb;
                 if(pos.z< -130)
                 {
                     if(_Skiff.y < -275)
@@ -99,13 +195,27 @@ Shader "GYH/River"
                         float band=noise(pos.xz*.16+float2(.15,-.063)*_Clock);
                         float fog=smoothstep(4,24,dist)*(.46+.45*exp(-abs(pos.y-.26)*.72));
                         float3 haze=lerp(float3(.064,.132,.186),float3(.31,.471,.52),band*.82);
-                        return lerp(rgb*float3(.75,.91,.93),haze,fog);
+                        result=lerp(rgb*float3(.75,.91,.93),haze,fog);
                     }
-                    float mist=smoothstep(5,32,dist)*(.78+.18*exp(-abs(pos.y)*.57));
-                    return lerp(rgb*float3(.79,.86,.96),float3(.112,.19,.244),mist);
+                    else
+                    {
+                        float mist=smoothstep(5,32,dist)*(.78+.18*exp(-abs(pos.y)*.57));
+                        result=lerp(rgb*float3(.79,.86,.96),float3(.112,.19,.244),mist);
+                    }
                 }
-                float fog=saturate((dist-9)*.026)*(.63+.37*exp(-abs(pos.y)*.64));
-                return lerp(rgb,float3(.063,.153,.232),fog*.79);
+                else if(pos.z> -54 && pos.z<36 && _Hero.z> -67 && _Hero.z<32)
+                {
+                    float valley=smoothstep(6,41,dist);
+                    float height=exp2(-1.53*abs(pos.y-.27));
+                    float haze=valley*(.31+.29*height);
+                    result=lerp(rgb,float3(.082,.209,.287)+height*float3(.04,.062,.075),haze);
+                }
+                else
+                {
+                    float fog=saturate((dist-9)*.026)*(.63+.37*exp(-abs(pos.y)*.64));
+                    result=lerp(rgb,float3(.063,.153,.232),fog*.79);
+                }
+                return result;
             }
             float4 frag(Data i):SV_Target
             {
@@ -139,7 +249,7 @@ Shader "GYH/River"
                 {
                     clip(p.y-.07);
                     if(kind==10) discard;
-                    if(kind==7 || kind==3) return float4(1,.66,.25,1);
+                    if(kind==7 || kind==3 || kind==49) return float4(1,.66,.25,1);
                     return float4(rgb*.86,1);
                 }
                 // Fade only the part of the ferryman between the camera and the hero.
@@ -188,6 +298,115 @@ Shader "GYH/River"
                     return float4(lerp(water,float3(.78,1.07,1.17),max(foam,step(.7,rgb.r))),1);
                 }
                 float3 gold=float3(1,.49,.145);
+                if(kind==40)
+                {
+                    float dye=sin(uv.x*31+uv.y*3.7);
+                    float hem=1-smoothstep(.01,.043,min(uv.y,1-uv.y));
+                    float3 silk=lerp(rgb,float3(.38,.131,.083),hem);
+                    float fibre=noise(uv*float2(158,96));
+                    float edge=uv.y-.034*fibre-.069*smoothstep(.59,.77,noise(uv*float2(79,4)));
+                    clip(edge);
+                    return float4(night(silk*(.61+.12*dye+.16*fibre)*float3(.84,.91,1),p,dist),1);
+                }
+                if(kind>=41 && kind<=45)
+                {
+                    // Subpixel foliage can cover an MSAA sample outside the pixel centre.
+                    float pixelWidth=min(.5,fwidth(uv.x));
+                    uv=saturate(uv);
+                    float across=abs(uv.x*2-1);
+                    float vein=1-smoothstep(.03,.15+pixelWidth,across);
+                    float back=saturate(dot(n,float3(-.38,.73,.56)));
+                    float wash=.48+.44*back+.18*saturate(n.y);
+                    float sky=(kind==44?.67+.27*uv.y:smoothstep(-.12,.39,p.y));
+                    float3 key=float3(.33,.58,.84)*wash+float3(.052,.085,.103);
+                    float2 post=float2(p.x<0?-6.92:6.92,clamp(round(p.z/8),-1,1)*8);
+                    float lamp=1.57/(1+dist2(q-post)+sq(p.y-1.33));
+                    lamp+=1.6/(1+dist2(q-_Lantern.xz)+sq(p.y-_Lantern.y));
+                    lamp+=1.82/(1+.41*dist2(q-float2(-9.1,-21)));
+                    lamp+=.87/(1+.42*dist2(float2(abs(q.x)-3,q.y+12)));
+                    key+=gold*lamp*(.55+.53*back);
+                    if(kind==43)
+                    {
+                        float strand=sin(uv.x*29+uv.y*3)*.16;
+                        rgb*=float3(.88,.92,1.15)*(.82+strand+.27*uv.y);
+                        key+=float3(.15,.21,.29);
+                    }
+                    else if(kind!=45)
+                    {
+                        rgb*=(.86+.14*vein+.14*across)*(.54+.55*sky);
+                        if(kind==41 || kind==42)
+                        {
+                            rgb*=.70+.43*uv.y;
+                            key+=float3(.16,.19,.083)*(.58+.42*uv.y);
+                        }
+                        if(kind==44)
+                        {
+                            rgb=lerp(rgb,rgb*float3(1.63,1.23,.68),smoothstep(.21,.93,uv.y));
+                            key+=float3(.123,.17,.115)*pow(1-saturate(dot(n,view)),2);
+                        }
+                    }
+                    float3 edge=float3(.073,.114,.125)*sky*across*back*(1-.91*pixelWidth);
+                    return float4(night(rgb*key+edge,p,dist),1);
+                }
+                if(kind>=46 && kind<=48)
+                {
+                    float2 face=abs(n.y)>.74?q:float2(abs(n.x)>abs(n.z)?p.z:p.x,p.y);
+                    float grain=noise(face*51);
+                    float speck=noise(face*12+grain*.37);
+                    float fill=saturate(dot(n,float3(-.38,.81,.44))*.47+.51);
+                    float3 light=float3(.37,.524,.713)*(.37+.68*fill);
+                    float inn=1.65/(1+.32*dist2(float2(p.x+9.72,p.z+21)));
+                    float dock=1.47/(1+.51*dist2(float2(abs(p.x)-7.08,p.z-round(p.z/4)*4)));
+                    float window=(.21+inn+dock)*exp(-sq((p.y-1.57)*1.14));
+                    float candle=.87/(1+dist2(q-_Lantern.xz));
+                    if(kind==47)
+                    {
+                        float trace=noise(uv*float2(930,7));
+                        float bundle=noise(uv*float2(117,2.25));
+                        float thread=noise(uv*float2(615,25)+bundle*.31);
+                        float compression=smoothstep(.0,.062,abs(frac(uv.y*4+.5)-.5));
+                        rgb*=.41+.42*trace+.37*bundle+.31*thread;
+                        rgb*=.78+.22*compression;
+                        light+=float3(.131,.087,.096)+gold*.56*exp(-sq((p.y-2.43)*4));
+                    }
+                    else
+                    {
+                        float occ=shadowAt(p);
+                        light*=1-.68*occ;
+                        light+=gold*(window*.51+candle*.68);
+                        rgb*=.64+.37*grain+.26*speck;
+                        if(kind==46)
+                        {
+                            float moss=smoothstep(.64,.94,speck+.29*grain)*(1-smoothstep(.06,.29,p.y));
+                            rgb=lerp(rgb,float3(.156,.193,.094),moss);
+                            rgb*=.46+.54*smoothstep(0,.236,p.y);
+                        }
+                        else rgb*=.68+.32*smoothstep(.0,.58,2.43-p.y);
+                    }
+                    return float4(night(rgb*light,p,dist),1);
+                }
+                if(kind==39)
+                {
+                    float2 border=min(uv,1-uv);
+                    float grit=noise(q*81);
+                    float chips=min(border.x,border.y)+.034*(grit-.5);
+                    float bevel=smoothstep(0,.039,chips);
+                    float wide=noise(q*1.63), veins=noise(q*17+wide*3);
+                    float damp=smoothstep(.31,.76,wide*.84+veins*.24);
+                    float2 offset=q-float2(-10.44,-21);
+                    float window=1.3/(1+.26*offset.x*offset.x+.17*offset.y*offset.y);
+                    float lantern=1.22/(.94+2.56*dist2(q-_Lantern.xz));
+                    float occlusion=shadowAt(p);
+                    float3 light=float3(.39,.53,.72)*(1-.72*occlusion)+gold*(window+.52*lantern)*(1-.44*occlusion);
+                    float shade=.84*exp(-dist2(q-_Hero.xz)*5.7)+.72*exp(-dist2(q-float2(-8.52,-21.1))*6);
+                    shade+=.42*exp(-dist2((q-float2(-8.14,-21.21))*float2(1.23,2.4)));
+                    float3 stone=rgb*light*(.44+.43*grit+.32*veins)*(.43+.57*bevel)*(1-.4*damp);
+                    float ripple=.158*(veins-.45)+.087*(grit-.5);
+                    float glimmer=glint(p,float3(-9.89,1.89,-20.9),view,ripple)+glint(p,_Lantern,view,ripple);
+                    float slit=smoothstep(.1,.32,abs(frac(q.y*2.8+veins*.14)-.5));
+                    stone+=gold*(.26+.6*slit)*glimmer*(.33+damp)+float3(.092,.15,.19)*damp*(1-view.y);
+                    return float4(stone*(1-saturate(shade*.86)),1);
+                }
                 if(kind==29)
                 {
                     // Intersecting footpaths, weathered gravel and pools of window light.
@@ -221,7 +440,7 @@ Shader "GYH/River"
                     float ao=.53*exp(-dist2(q-_Hero.xz)*4)+.49*exp(-dist2(q-float2(-8.52,-21.1))*4);
                     ao=saturate(ao+smoothstep(70,76,-q.y)*.63*exp(-dist2(q-_Ghost.xz)*1.28));
                     sun+=_Sight*float3(.024,.43,.61)/(1+.52*dist2(q-_Lantern.xz));
-                    if(q.y< -442 && _Sight>.5)
+                    if(q.y< -442 && q.y> -493 && _Sight>.5)
                     {
                         float2 window=float2(abs(q.x)-7.3,frac((q.y+459)*.1+.5)*10-5);
                         float2 lamps=float2(frac(q.x*.5)*2-1,frac((q.y+459)/9+.5)*9-4.5);
@@ -231,6 +450,35 @@ Shader "GYH/River"
                     col+=float3(.075,.107,.16)*damp*(1-ao)*(1.15-abs(view.y));
                     col+=gold*damp*.27*glint(p,_Lantern,view,.034*(grain-.5));
                     col*=.85+.22*noise(q*.29+grain*.14);
+                    if(q.y> -51 && q.y< -9)
+                    {
+                        float fleck=noise(q*36+grain*2.3);
+                        float specks=noise(q*86);
+                        float turf=noise(q*6.7+patches*.64);
+                        float tuft=noise(q*float2(39,21)+turf*.96);
+                        float silt=noise(q*float2(16,4.1)+fleck*.54);
+                        float dampLane=1-smoothstep(.46,1.54,lane+.62*(turf-.57));
+                        float worn=saturate(.71*path+.32*dampLane+.29*(turf-.57));
+                        float basin=smoothstep(.51,.72,patches*.49+.52*silt-.38*grain+.17*tuft-.10)*dampLane;
+                        float3 mossBed=lerp(float3(.059,.099,.074),float3(.208,.277,.147),saturate(.73*patches+.48*turf-.28));
+                        float3 mud=lerp(float3(.139,.111,.10),float3(.404,.328,.258),saturate(.38*silt+.57*fleck+.32*grain));
+                        float3 terrain=lerp(mossBed,mud,worn);
+                        terrain*=.69+.32*tuft+.27*specks+.28*fleck;
+                        float granite=smoothstep(.67,.83,specks*.44+turf*.18+tuft*.51)*worn;
+                        terrain=lerp(terrain,float3(.39,.344,.29),granite*.77);
+                        float canopy=.5+.5*noise(q*.52+float2(.18,.046)*t);
+                        float3 cool=float3(.44,.646,.865)*(.78+.29*canopy);
+                        float3 fire=float3(1,.543,.214)*(candle*.84+inn*.56+road+rgb.r*1.93);
+                        float occlusion=shadowAt(p);
+                        float3 lighting=(cool*(1-.81*occlusion)+fire*(1-.43*occlusion))*rgb.g;
+                        lighting+=_Sight*float3(.04,.53,.67)/(1+.63*dist2(q-_Lantern.xz));
+                        col=terrain*lighting*(1-ao)*(.82+.24*turf);
+                        col=lerp(col,float3(.043,.092,.133)+lighting*.049,basin*.64);
+                        float highlights=glint(p,float3(-3.43,2,-12),view,.12*fleck)+glint(p,float3(2.73,2,-12),view,.093*fleck);
+                        highlights+=glint(p,_Lantern,view,(fleck-.46)*.29);
+                        col+=(float3(.19,.28,.364)*sq(1-view.y)+gold*(highlights+.11*rgb.r))*basin*(1-.54*occlusion);
+                        col*=1-.68*exp(-dist2(q-float2(-8.14,-24.33))*6);
+                    }
                     return float4(night(col,p,dist),1);
                 }
                 if(kind==11 && p.z< -10 && p.y<.85)
@@ -246,12 +494,20 @@ Shader "GYH/River"
                     {
                         // Clear the orbit camera when it passes through the crown of a pine.
                         clip(dist-3.15);
+                        if(uv.y>0)
+                        {
+                            float4 pine=tex2D(_Needles,uv);
+                            clip(pine.a-.39);
+                            rgb*=.64+.59*pine.g;
+                            rgb+=float3(.05,.08,.046)*pine.r*smoothstep(.56,.88,uv.y);
+                        }
                         rgb*=(.85+.9*grain)*(.78+.53*saturate(n.y));
                     }
                     float shade=saturate(dot(n,float3(.3,.83,.47))*.46+.59);
                     float3 key=float3(.42,.58,.86)*shade+float3(.03,.036,.074);
                     key+=gold*(1.14/(.69+dist2(q-_Lantern.xz)+sq(p.y-_Lantern.y))
                             +1.8/(1+.23*dist2(q-float2(-9.1,-21))));
+                    if(kind==30 && p.y<1.4)key*=1-.62*shadowAt(p);
                     return float4(night(rgb*key*(.64+grain),p,dist),1);
                 }
                 float3 jade=float3(.04,.78,1);
@@ -264,6 +520,22 @@ Shader "GYH/River"
                 float lights=2.4/(1.74+dist2(q-torch)) + 1.28/(1+sq(p.x+7)*.34+sq(p.z-4.6)*.087);
                 if(kind==5)
                 {
+                    if(_Hero.z> -103 && _Hero.z<34)
+                    {
+                        float u=shoreU(-view.xz);
+                        // Project the upper sky by angle. The 3:1 panorama needs three times
+                        // the vertical UV travel for the full moon to remain circular.
+                        float climb=(p.y+1.4)/max(1,length(p.xz-_WorldSpaceCameraPos.xz));
+                        float v=clamp(.909+(climb-.14)*1.91+min(0,climb-.095)*2.38,.414,.998);
+                        float hidden=1-smoothstep(.018,.066,abs(u-.679));
+                        if(view.z>-.6 || view.x<-.31)u+=.097*hidden*smoothstep(.78,.885,v);
+                        float3 painted=tex2D(_Bank,float2(u,v)).rgb;
+                        float3 nightSky=painted*float3(.85,.91,.94)+float3(.014,.042,.059);
+                        nightSky=lerp(nightSky,float3(.025,.078,.145),smoothstep(.168,.191,climb));
+                        float dawn=.16*exp(-abs(p.y-1)*.37);
+                        nightSky=lerp(nightSky,float3(.26,.44,.52),dawn);
+                        return float4(lerp(nightSky,float3(.027,.081,.148),smoothstep(.181,.233,climb)),1);
+                    }
                     float3 farBank=tex2D(_Bank,float2(1-abs(2*frac(uv.x*.5)-1),uv.y)).rgb;
                     if(_Skiff.y < -275)return float4(farBank*float3(.28,.37,.52)+float3(.015,.065,.084),1);
                     return float4(farBank*float3(.66,.76,.86)+float3(.015,.042,.07),1);
@@ -282,6 +554,16 @@ Shader "GYH/River"
                     float u=atan2(farPoint.x,farPoint.y)*.63662+.32;
                     float v=clamp(.385-view.y*.49+r*.095,.02,.409);
                     float3 river=tex2D(_Bank,float2(1-abs(2*frac((u+r*.012)*.5)-1),v)).rgb;
+                    if(_Hero.z> -103 && _Hero.z<34 && _Fishing<.5)
+                    {
+                        float2 bearing=normalize(-view.xz+.00001);
+                        float reflectedU=shoreU(bearing);
+                        float height=saturate(.414-view.y*.63+r*.119);
+                        river=tex2D(_Bank,float2(reflectedU+r*.012,min(.413,height))).rgb;
+                        float shine=exp2(-sq((reflectedU-.679+r*.054)*22));
+                        river=river*float3(.74,.92,.91)+float3(.48,.6,.62)*shine*(.13+smoothstep(.14,.49,r));
+                        river+=float3(.01,.062,.064)*smoothstep(-.33,.31,wave);
+                    }
                     float crest=smoothstep(.3,.52,r);
                     rgb=river*float3(.74,.95,1.1)+float3(.004,.038,.067)+float3(.09,.22,.27)*crest;
                     rgb+=gold*(glint(p,bulb,view,r)*1.1+glint(p,float3(2,1.3,11.65),view,r)*1.9)
@@ -344,32 +626,115 @@ Shader "GYH/River"
                     float spectral=glint(p,_Ghost+float3(0,2,0),view,ripple)*1.24;
                     float silver=glint(p,float3(4,6,14),view,ripple);
                     float3 sheen=(spec*gold+spectral*jade+silver*float3(.47,.7,1));
-                    float3 albedo=lerp(board,grain.xxx,.54)*rgb.r*1.65;
+                    float pattern=smoothstep(.15,.76,rough+.23*(grain-.4));
+                    float halo=exp2(-sq((view.x-.112+.19*ripple)*4.2)-sq((view.z+.86)*2));
+                    float windows=glint(p,float3(-6.97,1.9,1.29),view,ripple)+glint(p,float3(-6.97,1.9,4.95),view,ripple);
+                    float thin=noise(q*float2(8,105));
+                    sheen+=float3(.41,.63,.86)*halo*(.19+.73*thin)*pattern+float3(1,.4,.098)*windows*.91;
+                    float3 albedo=lerp(board,grain.xxx,.52)*rgb.r*1.65;
+                    float fibres=noise(q*float2(1.1,135)+rough*1.27);
+                    float wornEdge=smoothstep(.428,.496,abs(frac((q.y+10)*2.75)-.5));
+                    albedo*=float3(.96,1.04,1.07)*(.8+.28*fibres+.13*wornEdge);
                     float3 light=float3(.43,.55,.83)+gold*(lights*.96+lamplight*.83)+jade*ghost*.94;
                     float2 mirrorUV=i.screen.xy/i.screen.w;
                     mirrorUV+=float2(ripple*.054,(rough-.5)*.055+ripple*.13);
                     float3 reflected=tex2D(_Reflection,mirrorUV).rgb;
+                    reflected=lerp(reflected,reflected*float3(.52,.61,.66),smoothstep(.67,.94,min(reflected.r,reflected.b)));
                     float fresnel=pow(1-saturate(view.y),2);
-                    float mottled=saturate(wet*1.48-.24);
+                    float mottled=saturate(wet*1.26+.21*pattern-.19);
                     rgb=albedo*light+sheen*mottled*mottled*(.14+grain*1.21)+float3(.016,.04,.055)*wet;
                     rgb=lerp(rgb,reflected*(.72+grain),saturate(mottled*(.09+.53*fresnel)));
-                    rgb+=reflected*reflected*mottled*mottled*.37;
+                    rgb+=reflected*reflected*mottled*mottled*.38;
+                    rgb+=float3(.117,.075,.033)*wornEdge*grain*(fibres+rough)*.74;
+                    float seam=abs(frac((q.y+10)*2.75)-.5);
+                    float moss=smoothstep(.34,.5,seam)*smoothstep(.71,1.12,pattern+.24*thin)*smoothstep(3.5,6.95,abs(q.x));
+                    rgb=lerp(rgb,float3(.112,.167,.074)*(.63+thin),moss*.75);
+                    rgb*=.83+.22*grain+.105*thin-.26*smoothstep(.42,.5,seam);
                     float2 heroDelta=q-_Hero.xz;
-                    float shade=.32*exp(-dist2(heroDelta)*5)+.17*exp(-dist2(heroDelta-float2(.16,-.26))*2);
+                    float shade=.59*exp(-dist2(heroDelta)*6)+.21*exp(-dist2(heroDelta-float2(.16,-.26))*2);
+                    shade+=.24*exp(-dist2((heroDelta-float2(-.08,-.74))*float2(2.3,1.24)));
                     float ao=exp(-dist2(q-post)*2.8);
                     float crate=min(length(max(abs(q-float2(5,-4))-.61,0)),length(max(abs(q-float2(4.7,6))-.61,0)));
                     crate=min(crate,length(max(abs(q-float2(-5.1,2))-.46,0)));
                     float2 shadow=heroDelta-float2(.26,-.31);
                     shade+=.29*exp(-sq(shadow.x+shadow.y*.69)*7-sq(shadow.y)*2.1);
-                    rgb*=saturate(1-shade)*(.98-.53*ao)*(.99-.65*exp(-crate*4));
+                    rgb*=saturate(1-shade*.78)*(.98-.53*ao)*(.99-.65*exp(-crate*4))*(1-shadowAt(p)*(.69-.29*saturate(max(rgb.r,rgb.b))));
                     return float4(night(rgb,p,dist),1);
                 }
-                if(kind==3) return float4(night(tex2D(_Atlas,.007+uv*.486).rgb*float3(1.22,.94,.76)*flare,p,dist),1);
+                if(kind==3)
+                {
+                    float3 screen=tex2D(_Atlas,.007+uv*.486).rgb*float3(1.22,.94,.76)*flare;
+                    if(p.z> -51 && p.z<10 && _Hero.z> -76)
+                    {
+                        float candle=.91+.17*sin(p.z*2.3+p.x*3.5)+.037*sin(t*2+p.z);
+                        float shade=1-.64*smoothstep(1.45,2.31,p.y);
+                        float eclipseEdge=smoothstep(.0,.112,min(uv.x,1-uv.x));
+                        screen*=candle*shade*float3(1.04,.83,.58)*(.67+.33*eclipseEdge);
+                        screen+=float3(.12,.04,.012)*noise(p.xz*39+p.y*29);
+                    }
+                    return float4(night(screen,p,dist),1);
+                }
+                if(kind==54)
+                {
+                    float3 local=mul(unity_WorldToObject,float4(p,1)).xyz;
+                    float2 plank=local.xz;
+                    float wood=noise(plank*float2(6,123)+noise(plank*5));
+                    float under=length(plank-float2(.99*clamp(round(plank.x/.99),-1,1),0));
+                    float contact=.15+.85*smoothstep(.185,.344,under);
+                    float3 finish=rgb*float3(.85,.72,.74)*(.67+.40*wood+.11*n.y);
+                    return float4(night(finish*contact,p,dist),1);
+                }
+                if(kind>=51 && kind<=53) return float4(night(tuhoWare(uv,p,view,rgb,kind),p,dist),1);
+                if(kind==49)
+                {
+                    // Backlit mulberry paper. Fade fine painted detail below pixel size.
+                    float2 st=saturate(uv);
+                    float2 scale=fwidth(uv);
+                    float detail=1-smoothstep(.055,.19,scale.x+scale.y);
+                    float border=min(st.x,1-st.x);
+                    float flame=1+.035*sin(t*3.4+p.z*1.47)+.016*sin(t*6.23+p.x*2.1);
+                    float heat=saturate(1-3.3*sq(st.y-.484)-.82*sq(st.x-.5));
+                    float grain=noise(st*float2(25,69))+.43*noise(st*float2(7,29));
+                    float3 paper=lerp(float3(1.05,.411,.068),float3(1.47,.926,.478),heat);
+                    paper*=flame*(.91+.115*grain)*(.74+.26*smoothstep(.0,.16,border));
+                    // One plum blossom and a fine twig on alternating panes.
+                    float2 d=(st-float2(.50,.59))*float2(1,3.21);
+                    float r=length(d);
+                    float2 axis=d/max(.001,r);
+                    float a=axis.y;
+                    float five=a*(5+a*a*(16*a*a-20));
+                    float aa=.016+min(.14,scale.x);
+                    float petal=1-smoothstep(.264-aa,.264+aa,r-.054*five);
+                    float heart=1-smoothstep(.055,.104+aa,r);
+                    float twig=abs(st.x-(.50+d.y*.33+.038*sin(d.y*6)));
+                    float ink=(1-smoothstep(.014,.029+aa*.48,twig))*step(.112,st.y)*step(st.y,.563);
+                    float bud=1-smoothstep(.046,.078+aa*.33,length(d-float2(-.077,-.406)));
+                    float pattern=max(.76*ink,max(bud,petal-.76*heart));
+                    paper*=1-detail*step(.8,rgb.g)*pattern*float3(.32,.76,.83);
+                    float band=min(st.y,1-st.y);
+                    float fret=abs(frac(st.x*3)-.5)+abs(band-.054)*8;
+                    paper*=1-.56*detail*(1-smoothstep(.27,.37,fret));
+                    return float4(night(paper,p,dist),1);
+                }
+                if(kind==50)
+                {
+                    float rimLight=pow(1-saturate(dot(view,n)),3);
+                    float sheen=pow(saturate(dot(n,normalize(view+float3(-.36,.83,.45)))),14);
+                    float3 lit=rgb*(float3(.84,.65,.50)+float3(.24,.38,.61)*saturate(n.y));
+                    lit+=gold*(sheen*.37+rimLight*.122);
+                    return float4(night(lit,p,dist),1);
+                }
                 if(kind==7)
                 {
                     float3 paper=rgb*float3(1.75,1.45,1.04);
                     if(i.tint.a>.70 && i.tint.a<.80)
                         paper=lerp(paper*.74,float3(.37,1.76,1.93),_Sight);
+                    else if(p.z> -51 && p.z<17 && _Hero.z> -68)
+                    {
+                        float silk=noise(p.xz*28+p.y*57);
+                        paper=lerp(float3(1.32,.58,.124),float3(1.47,.91,.41),smoothstep(.81,.9,rgb.g));
+                        paper*=(.9+.16*silk+.036*sin(t*4+p.z));
+                    }
                     return float4(paper,1);
                 }
                 if(kind==10) return float4(rgb*1.19,1);
@@ -549,6 +914,13 @@ Shader "GYH/River"
                 {
                     rgb=tex2D(_Atlas,float2(.506,.006)+uv*.488).rgb*.64;
                     light+=gold*.25;
+                    if(p.z> -51 && p.z<12 && _Hero.z> -72)
+                    {
+                        float straw=noise(float2((uv.x+.013*uv.y)*247,uv.y*5.8));
+                        float fold=noise(float2(uv.x*54,uv.y*8));
+                        rgb*=float3(1.03,.94,.83)*(.47+.81*straw+.36*fold);
+                        light=light*float3(.68,.78,.94)+gold*.3*exp(-sq((p.y-2.29)*3));
+                    }
                 }
                 if(kind==12 || kind==0)
                 {
@@ -589,6 +961,13 @@ Shader "GYH/River"
                     rgb+=float3(.06,.15,.23)*noise(planar*float2(28,4)+t*.73);
                     return float4(rgb,1);
                 }
+                if(kind==18 && _Hero.z> -51 && p.z<10 && p.z> -51)
+                {
+                    float rings=.92+.048*cos(p.y*188)+.09*noise(planar*float2(17,114));
+                    float gloss=pow(saturate(dot(reflect(-view,n),normalize(float3(-.37,.66,.58)))),9);
+                    rgb*=rings*float3(.72,.69,.78);
+                    rgb+=float3(.21,.185,.138)*gloss+gold*.18*abs(n.y);
+                }
                 if(kind==14 || kind==18 || kind==16)
                 {
                     float gloss=pow(saturate(dot(reflect(-view,n),normalize(float3(.16,.76,.51)))),16);
@@ -600,6 +979,18 @@ Shader "GYH/River"
                     return float4(rgb*key+.037*rim,1);
                 }
                 if(kind==8) return float4(min(rgb*(min(light,1.05)*.66+float3(.108,.105,.102)),.818),1);
+                if((kind==12 || kind==0 || kind==18) && i.tint.a>.96 && p.y<3)
+                {
+                    light*=1-.47*shadowAt(p);
+                    if(_BankLighting>.5 && p.z> -50)
+                    {
+                        float inn=1/(1+.51*sq(p.x+10.17)+.14*sq(p.z+21));
+                        float dock=1/(1+sq(abs(p.x)-7.42)+.25*sq(p.z-round(p.z/4)*4));
+                        float spill=(inn+dock)*exp(-sq((p.y-1.55)*.97));
+                        light+=gold*spill*(.47+.38*abs(n.z));
+                        light*=.66+.34*smoothstep(0,.3,p.y);
+                    }
+                }
                 rgb=rgb*light+rim*(float3(.1,.17,.27)*moon+warm*gold*.21);
                 return float4(night(rgb,p,dist),1);
             }

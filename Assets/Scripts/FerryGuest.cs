@@ -30,7 +30,7 @@ public sealed partial class FerryGame
         bellSource.minDistance=3;
         bellSource.maxDistance=14;
     }
-    void RingBell()
+    void RingBell(AudioSource source=null)
     {
         if(feedback.Muted)return;
         if(!bellChime)
@@ -47,7 +47,7 @@ public sealed partial class FerryGame
             bellChime=AudioClip.Create("Dani's bell",rate,1,rate,false);
             bellChime.SetData(samples,0);
         }
-        bellSource.PlayOneShot(bellChime,.69f);
+        (source?source:bellSource).PlayOneShot(bellChime,.69f);
     }
     void SyncBell(bool lit)
     {

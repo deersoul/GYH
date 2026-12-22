@@ -55,7 +55,7 @@ public sealed partial class FerryGame
         if(!motor.Road)
         {
             if(roadRoot && roadRoot.activeSelf)roadRoot.SetActive(false);
-            if(!motor.Vale || motor.Temple)return;
+            if(!motor.Vale || motor.Garden || motor.WolhaVillage || motor.Temple)return;
             if(!passLight && quests.StationOpen)
             {
                 passLight=ValeObject("북쪽 길잡이",new StationArt(Part.Torch));

@@ -127,7 +127,7 @@ static class Check
             Near(f.LotusCooldown,6.9f,"lotus clock during impact");
             Near(f.BrandCooldown,6.9f,"burn clock during impact");
             f.Tick(1.05f,0,0,false,false,false);
-            Require(f.OarBeats==3 && f.Waves==1 && f.Health==65,"three oar beats");
+            Require(f.OarBeats==3 && f.Waves==1 && f.Health==58,"three oar beats");
         }
         Console.WriteLine("PASS: radial damage, five burns, two 7s clocks, post-roll kill, three knocks");
     }
@@ -297,7 +297,7 @@ static class Check
                 attacker.Warning=.125f;
                 for(int n=0;n<.18f*hz;n++)
                     f.Tick(dt,0,0,false,n==0 && evade,false);
-                Require(f.Health==(evade?100:92) && f.Dodges==(evade?1:0),"water strike dodge timing");
+                Require(f.Health==(evade?100:90) && f.Dodges==(evade?1:0),"water strike dodge timing");
             }
             f=new Encounter(true);
             f.Tick(dt,0,0,false,false,false,true);
@@ -320,8 +320,8 @@ static class Check
     }
     static void WalkWillow(Encounter f,float x,float z)
     {
-        V goal=Hill.Ground(x,z);
-        for(int i=0;i<360;i++)
+        V goal=z>=55.7f?Hill.Ground(x,z):new V(x,0,z);
+        for(int i=0;i<1300;i++)
         {
             V d=goal-f.Player.Position;
             if(d.Length<.09f)return;
@@ -341,6 +341,23 @@ static class Check
     }
     static void CheckTuho()
     {
+        var court=new TuhoArt(TuhoArt.Part.Court);
+        for(int s=-1;s<=1;s++)
+        {
+            float x=s*Tuho.Spread,inner=float.MaxValue;
+            for(int j=0;j<court.Count;j++)
+            {
+                V v=court.Points[j];
+                if(Math.Abs(v.y-Tuho.Rim)>.0001f)continue;
+                inner=Math.Min(inner,(float)Math.Sqrt((v.x-x)*(v.x-x)+v.z*v.z));
+            }
+            Require(Math.Abs(inner-Tuho.Radius)<.0001f,"tuho lip and scoring radius agree");
+            for(int side=-1;side<=1;side+=2)
+            {
+                Require(Tuho.Points(x+side*(inner-.001f))==(s==0?10:3),"inside lip scores");
+                Require(Tuho.Points(x+side*(inner+.001f))==0,"outside lip misses");
+            }
+        }
         int day=FerryQuests.KoreaDay(new DateTime(2026,12,18,14,59,59,DateTimeKind.Utc));
         Require(FerryQuests.KoreaDay(new DateTime(2026,12,18,15,0,0,DateTimeKind.Utc))==day+1,"KST rollover");
         var q=new FerryQuests();
@@ -532,7 +549,7 @@ static class Check
         {
             int id=(j+rate/10)%3;
             V goal=Wolha.Clues[id]+new V(id==1?1.62f:-1.62f,0,0);
-            for(int i=0;i<rate*9 && (goal-f.Player.Position).Length>.18f;i++)
+            for(int i=0;i<rate*18 && (goal-f.Player.Position).Length>.18f;i++)
             {
                 V v=(goal-f.Player.Position).Unit.Turn(-f.Player.Yaw);
                 f.Tick(1f/rate,v.x,v.z,false,false,false);
@@ -576,8 +593,85 @@ static class Check
         int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
         Require(q.AdvanceMoon(f,WolhaStep.Read) && !q.AdvanceMoon(f,WolhaStep.Read) && q.HasJadeRing &&
             q.TotalXp==xp+2200 && q.Potions==pots+8 && q.Coins==coins+5,"one Wolha reward");
+        CheckDreamRoads(q,f,rate);
         q.InWolha=q.InVale=false;
         Console.WriteLine("PASS: Wolha walk, memories, aggro, boss, blackout, relight and reward at "+rate);
+    }
+    static void CheckDreamRoads(FerryQuests q,Encounter f,int rate)
+    {
+        float dt=1f/rate;
+        var bank=new Encounter(false,1950,true);
+        bank.Player.OpenField=bank.Player.Willow=true;
+        bank.Player.Position=WillowBank.Landing;
+        bank.Tick(dt,0,0,false,false,false);
+        Require(bank.Training && (FerryQuests.Survivor-FerryQuests.Healer).Length>47,"safe landing and long route");
+        bank.Player.Position=Encounter.Causeway[0];
+        for(int j=0;j<rate*2;j++)bank.Tick(dt,0,0,false,false,false);
+        Require(bank.Pursuers==1 && bank.Health<bank.Hero.MaxHealth,"causeway contact");
+        bank.Player.Position=new V(0,0,86);
+        bank.Tick(dt,0,0,false,false,false);
+        Require(bank.Mobs[0].Temperament!=Encounter.Temper.Chase,"first spirit returns");
+        bank.Player.Position=FerryQuests.Survivor;
+        bank.Tick(dt,0,0,false,false,false);
+        Require(bank.Pursuers==0 && bank.Training,"safe at Darae");
+        bank.Player.Position=Encounter.Causeway[2];
+        for(int j=0;j<rate*5 && bank.FieldKills==0;j++)bank.Tick(dt,0,0,false,false,true,true,true);
+        Require(bank.FieldKills>0 && bank.Hero.Total>1950,"road xp");
+        f=Encounter.MoonFight(q,0);
+        f.Player.Position=Wolha.RoadSouls[0];
+        f.Tick(dt,0,0,false,false,false);
+        Require(f.Pursuers==1 && !q.DreamNear(f),"Wolha approach");
+        f.Player.Position=DreamGarden.Scribe;
+        f.Tick(dt,0,0,false,false,false);
+        Require(f.Pursuers==0 && q.AdvanceDream(f,DreamStep.Offer),"scribe accepts once");
+        q.InWolha=false;q.InGarden=true;
+        f=Encounter.GardenFight(q,0);
+        for(int j=0;j<rate*12 && f.Player.Position.z> -545.7f;j++)f.Tick(dt,0,1,false,false,false);
+        Require(f.Player.Position.z< -545,"through gate");
+        for(int i=0;i<3;i++)
+        {
+            f.Player.Position=DreamGarden.Memories[i];
+            f.LightLantern(false);
+            Require(!q.AdvanceDream(f,q.Dream),"hidden clue");
+            f.LightLantern(true);
+            Require(q.AdvanceDream(f,q.Dream),"childhood clue");
+        }
+        f=Encounter.GardenFight(q,0);
+        for(int i=0;i<6;i++)
+        {
+            if(f.Mobs[i].Hp<=0)continue;
+            f.Player.Position=DreamGarden.Haunts[i]+new V(0,0,1.72f);
+            for(int j=0;j<rate*15 && f.Mobs[i].Hp>0 && !f.Finished;j++)
+            {
+                if(j%rate==0 && f.Health<140)q.Drink(f);
+                f.Tick(dt,0,0,false,false,true,true,true);
+            }
+            q.Record(f);
+            Require(!f.Finished && f.Mobs[i].Hp==0,"dream hunt "+i+" at "+rate);
+        }
+        f.Player.Position=DreamGarden.Plum;
+        Require(q.Nightmares==63 && q.AdvanceDream(f,DreamStep.Call),"boss unlocked");
+        f=Encounter.GardenFight(q,0);
+        int veils=0;
+        for(int j=0;j<rate*75 && f.Alive>0 && !f.Finished;j++)
+        {
+            if(f.Veiled){veils++;f.LightLantern(true);}
+            var m=f.Mobs[0];
+            bool roll=m.Warning>0 && m.Warning<.22f;
+            if(j%rate==0 && f.Health<125)q.Drink(f);
+            // Step out of the last pool as well as the new telegraph.
+            V d=f.InkCenter-f.Player.Position;
+            V step=f.InkLeft>0 && d.Length<2.57f && !roll?d.Unit:new V();
+            f.Tick(dt,roll?(f.Player.Position.x>0?-1:1):step.x,step.z,false,roll,true,true,true);
+        }
+        q.Record(f);
+        Require(veils==2 && q.Dream==DreamStep.Mother,"dream victory at "+rate+" hp "+f.Health+" boss "+f.Mobs[0].Hp+" calls "+f.Calls+" veils "+veils+" step "+q.Dream+" potions "+q.Potions+" rolls "+f.Rolls);
+        f=Encounter.GardenFight(q,0);
+        int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
+        Require(q.AdvanceDream(f,DreamStep.Mother) && !q.AdvanceDream(f,DreamStep.Mother) &&
+            q.SilverPin && q.TotalXp==xp+2500 && q.Potions==pots+10 && q.Coins==coins+5,"one dream reward");
+        q.InGarden=false;
+        Console.WriteLine("PASS: Dream, road aggro/leash, 3 clues, 6 hunts, 2 veils, reunion and reward at "+rate);
     }
     static void CheckWitness(FerryQuests q,int rate)
     {
@@ -710,7 +804,7 @@ static class Check
             int health=f.Health,bossHp=f.Mobs[0].Hp;
             f.Player.Position=f.Refuge;
             while(f.SoulBell>0 && !f.Finished)f.Tick(dt,0,0,false,false,true,true,true);
-            Require(f.Health==Math.Max(0,health-82) && f.LastHurt==82 && f.Mobs[0].Hp==bossHp,"unlit shelter at "+rate+" health "+health+" to "+f.Health+" boss "+bossHp+" to "+f.Mobs[0].Hp);
+            Require(f.Health==Math.Max(0,health-98) && f.LastHurt==98 && f.Mobs[0].Hp==bossHp,"unlit shelter at "+rate+" health "+health+" to "+f.Health+" boss "+bossHp+" to "+f.Mobs[0].Hp);
             f=Encounter.TempleFight(q,0,true);
             for(int j=0;j<90*rate && !f.Finished;j++)
             {
@@ -927,7 +1021,7 @@ static class Check
                 TotalXp=3580,Potions=36,Across=true,Flood=FloodStep.Complete,Shrine=ShrineStep.Complete,Echo=EchoStep.Complete};
             var f=new Encounter(false,q.TotalXp,true);
             f.Player.Willow=f.Player.SurvivorVisible=f.Player.ChildrenHome=true;
-            f.Player.Position=new V(1.6f,0,57.1f);
+            f.Player.Position=new V(1.6f,0,57.1f+Hill.RoadLength);
             Require(!q.AdvanceSend(f,SendStep.Offer),"no early sendoff");
             q.Paper=PaperStep.Complete;
             Require(q.AdvanceSend(f,SendStep.Offer),"sendoff available on existing save");
@@ -1057,7 +1151,7 @@ static class Check
                 Shrine=ShrineStep.Report};
             var f=new Encounter(false,q.TotalXp,true);
             f.Player.Willow=f.Player.SurvivorVisible=f.Player.ChildrenHome=true;
-            f.Player.Position=new V(1.5f,0,56.45f);
+            f.Player.Position=new V(1.5f,0,56.45f+Hill.RoadLength);
             Require(!q.AdvanceEcho(f),"shrine before echoes");
             q.Shrine=ShrineStep.Complete;
             Require(q.AdvanceEcho(f) && !q.AdvanceEcho(f),"accept echo once");
@@ -1114,7 +1208,7 @@ static class Check
                 Lights=CrossingStep.Complete,TotalXp=2050,Potions=22,Across=true,Flood=FloodStep.Report};
             var f=new Encounter(false,q.TotalXp,true);
             f.Player.Willow=f.Player.SurvivorVisible=true;
-            f.Player.Position=new V(1.23f,0,56);
+            f.Player.Position=new V(1.23f,0,56+Hill.RoadLength);
             Require(!q.AdvanceShrine(f),"must finish flood first");
             q.Flood=FloodStep.Complete;
             q.Across=false;
@@ -1128,7 +1222,7 @@ static class Check
             Require(q.AdvanceShrine(f) && !q.AdvanceShrine(f),"read paper boat once");
             float dt=1f/rate;
             for(int i=0;i<rate*4;i++)f.Explore(dt,0,1,false,i==0);
-            Require(f.Player.Position.z>77 && !q.AdvanceShrine(f),"cannot skip lamps");
+            Require(f.Player.Position.z>77+Hill.RoadLength && !q.AdvanceShrine(f),"cannot skip lamps");
             bool eastFirst=rate>=60;
             float x=eastFirst?1.6f:-1.6f;
             WalkWillow(f,x,74.55f);
@@ -1255,9 +1349,9 @@ static class Check
             Require(q.Land(f) && f.Player.Willow && q.Across,"embark");
             for(int i=0;i<rate*3;i++)f.Explore(dt,0,1,false,i==0);
             Require(!q.Land(f) && f.Player.Position.z>53,"walk flooded lane");
-            for(int i=0;i<rate*5;i++)f.Explore(dt,0,1,false,true);
-            Require(f.Player.Position.z>77 && f.Player.Position.z<=77.52f && f.Player.Position.y>3,"shrine boundary");
-            for(int i=0;i<rate*10;i++)f.Explore(dt,0,-1,false,true);
+            for(int i=0;i<rate*17;i++)f.Explore(dt,0,1,false,true);
+            Require(f.Player.Position.z>77+Hill.RoadLength && f.Player.Position.z<=77.52f+Hill.RoadLength && f.Player.Position.y>3,"shrine boundary");
+            for(int i=0;i<rate*20;i++)f.Explore(dt,0,-1,false,true);
             Require(f.Player.Position.z>=39.45f && q.Land(f) && !q.Across && !f.Player.Willow &&
                 q.Side==QuestStage.Accepted && q.TotalXp==1610 && q.Potions==18,"return without additional reward");
         }

@@ -25,7 +25,8 @@ namespace GYH
                     break;
                 case Piece.Trail:
                     material=Fabric.Light;
-                    Trail(new V(.67f,0,57.03f),new V(-2.91f,0,54.77f),7);
+                    Trail(new V(.67f,0,Hill.HomeZ-.91f),new V(0,0,57.03f),105);
+                    Trail(new V(0,0,57.03f),new V(-2.91f,0,54.77f),7);
                     Trail(new V(-2.91f,0,54.77f),FerryQuests.Spindle,5);
                     break;
                 case Piece.Top:

@@ -10,9 +10,9 @@ public sealed partial class FerryGame
         public MapSite(string title,V world){name=title;position=world;}
     }
 
-    enum Region { Bank, Willow, Vale, Road, Temple, Beyond, Tribunal, WolhaTown }
+    enum Region { Bank, Willow, Vale, Road, Temple, Beyond, Tribunal, WolhaTown, Garden }
     // The road and temple overlap in world space. Select the active area before projecting.
-    Region CurrentRegion=>motor.WolhaVillage?Region.WolhaTown:motor.TribunalHall?Region.Tribunal:motor.Beyond?Region.Beyond:motor.Temple?Region.Temple:
+    Region CurrentRegion=>motor.Garden?Region.Garden:motor.WolhaVillage?Region.WolhaTown:motor.TribunalHall?Region.Tribunal:motor.Beyond?Region.Beyond:motor.Temple?Region.Temple:
         motor.Road?Region.Road:motor.Vale?Region.Vale:motor.Willow?Region.Willow:Region.Bank;
 
     sealed class Chart
@@ -43,10 +43,10 @@ public sealed partial class FerryGame
             new[]{Tuho.Center,FerryQuests.Arrival,XZ(-1,-21),Riverbank.PracticeSpot},
             new[]{XZ(-18,-33),XZ(-2,-36),Encounter.Gate,XZ(38,-36),XZ(58,-40)},
             new[]{XZ(-12,-65),XZ(0,-63),FerryQuests.Yeoni}),
-        new Chart("버들마을",0,50,8.68f,new[]{
+        new Chart("버들마을",0,68,5.38f,new[]{
             new MapSite("산속 사당",Hill.Door),new MapSite("산길",Hill.Boat),
             new MapSite("마을 입구",FerryQuests.Healer),new MapSite("선착장",WillowBank.Landing),
-            new MapSite("옛 나루터",OldPier.Child)},
+            new MapSite("버들 윗마을",FerryQuests.Survivor),new MapSite("옛 나루터",OldPier.Child)},
             new[]{WillowBank.Landing,XZ(1.8f,47),XZ(0,53),XZ(0,63),XZ(.5f,71),Hill.Door}),
         new Chart("안개골",-6,-164,12,new[]{
             new MapSite("솔재 숲 입구",MistVale.Exit),new MapSite("마을 어귀",MistVale.Elder),
@@ -81,11 +81,16 @@ public sealed partial class FerryGame
             new MapSite("마을로 가는 문",Tribunal.Exit),new MapSite("기록고 봉인",Tribunal.Seal),
             new MapSite("형벌지기",Tribunal.Arena),new MapSite("판결문",Tribunal.Desk)},
             new[]{Tribunal.Exit,Tribunal.Seal,Tribunal.Arena,Tribunal.Desk}),
-        new Chart("월하마을",0,-465,13,new[]{
+        new Chart("월하마을",0,-453,8.6f,new[]{
             new MapSite("안개골 입구",Wolha.Exit),new MapSite("빨랫줄",Wolha.Clues[0]),new MapSite("그네",Wolha.Clues[1]),
-            new MapSite("우물",Wolha.Clues[2]),new MapSite("당산나무",Wolha.Tree)},
+            new MapSite("우물",Wolha.Clues[2]),new MapSite("당산나무",Wolha.Tree),new MapSite("옛집 가는 길",DreamGarden.Path)},
             new[]{Wolha.Exit,XZ(0,-456),XZ(0,-462),XZ(0,-466),Wolha.Court,Wolha.Tree},
-            new[]{Wolha.Clues[0],XZ(0,-456)},new[]{Wolha.Clues[1],XZ(0,-462)},new[]{Wolha.Clues[2],XZ(0,-466)})
+            new[]{Wolha.Clues[0],XZ(0,-456)},new[]{Wolha.Clues[1],XZ(0,-462)},new[]{Wolha.Clues[2],XZ(0,-466)}),
+        new Chart("월하마을 옛집",0,-536,9,new[]{
+            new MapSite("월하마을",DreamGarden.Exit),new MapSite("대문",DreamGarden.Memories[0]),
+            new MapSite("연못",DreamGarden.Memories[1]),new MapSite("아이의 방",DreamGarden.Memories[2]),new MapSite("매화나무",DreamGarden.Plum),new MapSite("설화의 돌담길",FerryQuests.SnowPath[4])},
+            new[]{DreamGarden.Exit,XZ(0,-541),DreamGarden.Court,DreamGarden.Plum},
+            new[]{DreamGarden.Memories[1],DreamGarden.Court,DreamGarden.Memories[2]})
     };
     static readonly Rect MapPaper=new Rect(76,106,772,552),MapClose=new Rect(1116,44,88,48);
     static Rect PlaceRow(int i)=>new Rect(882,184+i*51,300,46);
@@ -139,7 +144,8 @@ public sealed partial class FerryGame
         }
         return true;
     }
-    int VisibleSites=>CurrentRegion==Region.Willow && !motor.PaperPath && !motor.BasinFight?4:Charts[(int)CurrentRegion].sites.Length;
+    int VisibleSites=>CurrentRegion==Region.Garden && !(quests.SilverPin && quests.Snow>=SnowStep.Feed)?5:
+        CurrentRegion==Region.Willow && !motor.PaperPath && !motor.BasinFight?5:Charts[(int)CurrentRegion].sites.Length;
     void CaptureChart(Region expected,string file,int selection=-1)
     {
         SetChart(true);
@@ -183,14 +189,17 @@ public sealed partial class FerryGame
                 return z>Riverbank.Bank(x)?0:2;
             case Region.Willow:
                 if(z<44.5f)return Mathf.Abs(x-WillowBank.Landing.x)<1.65f && z>39.45f?1:0;
-                if(z<59.2f)return d<14.5f?1:0;
+                if(z<=59)return d<14.5f?1:0;
+                z-=Hill.RoadLength;
+                if(z<59.2f)return d<(z<54?3.38f:5.2f)?1:0;
                 return z<78.6f && d<(z<62.5f?1.93f:z<72?3.46f:5.52f)?1:2;
             case Region.Vale:
                 if(x>16)return 0;
                 return x>=-29 && z>=(x< -16?-181:-182.6f) && z<=(x< -16?-148:-145.5f)?1:2;
             case Region.Road:
                 return d<14 && z>=-273 && z<=-236?1:2;
-            case Region.WolhaTown:return d<Wolha.Edge(z) && z>=-481 && z<=-448?1:2;
+            case Region.Garden:return d<DreamGarden.Edge(z) && z>=-562 && z<=-509?1:2;
+            case Region.WolhaTown:return d<Wolha.Edge(z) && z>=-481 && z<=-423?1:2;
             case Region.Tribunal:
                 return z>=-421 && z<=-395.6f && d<(z> -403?2.88f:8.2f)?1:2;
             case Region.Temple:

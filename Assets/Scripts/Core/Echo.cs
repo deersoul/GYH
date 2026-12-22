@@ -117,6 +117,7 @@ namespace GYH
             if(d.x*d.x+d.z*d.z>StrikeRadius*StrikeRadius)return;
             if(Player.Evading){Dodges++;Dodge=.43f;return;}
             LastHurt=Repeating?36:48;
+            LastHurt=HardHit(LastHurt);
             Health=Math.Max(0,Health-LastHurt);
             Hurt=.31f;
             if(Health==0)Enter(ActionState.Fallen,0);

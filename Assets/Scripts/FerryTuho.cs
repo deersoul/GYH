@@ -13,14 +13,81 @@ public sealed partial class FerryGame
         courtPlay=new Rect(339,546,290,63),courtQuest=new Rect(651,546,290,63);
     readonly Mesh[] courtMeshes=new Mesh[(int)TuhoArt.Part.Head+1];
     Transform court,fox,foxHead,arrow;
-    readonly Transform[] tails=new Transform[3],paws=new Transform[4];
-    float strideFox;
+    Transform foxBody;
+    readonly Transform[] tails=new Transform[3],ears=new Transform[2];
+    int foxFrame=-1;
+    bool foxAtCourt;
     Material foxFur;
+    Material foxLight;
+    Mesh foxLightMesh;
+    readonly Vector4[] tailTips=new Vector4[3];
+
+    // A single transparent batch holds the soft contact shadow and tail motes.
+    void CreateFoxLight()
+    {
+        CreateCompanionLight(fox,"Fox motes",.31f,.415f,out foxLightMesh,out foxLight);
+    }
+    static void CreateCompanionLight(Transform parent,string title,float width,float depth,out Mesh lightMesh,out Material lights)
+    {
+        const int count=19;
+        var vertices=new Vector3[count*4];
+        var cards=new Vector3[count*4];
+        var indices=new int[count*6];
+        for(int i=0;i<count;i++)
+        {
+            int a=i*4,b=i*6;
+            for(int k=0;k<4;k++)
+            {
+                float x=k==0 || k==3?-1:1,y=k<2?-1:1;
+                cards[a+k]=new Vector3(x,y,i);
+                if(i==0)vertices[a+k]=new Vector3(x*width,.019f,y*depth);
+            }
+            indices[b]=a;indices[b+1]=a+1;indices[b+2]=a+2;
+            indices[b+3]=a;indices[b+4]=a+2;indices[b+5]=a+3;
+        }
+        lightMesh=new Mesh{name="Spirit lights",vertices=vertices,triangles=indices};
+        lightMesh.SetUVs(0,cards);
+        lightMesh.bounds=new Bounds(new Vector3(0,.5f,-.32f),new Vector3(2.6f,2,2.3f));
+        lightMesh.UploadMeshData(true);
+        lights=new Material(Resources.Load<Shader>("FoxLight"));
+        var lightNode=new GameObject(title){layer=2};
+        lightNode.transform.SetParent(parent,false);
+        lightNode.AddComponent<MeshFilter>().sharedMesh=lightMesh;
+        lightNode.AddComponent<MeshRenderer>().sharedMaterial=lights;
+    }
+
+
+    // Shapes keeps a separate vertex per triangle. Accumulate area-weighted
+    // normals across matching seams once when the companion is first loaded.
+    static Vector3[] FoxNormals(Vector3[] vertices,Vector3[] uv)
+    {
+        var shared=new System.Collections.Generic.Dictionary<Vector4,Vector3>();
+        var keys=new Vector4[vertices.Length];
+        var result=new Vector3[vertices.Length];
+        for(int i=0;i<vertices.Length;i+=3)
+        {
+            Vector3 n=Vector3.Cross(vertices[i+1]-vertices[i],vertices[i+2]-vertices[i]);
+            for(int j=i;j<i+3;j++)
+            {
+                Vector3 v=vertices[j]*100000;
+                var key=new Vector4(Mathf.Round(v.x),Mathf.Round(v.y),Mathf.Round(v.z),uv[j].z+16*Mathf.Min(0,uv[j].y));
+                keys[j]=key;
+                shared.TryGetValue(key,out Vector3 sum);
+                shared[key]=sum+n;
+            }
+        }
+        for(int i=0;i<vertices.Length;i++)
+        {
+            Vector3 n=shared[keys[i]];
+            result[i]=n.sqrMagnitude<1e-18f?Vector3.up:n/Mathf.Sqrt(n.sqrMagnitude);
+        }
+        return result;
+    }
 
     Transform CourtPiece(TuhoArt.Part part)
     {
         string label="Tuho "+part;
-        courtMeshes[(int)part]=MakeMesh(label,new TuhoArt(part),false);
+        courtMeshes[(int)part]=MakeMesh(label,new TuhoArt(part),false,part>=TuhoArt.Part.Fox);
         var node=transform.Find(label);
         node.gameObject.layer=2;
         if(part>=TuhoArt.Part.Fox)node.GetComponent<MeshRenderer>().sharedMaterial=foxFur;
@@ -32,6 +99,7 @@ public sealed partial class FerryGame
             (InCourt || (motor.Position-Tuho.Line).Length<30);
         if(!court && show)
         {
+            ink.SetTexture("_TuhoInlay",Resources.Load<Texture2D>("TuhoInlay"));
             court=CourtPiece(TuhoArt.Part.Court);
             court.position=World(Tuho.Center);
             arrow=CourtPiece(TuhoArt.Part.Arrow);
@@ -45,61 +113,44 @@ public sealed partial class FerryGame
         if(!fox && companion)
         {
             foxFur=new Material(Resources.Load<Shader>("Fox"));
-            fox=CourtPiece(TuhoArt.Part.Fox);
+            fox=new GameObject("Fox companion").transform;
+            fox.SetParent(transform,false);
+            foxBody=CourtPiece(TuhoArt.Part.Fox);
+            foxBody.SetParent(fox,false);
             foxHead=CourtPiece(TuhoArt.Part.Head);
-            foxHead.SetParent(fox,false);
-            foxHead.localPosition=new Vector3(0,.50f,.198f);
+            foxHead.SetParent(foxBody,false);
+            foxHead.localPosition=new Vector3(0,.505f,.198f);
+            ears[0]=CourtPiece(TuhoArt.Part.Ear);
+            for(int j=0;j<2;j++)
+            {
+                if(j==1)ears[j]=Instantiate(ears[0]);
+                ears[j].SetParent(foxHead,false);
+                ears[j].localScale=new Vector3(j==0?-1:1,1,1);
+            }
             tails[0]=CourtPiece(TuhoArt.Part.Tail);
             for(int j=0;j<tails.Length;j++)
             {
                 if(j!=0)tails[j]=Instantiate(tails[0]);
-                tails[j].SetParent(fox,false);
+                tails[j].SetParent(foxBody,false);
                 tails[j].localPosition=new Vector3(0,.249f,-.168f);
             }
-            paws[0]=CourtPiece(TuhoArt.Part.Paw);
-            for(int i=0;i<4;i++)
-            {
-                if(i!=0)paws[i]=Instantiate(paws[0]);
-                paws[i].SetParent(fox,false);
-                paws[i].localPosition=new Vector3(i%2==0?-.084f:.084f,.211f,i<2?.133f:-.137f);
-            }
+            Transform legs=CourtPiece(TuhoArt.Part.Paw);
+            legs.SetParent(fox,false);
+            legs.GetComponent<MeshRenderer>().localBounds=new Bounds(Vector3.up*.19f,new Vector3(1,.9f,1.45f));
+            CreateFoxLight();
+            CreateFoxCoat();
             fox.gameObject.SetActive(false);
         }
         if(!fox)return;
         bool reset=!fox.gameObject.activeSelf;
         DisplayHill(fox.gameObject,companion);
         if(!companion)return;
-        float t=InCourt?pageTime:fight.Time;
-        Vector3 goal=World(motor.Position)+Quaternion.Euler(0,motor.Facing*Mathf.Rad2Deg,0)*new Vector3(1.05f,0,-.48f);
-        if(motor.Willow && OldPier.BeyondBank(motor.Position) && !OldPier.OnDeck(motor.Position))
-        {
-            goal.z=Mathf.Clamp(goal.z,28.84f,44.42f);
-            goal.x=OldPier.Center(goal.z)+.42f;
-        }
-        if(InCourt)goal=court.position+new Vector3(1.86f,0,-.89f);
-        Vector3 pos=fox.position;
-        pos.y=goal.y;
-        float dt=Mathf.Min(.07f,Time.deltaTime);
-        Vector3 delta=goal-pos;
-        float speed=Mathf.Min(6.8f,delta.magnitude*7);
-        if(reset || InCourt || delta.sqrMagnitude>25){pos=goal;speed=0;}
-        else pos=Vector3.MoveTowards(pos,goal,dt*speed);
-        if(InCourt)fox.rotation=Quaternion.Euler(0,214,0);
-        else if(speed>.44f)fox.rotation=Quaternion.Slerp(fox.rotation,Quaternion.LookRotation(delta),dt*12);
-        strideFox+=speed*dt*4.12f;
-        float run=Mathf.Clamp01(speed*.33f);
-        fox.position=pos+Vector3.up*(.036f+.013f*Mathf.Sin(t*3)+run*Mathf.Abs(Mathf.Sin(strideFox))*.082f);
-        fox.localScale=Vector3.one*(InCourt?1.17f:1);
-        foxFur.SetFloat("_Clock",t);
-        foxHead.localRotation=Quaternion.Euler((InCourt?-19:-5)+3*Mathf.Sin(t*2.6f),5*Mathf.Sin(t*1.6f),4*Mathf.Sin(t));
-        for(int j=0;j<tails.Length;j++)
-        {
-            int side=j==0?0:j==1?-1:1;
-            tails[j].localRotation=Quaternion.Euler((j==0?13:-14)+6*Mathf.Sin(t*3+j),
-                side*46+Mathf.Sin(t*3.2f+j)*12,side*15);
-        }
-        for(int i=0;i<4;i++)
-            paws[i].localRotation=Quaternion.Euler(run*Mathf.Sin(strideFox)*43*(i==0 || i==3?1:-1),0,0);
+        float dt=smokeTest?1f/30:Mathf.Min(.07f,Time.deltaTime);
+        // Court input and camera updates may both request a sync during a transition.
+        if(!smokeTest && foxFrame==Time.frameCount && !reset && foxAtCourt==InCourt)return;
+        foxFrame=Time.frameCount;
+        MoveFox(dt,reset || foxAtCourt!=InCourt);
+        foxAtCourt=InCourt;
     }
     void CourtCamera()
     {

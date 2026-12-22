@@ -8,8 +8,10 @@ namespace GYH
         float Rand(float lo,float hi) { return lo+(float)random.NextDouble()*(hi-lo); }
         const int Timber=0x79543f, Rope=0xbd935c;
 
-        public Ferry(bool bank=false,bool skiff=false,bool willow=false,bool vale=false,bool road=false,bool temple=false,bool nightRiver=false,bool tribunal=false,int wolha=0)
+        public Ferry(bool bank=false,bool skiff=false,bool willow=false,bool vale=false,bool road=false,bool temple=false,bool nightRiver=false,bool tribunal=false,int wolha=0,bool garden=false,bool gardenGate=false)
         {
+            if(gardenGate){OldHouseGate();return;}
+            if(garden){OldHouse();return;}
             if(wolha!=0){WolhaScenery(wolha);return;}
             if(tribunal){TribunalScenery();return;}
             if(nightRiver){NightScenery();return;}
@@ -24,12 +26,12 @@ namespace GYH
             {
                 V a=Ring(j*Pi/60)*82-North*19, b=Ring((j+1)*Pi/60)*82-North*19;
                 // Leave the north slope inside the painted mountain horizon.
-                a.z+=Math.Max(0,a.z-39)*1.5f;
-                b.z+=Math.Max(0,b.z-39)*1.5f;
-                Patch(a-Up*1.4f,b-Up*1.4f,b+Up*32,a+Up*32,0x283d5b,Fabric.Shore,
-                      j/30f+.32f,.408f,(j+1)/30f+.32f,.998f);
+                a.z+=Math.Max(0,a.z-39)*3.4f;
+                b.z+=Math.Max(0,b.z-39)*3.4f;
+                Patch(a-Up*1.4f,b-Up*1.4f,b+Up*82,a+Up*82,0x283d5b,Fabric.Shore,
+                      j/30f+.32f,.408f,(j+1)/30f+.32f,1.881f);
             }
-            Patch(new V(-84,-.73f,-84),new V(84,-.73f,-84),new V(84,-.73f,84),new V(-84,-.73f,84),0x164768,Fabric.Water);
+            Patch(new V(-84,-.73f,-84),new V(84,-.73f,-84),new V(84,-.73f,146),new V(-84,-.73f,146),0x164768,Fabric.Water);
             material=Fabric.Wood;
             Box(new V(0,-.21f,0),14,.36f,20,0x281c1c);
             for(int i=0;i<55;i++)
@@ -75,7 +77,7 @@ namespace GYH
                 for(int j=0;j<12;j++)
                 {
                     float z=Rand(-10,10);
-                    if(s==1 || z<1) Reeds(new V(s*Rand(7.1f,8.6f),-.73f,z));
+                    if(s==1 || z<1) SilverGrass(new V(s*Rand(7.1f,8.6f),-.73f,z));
                 }
                 for(int i=0;i<10;i++) Lilies(new V(s*Rand(6.62f,7f),.03f,Rand(-9,9)));
             }
@@ -128,11 +130,31 @@ namespace GYH
                 Tube(p+Up*(.684f+i*.04f),p+Up*(.719f+i*.04f),.161f,.161f,Rope,10);
             if(lamp)
             {
-                Lamp(p+Up*1.33f,.49f);
-                Tube(p+Up*1.62f,p+Up*1.78f,.35f,.097f,0x303035,8);
-                Oval(p+Up*1.81f,.052f,.068f,.052f,0xcb8246);
+                StreetLamp(p+Up*1.33f,.49f,false);
+                material=Fabric.LanternFrame;
+                Tube(p+Up*.958f,p+Up*1.021f,.163f,.186f,0xa47949,10);
             }
-            else Tassel(p+Up*.81f-p.Unit*.18f,.58f);
+            else
+            {
+                V inner=(new V(-p.x,0,-p.z)).Unit;
+                V cross=V.Cross(inner,Up);
+                V knot=p+Up*.81f+inner*.183f;
+                Tassel(knot,.58f);
+                // Paired loops on the rope lashing, with a beaten brass bead.
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V a=knot;
+                    for(int j=1;j<=10;j++)
+                    {
+                        float t=j*Pi*.2f;
+                        V b=knot+(cross*s+Up*.78f)*(.051f*(1-Cos(t)))+(Up-cross*(.78f*s))*(.033f*Sin(t));
+                        Tube(a,b,.014f,.014f,0xb01c26,4);
+                        a=b;
+                    }
+                }
+                material=Fabric.Metal;
+                Oval(knot+inner*.026f,.028f,.027f,.028f,0xf1ab49,6,3);
+            }
         }
         void Jar(V p,float h)
         {
@@ -180,10 +202,17 @@ namespace GYH
             V outward=Right*sign;
             material=Fabric.Wood;
             Box(o-Up*.37f,1.38f,.7f,7.8f,0x4e4b4c);
-            Box(o-outward*2.18f+Up*.79f,4.22f,3.31f,7.4f,0x543426);
+            bool near=!tiled && o.z>=-22 && o.z<=6 && Math.Abs(o.x)<11;
+            if(near)
+            {
+                Box(o-outward*3.36f+Up*.79f,1.86f,3.31f,7.4f,0x543426);
+                SupperRoom(o-North*1.83f,outward);
+            }
+            else Box(o-outward*2.18f+Up*.79f,4.22f,3.31f,7.4f,0x543426);
             for(int i=0;i<4;i++)
             {
                 V a=o+North*(i*1.83f-3.66f);
+                if(near && i==1)continue;
                 Patch(a,a+North*1.83f,a+North*1.83f+Up*2.36f,a+Up*2.36f,0xffbd68,Fabric.Paper);
                 Box(a+Up*1.25f,.2f,2.55f,.18f,Timber);
                 Box(a+Up*.36f+North*.9f,.135f,.55f,1.79f,0x48251d);
@@ -196,9 +225,10 @@ namespace GYH
                 Box(a+Up*.17f+outward*.24f+North*.88f,.51f,.22f,1.78f,0x646064);
                 if(i%2==0)
                 {
-                    V lamp=a+outward*.64f+North*.1f+Up*1.93f;
-                    Lamp(lamp,.59f);
-                    Tube(lamp+Up*.31f,lamp+Up*.84f,.023f,.023f,0x1d1821);
+                    V lamp=a+outward*(near?.837f:.64f)+North*(near?.282f:.1f)+Up*1.93f;
+                    if(near)StreetLamp(lamp,.59f,true);
+                    else Lamp(lamp,.59f);
+                    Tube(lamp+Up*.31f,lamp+Up*(near?.54f:.84f),.023f,.023f,0x1d1821);
                     Tassel(lamp-Up*.37f,.47f);
                     material=Fabric.Wood;
                 }
@@ -216,7 +246,8 @@ namespace GYH
                     Patch(a,b,ridge+outward*((j-3)*.19f),ridge+outward*((j-4)*.19f),0x8c6435,Fabric.Straw,0,0,.27f,1);
                     Patch(a-Up*.27f,b-Up*.27f,b,a,0x745435,Fabric.Straw,0,0,.5f,.25f);
                 }
-                for(int j=0;j<2;j++)
+                if(near)CourtyardWall(wall,outward,s);
+                else for(int j=0;j<2;j++)
                 {
                     V a=wall-outward*(j*2.1f);
                     Patch(a,a-outward*2.09f,a-outward*2.09f+Up*2.41f,a+Up*2.41f,0xf8b050,Fabric.Paper);
@@ -249,12 +280,22 @@ namespace GYH
                     }
                 }
             }
-            for(int i=0;i<5;i++) Jar(o+outward*.38f+North*(i*1.33f-3.2f)+Up*.24f,Rand(.51f,.94f));
+            if(near)EaveDetail(o,outward);
+            for(int i=0;i<5;i++)
+            {
+                float height=Rand(.51f,.94f);
+                if(near)
+                {
+                    if(i==0 || i>2)Jar(o+outward*.39f+North*(i==0?-2.8f:i==3?1.08f:2.66f)+Up*.323f,height);
+                }
+                else Jar(o+outward*.38f+North*(i*1.33f-3.2f)+Up*.24f,height);
+            }
         }
         void Willow(V root,int sign)
         {
             material=Fabric.Wood;
             Oval(root,1.26f,.58f,1.5f,0x59616a);
+            bool riverside=root.z> -11 && root.z<11;
             V split=root+new V(.31f*sign,3.13f,.27f);
             Tube(root,split,.54f,.32f,0x513b34,10);
             for(int j=0;j<7;j++)
@@ -269,9 +310,9 @@ namespace GYH
                     for(int j2=0;j2<(root.z>35?32:55);j2++)
                     {
                         V sprig=end+Ring(j2*2.4f)*Rand(0,1.39f)+Up*Rand(-.31f,.69f);
-                        V edge=Ring(j2*4)*.108f;
+                        V edge=Ring(j2*4)*(riverside?.061f:.108f);
                         V tip=Ring(j2*2.4f)*.33f-Up*.32f;
-                        Patch(sprig,sprig+tip*.49f+edge,sprig+tip,sprig+tip*.49f-edge,0x384c28,Fabric.Leaf);
+                        Patch(sprig,sprig+tip*.49f+edge,sprig+tip,sprig+tip*.49f-edge,0x384c28,riverside?Fabric.WillowLeaf:Fabric.Leaf);
                     }
                     for(int b=0;b<(root.z>35?3:4);b++)
                     {
@@ -282,11 +323,18 @@ namespace GYH
                         {
                             V n=last+new V(.031f*Sin(phase+.36f*k),-.13f,.02f*Cos(phase+.39f*k));
                             V leaf=Ring(phase+k*2.65f)*Rand(.1f,.22f);
-                            V across=V.Cross(Up,leaf)*.31f;
+                            V across=V.Cross(Up,leaf)*(riverside?.167f:.31f);
                             V mid=n+leaf*.59f-Up*.08f;
                             int c=Tint(k%4==0?0x94a452:0x456944,Rand(.66f,1.13f));
-                            Patch(last,mid+across,n+leaf-Up*.205f,mid-across,c,Fabric.Leaf);
-                            Tri(last-Right*.009f,last+Right*.009f,n,0x383f25);
+                            if(riverside)
+                            {
+                                V endLeaf=n+leaf-Up*(.185f+.07f*Sin(phase+k));
+                                Patch(last-across*.09f,last+across*.09f,mid+across,mid-across,c,Fabric.WillowLeaf,0,0,1,.44f);
+                                Patch(mid-across,mid+across,endLeaf+across*.025f,endLeaf-across*.025f,c,Fabric.WillowLeaf,0,.44f,1,1);
+                            }
+                            else Patch(last,mid+across,n+leaf-Up*.205f,mid-across,c,Fabric.Leaf);
+                            if(riverside)Patch(last-Right*.005f,last+Right*.005f,n+Right*.004f,n-Right*.004f,0x665936,Fabric.WillowLeaf);
+                            else Tri(last-Right*.009f,last+Right*.009f,n,0x383f25);
                             last=n;
                         }
                     }
@@ -374,7 +422,10 @@ namespace GYH
             {
                 V a=mast+Up*3.7f+Right*(-.14f*j)+North*(.125f*Sin(j));
                 V b=a-Right*.14f+North*(.125f*(Sin(j+1)-Sin(j)));
-                Patch(a-Up*(.65f+.09f*Sin(j*3)),b-Up*(.65f+.09f*Sin((j+1)*3)),b,a,0xefe4d4,Fabric.Silk);
+                float drape=.82f+.35f*Sin(j*.33f)+.125f*Cos(j*3);
+                float next=.82f+.35f*Sin((j+1)*.33f)+.125f*Cos((j+1)*3);
+                Patch(a-Up*drape,b-Up*next,b,a,j==0?0xa5412c:0xefe4d4,Fabric.Pennant,j/9f,0,(j+1)/9f,1);
+                if(j==8)Tube(mast+Up*3.74f,b-Right*.13f+Up*.04f,.033f,.023f,0xb99560,5);
             }
             V lantern=p+new V(-1.58f,1.94f,-1.15f);
             Lamp(lantern,.54f);

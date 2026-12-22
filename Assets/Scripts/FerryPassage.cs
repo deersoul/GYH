@@ -224,10 +224,11 @@ public sealed partial class FerryGame
         if(!motor.Willow || page!=Page.Play)return false;
         if(fight.Nets || fight.Surge || fight.EchoFight){DrawLantern(s);DrawPotion(s);return true;}
         FloodMarkers(s);
+        if(fight.Roaming && EnemyBanner(s,null)){DrawLantern(s);DrawPotion(s);return true;}
         s.Round(new Rect(514,26,252,49),18,inkBlue);
-        s.Text(640,50,25,OldPier.OnDeck(motor.Position)?"옛 나루터":OldPier.BeyondBank(motor.Position)?"숨은 물길":motor.Position.z>71?"산속 사당":motor.Position.z>59.5f?"버들마을 뒷산":"버들마을",amber,true,true);
+        s.Text(640,50,25,OldPier.OnDeck(motor.Position)?"옛 나루터":OldPier.BeyondBank(motor.Position)?"숨은 물길":motor.Position.z>71+Hill.RoadLength?"산속 사당":motor.Position.z>59.5f+Hill.RoadLength?"버들마을 뒷산":motor.Position.z>=90?"버들 윗마을":motor.Position.z>59?"버들 둑길":"버들마을",amber,true,true);
         if(quests.ByFerry(fight))Button(s,interact,(Application.isMobilePlatform?"":"F    ")+PierVerb,amber);
-        else if(!OldPier.BeyondBank(motor.Position) && motor.Position.z<59.5f && (!quests.PaperOpen || quests.Paper!=PaperStep.Launch))Mark(s,WillowBank.Landing,1.88f,"나루터 배편",amber);
+        else if(!OldPier.BeyondBank(motor.Position) && motor.Position.z<59.5f+Hill.RoadLength && (!quests.PaperOpen || quests.Paper!=PaperStep.Launch))Mark(s,WillowBank.Landing,1.88f,"나루터 배편",amber);
         DrawLantern(s);
         DrawPotion(s);
         if(noticeTime>0)

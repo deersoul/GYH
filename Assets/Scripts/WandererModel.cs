@@ -5,10 +5,10 @@ using P=UnityEngine.Vector3;
 internal sealed partial class RiverFigure
 {
     // UV.w selects the pivot in Wanderer.shader. All five spirits share this mesh.
-    public Mesh BuildWanderer()
+    public Mesh BuildWanderer(bool dream=false)
     {
         Shroud();
-        FareToken();
+        if(!dream)FareToken();
         for(int side=-1;side<=1;side+=2)
         {
             nod=2*side;
@@ -16,7 +16,7 @@ internal sealed partial class RiverFigure
         }
         nod=1;
         Face(true);
-        DrownedHair();
+        DrownedHair(dream);
         var mesh=FinishMesh("떠도는 망자");
         // Include reaching hands and the cloth trailing behind the hips.
         mesh.bounds=new Bounds(new P(0,.83f,.12f),new P(1.8f,2.32f,2.4f));
@@ -155,14 +155,14 @@ internal sealed partial class RiverFigure
         }
     }
 
-    void DrownedHair()
+    void DrownedHair(bool dream)
     {
         // Sheets split into tapered wet locks. The crown stays rooted when the head turns.
         for(int j=0;j<83;j++)
         {
             bool wispy=j>=40;
             float angle=wispy?Range(-PI,PI):(j+.34f)*Tau/40;
-            float length=Range(.47f,.85f)+.064f*Cos(7*angle);
+            float length=(dream?Range(.96f,1.39f):Range(.47f,.85f))+.064f*Cos(7*angle);
             float width=wispy?Range(.009f,.034f):Range(.17f,.277f);
             float drift=Range(-.19f,.19f),lift=wispy?Range(.014f,.037f):Range(0,.008f);
             Surface(wispy?2:5,18,Finish.Hair,j%3==0?0x1b1a1d:0x101218,(u,t)=>{

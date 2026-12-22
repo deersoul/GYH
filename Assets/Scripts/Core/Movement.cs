@@ -29,7 +29,7 @@ namespace GYH
         public const float Walk=2.25f, Run=4.6f;
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
-        public bool TribunalHall,ArchiveShut,WolhaVillage;
+        public bool TribunalHall,ArchiveShut,WolhaVillage,Garden;
         public bool Beyond, Temple, TempleCleared, GateOpen;
         public bool Vale, BoundCourt, Slowed, Road, Riding, StationVisible;
         public bool OpenField, Willow, SurvivorVisible, ChildrenHome, PaperPath, BasinFight;
@@ -47,6 +47,7 @@ namespace GYH
         // Tilt above the inn and ferry roof as the camera approaches from the river.
         float ViewPitch { get {
             V behind=Forward*(-Zoom);
+            if(Garden)return Math.Max(Pitch,.84f*Clamp((Math.Abs(Position.x+behind.x)-DreamGarden.Edge(Position.z)+1)/3,0,1));
             if(WolhaVillage)
             {
                 float edge=Clamp((Math.Abs(Position.x+behind.x)-7)/3,0,1);
@@ -84,6 +85,7 @@ namespace GYH
         } }
         public V Eye { get {
             V eye=Target-Forward*(Zoom*(float)Math.Cos(ViewPitch))+new V(0,Zoom*(float)Math.Sin(ViewPitch),0);
+            if(Garden){eye.z=Clamp(eye.z,-562.5f,-506);eye.x=Clamp(eye.x,-8.8f,8.8f);}
             if(WolhaVillage){eye.z=Math.Max(eye.z,-480.6f);eye.x=Clamp(eye.x,-10.3f,10.3f);}
             if(Beyond && Position.z< -342)
             {
@@ -153,6 +155,7 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(Garden){Position=DreamGarden.Walk(next,BoundCourt);return;}
             if(WolhaVillage){Position=Wolha.Walk(next,BoundCourt);return;}
             if(TribunalHall){Position=Tribunal.Walk(next,ArchiveShut,BoundCourt);return;}
             if(Beyond){Position=NightRiver.Walk(Position,next);return;}

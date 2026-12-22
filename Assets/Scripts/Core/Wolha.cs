@@ -4,8 +4,9 @@ namespace GYH
     public enum WolhaStep { Offer, Scribe, Memories, Hunt, Book, Duel, Read, Complete }
     public static class Wolha
     {
-        public static readonly V Pass=new V(-27,0,-163), Exit=new V(0,0,-449), Tree=new V(0,0,-482),
+        public static readonly V Pass=new V(-27,0,-163), Exit=new V(0,0,-424), Tree=new V(0,0,-482),
             Register=new V(0,0,-479.9f), Court=new V(0,0,-474);
+        public static readonly V[] RoadSouls={new V(-1.7f,0,-434),new V(1.86f,0,-445)};
         public static readonly V[] Clues={new V(6.2f,0,-456),new V(-6.4f,0,-462),new V(6.4f,0,-466)};
         public static readonly string[] Places={"빨랫줄","그네","우물"};
         public static readonly V[] Haunts={new V(4,0,-455),new V(-4,0,-458),new V(4,0,-463),
@@ -18,7 +19,7 @@ namespace GYH
                 V d=p-Court;
                 return d.Length>6.9f?Court+d.Unit*6.9f:p;
             }
-            p.z=Movement.Clamp(p.z,-481,-448);
+            p.z=Movement.Clamp(p.z,-481,-423);
             p.x=Movement.Clamp(p.x,-Edge(p.z),Edge(p.z));
             V well=p-Clues[2];
             if(well.Length<1.14f)p=Clues[2]+(well.Length<.01f?new V(-1,0,0):well.Unit)*1.14f;
@@ -51,7 +52,7 @@ namespace GYH
         }
         public bool MoonNear(Encounter f)
         {
-            if(!WolhaOpen || !InVale || !f.Player.Vale || f.Finished || f.Pursuers>0 || f.Player.Temple || f.Trial || f.InkJudge)return false;
+            if(f.Player.Garden || !WolhaOpen || !InVale || !f.Player.Vale || f.Finished || f.Pursuers>0 || f.Player.Temple || f.Trial || f.InkJudge)return false;
             if(f.Player.WolhaVillage)
             {
                 if(!InWolha)return false;
@@ -111,7 +112,7 @@ namespace GYH
             var f=ValeFight(q.TotalXp,spawn,hp,false);
             f.Player.WolhaVillage=true;f.InkJudge=f.Player.BoundCourt=boss;
             f.Player.Pitch=boss?.48f:.26f;f.Player.Zoom=boss?7.12f:5.88f;
-            f.Mobs=new Drowned[boss?1:q.Moon==WolhaStep.Hunt?6:0];
+            f.Mobs=new Drowned[boss?1:q.Moon==WolhaStep.Hunt?6:q.Moon==WolhaStep.Memories || q.HasJadeRing?2:0];
             f.Alive=f.Pursuers=0;
             if(boss)
             {
@@ -120,7 +121,8 @@ namespace GYH
             }
             else for(int i=0;i<f.Mobs.Length;i++)
             {
-                if((q.LostNames&(1<<i))==0)f.Wake(i,Wolha.Haunts[i],FacelessHp);
+                if(f.Mobs.Length==2)f.Wake(i,Wolha.RoadSouls[i],FacelessHp);
+                else if((q.LostNames&(1<<i))==0)f.Wake(i,Wolha.Haunts[i],FacelessHp);
                 else f.Mobs[i]=new Drowned(0,0,0){Hp=0,DeathAge=10};
             }
             f.LightLantern(boss || q.Moon==WolhaStep.Read);
@@ -128,47 +130,50 @@ namespace GYH
         }
         void TickMoon(float dt)
         {
-            if(!InkJudge){Pursuers=0;TickGuards(dt);return;}
+            if(!InkJudge && !DreamLord){Pursuers=0;TickGuards(dt);return;}
             Drowned m=Mobs[0];
             if(m.Hp==0)return;
             m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
+            Slow=Cool(Slow,dt);
             Blackout=Cool(Blackout,dt);InkLeft=Cool(InkLeft,dt);inkTick=Cool(inkTick,dt);
             if(InkLeft>0 && inkTick<=0 && (Player.Position-InkCenter).Length<InkRadius)
             {
-                inkTick=.79f;ReceiveStrike(16);
+                inkTick=DreamFury?.53f:.79f;
+                if(DreamLord && !Player.Evading)Slow=1.9f;
+                ReceiveStrike(DreamLord?19:16);
                 if(Finished)return;
             }
             if(Mirage>0)
             {
-                if(LanternLit){Mirage=0;m.Ready=.94f;return;}
+                if(LanternLit){Mirage=0;m.Ready=DreamFury?.54f:.94f;return;}
                 Mirage=Cool(Mirage,dt);
-                if(Mirage==0){ReceiveStrike(58);Mirage=4.2f;}
+                if(Mirage==0){ReceiveStrike(DreamLord?68:58);Mirage=4.2f;}
                 return;
             }
             if(m.Warning>0)
             {
                 m.Warning=Cool(m.Warning,dt);
                 if(m.Warning>0)return;
-                if(Chains){if(InChains(Player.Position))ReceiveStrike(63);}
+                if(Chains){if(InChains(Player.Position))ReceiveStrike(DreamLord?76:63);}
                 else
                 {
-                    InkCenter=m.Strike;InkLeft=4.8f;inkTick=.76f;
-                    if((Player.Position-InkCenter).Length<=InkRadius)ReceiveStrike(44);
+                    InkCenter=m.Strike;InkLeft=DreamLord?6:4.8f;inkTick=.76f;
+                    if((Player.Position-InkCenter).Length<=InkRadius)ReceiveStrike(DreamLord?56:44);
                 }
-                m.Splash=.35f;Waves++;m.Ready=m.Hp>InkHp/2?1.41f:.94f;
+                m.Splash=.35f;Waves++;m.Ready=DreamLord?(DreamFury?.67f:1.11f):m.Hp>InkHp/2?1.41f:.94f;
                 return;
             }
-            if(Calls<2 && m.Hp<=InkHp*(Calls==0?.7f:.32f))
+            if(Calls<2 && m.Hp<=(DreamLord?LordHp:InkHp)*(Calls==0?.7f:DreamLord?.30f:.32f))
             {
                 Calls++;Mirage=4.2f;Blackout=3.4f;LightLantern(false);
-                m.Position=Wolha.Court+new V(Calls==1?-3.7f:3.7f,0,-1);
+                m.Position=(DreamLord?DreamGarden.Court:Wolha.Court)+new V(Calls==1?-3.7f:3.7f,0,-1);
                 return;
             }
             V d=Player.Position-m.Position;
             m.Ready=Cool(m.Ready,dt);
             if(m.Ready>0)
             {
-                if(d.Length>2.56f && m.Splash==0)m.Position+=d.Unit*(dt*2.84f);
+                if(d.Length>2.56f && m.Splash==0)m.Position+=d.Unit*(dt*(DreamFury?4.37f:2.84f));
                 return;
             }
             Chains=Waves%2==1;

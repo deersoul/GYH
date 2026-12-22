@@ -20,12 +20,20 @@ namespace GYH
             }
             if(layer==1)
             {
-                for(int j=-24;j<24;j++)Meadow(new V(j,0,-441),new V(j+1,0,-441),new V(0,0,-491));
-                V center=new V(0,0,-465);
+                for(int j=-24;j<24;j++)Meadow(new V(j,0,-416),new V(j+1,0,-416),new V(0,0,-491));
+                for(int i=0;i<32;i++)
+                {
+                    V p=new V((i%2==0?1:-1)*(5+Rand(0,3)),0,-420-i);
+                    PineTree(p,Rand(6,11));
+                    if(i%5==0)Lamp(new V(i%2==0?3.72f:-3.72f,1.68f,p.z),.65f);
+                    for(int k=0;k<6;k++)Grass(p+Ring(k)*1.26f,k);
+                }
+                V center=new V(0,0,-452);
                 for(int i=0;i<52;i++)
                 {
-                    V a=center+Ring(i*Pi/26)*42,b=center+Ring((i+1)*Pi/26)*42;
+                    V a=center+Ring(i*Pi/26)*52,b=center+Ring((i+1)*Pi/26)*52;
                     Patch(a-Up*4,b-Up*4,b+Up*32,a+Up*32,0x213753,Fabric.Shore,i/18f,0,(i+1)/18f,1);
+                    if(Math.Abs(a.x)<13)continue;
                     material=Fabric.Granite;
                     Oval(center+Ring(i*Pi/26)*32,6,Rand(4,11),7,0x2e3d54,8,4);
                     PineTree(center+Ring(i*Pi/26)*Rand(21,26),Rand(6,14));

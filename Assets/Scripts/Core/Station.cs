@@ -158,9 +158,10 @@ namespace GYH
                 var m=Mobs[i];
                 if(m.Hp==0){m.DeathAge+=dt;continue;}
                 m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
-                V home=Player.WolhaVillage?Wolha.Haunts[i]:General?Yucheon.Ring:Jailers?GuardOrigin(i):FareHunt?SpiritShore.Haunts[i]:Yucheon.Guard(i),d=Player.Position-m.Position;
+                V home=Player.Garden?DreamGarden.Haunts[i]:Player.WolhaVillage?(Mobs.Length==2?Wolha.RoadSouls[i]:Wolha.Haunts[i]):General?Yucheon.Ring:Jailers?GuardOrigin(i):FareHunt?SpiritShore.Haunts[i]:Yucheon.Guard(i),d=Player.Position-m.Position;
                 if(m.Temperament==Temper.Watch && d.Length<(Jailers?5.1f:FareHunt?4.9f:6.7f))m.Temperament=Temper.Chase;
-                bool retreat=Player.WolhaVillage?Player.Position.z> -452 || (Player.Position-home).Length>10:
+                bool retreat=Player.Garden?Player.Position.z> -543 || (Player.Position-home).Length>9.8f:
+                    Player.WolhaVillage?(Mobs.Length==2?Player.Position.z< -450 || Player.Position.z> -427:Player.Position.z> -452) || (Player.Position-home).Length>10:
                     Jailers?(Player.Position-home).Length>9 || Player.Position.z> -400:FareHunt?(Player.Position-home).Length>8.3f || Player.Position.z> -277 || Math.Abs(Player.Position.x)<3.35f:
                     !General && (Player.Position-home).Length>11;
                 if(retreat && m.Temperament==Temper.Chase)
@@ -171,7 +172,7 @@ namespace GYH
                 if(m.Temperament==Temper.Return)
                 {
                     m.Position+=(home-m.Position).Unit*Math.Min((home-m.Position).Length,4.2f*dt);
-                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=Player.WolhaVillage?FacelessHp:Jailers?GuardHealth:FareHunt?WandererHp:GuardHp;}
+                    if((home-m.Position).Length<.06f){ResetSpirit(m);m.Hp=Player.Garden?DreamHp:Player.WolhaVillage?FacelessHp:Jailers?GuardHealth:FareHunt?WandererHp:GuardHp;}
                     continue;
                 }
                 if(m.Temperament!=Temper.Chase)continue;
@@ -181,15 +182,15 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning==0)
                     {
-                        m.Ready=1.48f;m.Splash=.23f;
-                        if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)ReceiveStrike(Player.WolhaVillage?48:General?18:ReleaseGuards?46:Jailers?39:FareHunt?35:31);
+                        m.Ready=1.24f;m.Splash=.23f;
+                        if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)ReceiveStrike(Player.Garden?53:Player.WolhaVillage?48:General?18:ReleaseGuards?46:Jailers?39:FareHunt?35:31);
                     }
                 }
                 else
                 {
                     m.Ready=Cool(m.Ready,dt);
                     if(d.Length<1.66f && m.Ready<=0){m.Strike=Player.Position;m.Warning=Drowned.Windup;}
-                    else if(d.Length>1.12f)m.Position+=d.Unit*(dt*3.28f);
+                    else if(d.Length>1.12f)m.Position+=d.Unit*(dt*3.65f);
                 }
             }
         }

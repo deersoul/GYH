@@ -27,7 +27,7 @@ public sealed partial class FerryGame
                     if(fight.State!=ActionState.Fallen){Debug.LogError("GYH surge defeat");Application.Quit(93);yield break;}
                     SaveBook();Scene(true);
                 }
-                motor.Position=phase==SendStep.Offer || phase==SendStep.Children?new V(1.6f,0,57.08f):
+                motor.Position=phase==SendStep.Offer || phase==SendStep.Children?new V(1.6f,0,57.08f+Hill.RoadLength):
                     quests.SendTarget+new V(0,0,1.04f);
                 if(phase==SendStep.Top)
                 {

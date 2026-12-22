@@ -41,7 +41,7 @@ public sealed partial class FerryGame
     string MoonGoal()
     {
         var stage=quests.Moon;
-        if(quests.HasJadeRing)return "월하마을 호적대장 확인";
+        if(quests.HasJadeRing && motor.WolhaVillage)return DreamGoal();
         if(!motor.Vale)return motor.Willow?"나루 주막으로 돌아가기":"솔재 숲 끝에서 안개골로";
         if(motor.Temple)return motor.TribunalHall?"재판소에서 마을로":motor.Beyond?"저승 나루에서 배 타기":"폐사찰 입구에서 안개골로";
         if(stage<=WolhaStep.Scribe)return !motor.Road?"북쪽 숲길로 유천역에 가기":stage==WolhaStep.Offer?"아버지의 이야기 듣기":"서율에게 명부 받기";
@@ -55,6 +55,7 @@ public sealed partial class FerryGame
     void EnterMoon(bool retry=false,bool stay=false)
     {
         V here=motor.Position;
+        quests.InGarden=false;
         quests.InVale=quests.InWolha=village=true;
         quests.InTemple=quests.OnRoad=quests.InBeyond=quests.InTribunal=false;
         portrait=inspectKeeper=false;noticeTime=0;
@@ -106,7 +107,7 @@ public sealed partial class FerryGame
         {
             if(quests.HasJadeRing)fight.LightLantern(false);
             Open(Page.Play);
-            FaceWitness(motor.Road && quests.Moon==WolhaStep.Memories?Yucheon.Exit:quests.MoonTarget(fight));
+            FaceWitness(motor.Road && quests.Moon==WolhaStep.Memories?Yucheon.Exit:quests.HasJadeRing?DreamGarden.Scribe:quests.MoonTarget(fight));
         }
         Tell(quests.HasJadeRing?"월하의 옥가락지   ·   "+MoonReward:MoonGoal());
     }
@@ -136,6 +137,12 @@ public sealed partial class FerryGame
         bool lit=fight.LanternLit;
         s.Round(new Rect(438,22,404,47),14,inkBlue);
         s.Text(640,46,20,lit?"월하마을   ·   열두 해 전":"월하마을   ·   현재",lit?amber:paper,true,true);
+        if(quests.HasJadeRing)
+        {
+            bool offer=quests.Dream==DreamStep.Offer;
+            Mark(s,quests.DreamTarget(fight),2.17f,offer?"서율  !":"북쪽 옛집",amber);
+            if(AtDream)Button(s,interact,(Application.isMobilePlatform?"":"F   ")+(offer?"서율과 대화":"옛집으로"),amber);
+        }
         if(quests.HasJadeRing || (motor.Position-Wolha.Exit).Length<4)Mark(s,Wolha.Exit,2.02f,"안개골",jade);
         string action=!lit?"등불 켜기":quests.Moon==WolhaStep.Memories?"기억 살펴보기":"호적대장 펼치기";
         if(quests.Moon==WolhaStep.Hunt)

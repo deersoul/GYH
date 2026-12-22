@@ -163,6 +163,7 @@ public sealed partial class FerryGame
     }
     void DrawVale(StoryCanvas s)
     {
+        if(motor.Garden){DrawDreamField(s);return;}
         if(motor.WolhaVillage){DrawMoonField(s);return;}
         if(motor.Temple){DrawTempleField(s);return;}
         if(motor.Road){DrawRoad(s);return;}

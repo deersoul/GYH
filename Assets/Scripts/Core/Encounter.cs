@@ -235,13 +235,13 @@ namespace GYH
                         else
                         {
                             Hurt=.43f;
-                            LastHurt=35;
+                            LastHurt=HardHit(35);
                             Health=Math.Max(0,Health-LastHurt);
                             if(Health==0) Enter(ActionState.Fallen,0);
                         }
                         break;
                     case ActionState.Impact:
-                        if(Remaining<=0) Enter(ActionState.Recovery,.56f);
+                        if(Remaining<=0) Enter(ActionState.Recovery,.42f);
                         break;
                     case ActionState.Recovery:
                         if(Remaining<=0) Enter(ActionState.Pursuit,0);

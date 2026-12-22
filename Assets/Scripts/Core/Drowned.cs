@@ -81,7 +81,7 @@ namespace GYH
         }
         public bool Lives(int id){return Roaming?id>=0 && id<Mobs.Length && !(Trial && id==0 && Sealed) && Mobs[id].Hp>0 && Mobs[id].Temperament==Temper.Chase:Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
         public V Ground(int id){return id<0?Ghost:Training?Riverbank.Dummies[id]:Mobs[id].Position;}
-        public V AimPoint(int id){return Ground(id)+new V(0,Training?1.15f:InkJudge?1.79f:Sentencer?1.87f:Jailers?1.14f:Oblivion?1.5f:Gatekeeper?1.66f:General && id==0?1.9f:id<0?1.28f:.87f,0);}
+        public V AimPoint(int id){return Ground(id)+new V(0,Training?1.15f:InkJudge || DreamLord?1.79f:Sentencer?1.87f:Jailers?1.14f:Oblivion?1.5f:Gatekeeper?1.66f:General && id==0?1.9f:id<0?1.28f:.87f,0);}
         int Nearest()
         {
             V d=Ghost-Player.Position;
@@ -180,6 +180,7 @@ namespace GYH
                             else if(Hurt<=.08f)
                             {
                                 LastHurt=Nets?20:Rescue?13:8;
+                                LastHurt=HardHit(LastHurt);
                                 Health=Math.Max(0,Health-LastHurt);
                                 Hurt=.31f;
                                 if(Health==0){Enter(ActionState.Fallen,0);return;}

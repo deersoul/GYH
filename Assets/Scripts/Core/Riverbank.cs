@@ -25,7 +25,7 @@ namespace GYH
             new V(11,0,-89),new V(-11,0,-89),new V(9,0,-94),new V(-9,0,-94),
             new V(-5,0,-96),new V(5,0,-96)};
         public static readonly V[] Lamps={
-            new V(-3.08f,0,-12),new V(3.08f,0,-12),new V(-6.8f,0,-23.7f),
+            new V(-3.08f,0,-12),new V(3.08f,0,-12),new V(-8.14f,0,-24.33f),
             new V(2.05f,0,-24.45f),new V(13,0,-19),new V(-14,0,-30),
             new V(-4.3f,0,-35),new V(7,0,-37),new V(18,0,-37),new V(-21,0,-41),
             new V(-2.8f,0,-47),new V(3,0,-57),new V(-3,0,-57),

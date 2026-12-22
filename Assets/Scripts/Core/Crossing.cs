@@ -91,7 +91,9 @@ namespace GYH
         static bool Blocked(V p,bool survivor,bool children,bool paperPath)
         {
             if(paperPath && p.z<44.6f && p.x<-.42f && OldPier.Walkable(p))return false;
-            if(p.z>59.2f)return Hill.Blocked(p);
+            if(p.z>59.2f+Hill.RoadLength)return Hill.Blocked(p);
+            if(p.z>59 && p.z<54+Hill.RoadLength)return Math.Abs(p.x)>3.38f;
+            if(p.z>=54+Hill.RoadLength && Math.Abs(p.x)>5.2f)return true;
             if(children && Math.Abs(p.z-Hill.HomeZ)<.52f && Math.Abs(Math.Abs(p.x)-Hill.HomeX)<.52f)return true;
             if(p.z<39.45f || Math.Abs(p.x)>14.5f)return true;
             if(p.z<44.5f && Math.Abs(p.x-Landing.x)>1.64f)return true;
@@ -120,7 +122,7 @@ namespace GYH
         }
         public static float CameraPitch(V origin,V behind)
         {
-            if(origin.z>63)return Math.Max(.32f,Movement.Clamp((origin.z+behind.z-77)*.43f,0,1.04f));
+            if(origin.z>63+Hill.RoadLength)return Math.Max(.32f,Movement.Clamp((origin.z+behind.z-Hill.RoadLength-77)*.43f,0,1.04f));
             float pitch=.31f;
             foreach(V h in Houses)
             {

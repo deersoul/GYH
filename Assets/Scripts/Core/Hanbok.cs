@@ -148,6 +148,7 @@ namespace GYH
             SurfaceGrid(4,32,0xfff8e7,Fabric.Silk,1,false);
             for(int j=0;j<32;j++) Tube(grid[j*Pitch],grid[(j+1)*Pitch],.0021f,.0021f,0x584650,6);
         }
+        public float Embrace;
         void Arm(Motion a,int s)
         {
             V shoulder=a.neck+(Right*(s*.168f)).Turn(a.twist)-Up*.063f;
@@ -162,6 +163,7 @@ namespace GYH
                 wrist+=new V(-.081f,.056f,-.113f)*a.stance;
                 wrist=Lerp(wrist,a.neck+new V(-.531f,-.219f,-.392f),a.reach);
             }
+            if(Embrace>0)wrist=Lerp(wrist,shoulder+new V(.093f*s,s>0?.017f:-.121f,.51f),Embrace);
             wrist=Lerp(wrist,a.hip+new V(.454f*s,.175f,.363f),a.tuck);
             ProjectCloth(ref wrist,.14f,true);
             V elbow=FitCuff(shoulder,ref wrist,s);

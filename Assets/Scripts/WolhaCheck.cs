@@ -104,6 +104,7 @@ public sealed partial class FerryGame
         StoreBook(key,quests);quests=LoadBook(key);EnterMoon(true);
         if(!quests.HasJadeRing || quests.TotalXp!=xp+2200 || quests.Potions!=pots+8 || quests.Coins!=coins+5 || quests.AdvanceMoon(fight,WolhaStep.Read))
         {NightError("moon single reward");yield break;}
+        yield return CheckDream(end,key);
         motor.Position=Wolha.Exit;RefreshHero();Interact();
         if(motor.WolhaVillage || quests.InWolha || !motor.Vale){NightError("moon exit");yield break;}
         Debug.Log("GYH wolha: father, register, two eras, 3 clues, 6 spirits, reload, defeat, ink, brush, 2 veils, mother, ring and single reward passed");

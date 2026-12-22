@@ -8,7 +8,7 @@ namespace GYH
     {
         public V[] Points=new V[4096];
         public V[] Surface=new V[4096];
-        protected enum Fabric { Plain, Deck, Skirt, Paper, Straw, Shore, Water, Light, Silk, Spirit, Effect, Leaf, Wood, Skin, Hair, Ribbon, Metal, Flame, Pot, Wave, Portrait, Ivory, Locks, Jade, Crimson, Neck, Nail, Filament, Ear, Meadow, Granite, Pine, Boundary, ChildSilk, Giwa, EndTile, Dancheong, Bamboo, BambooLeaf }
+        protected enum Fabric { Plain, Deck, Skirt, Paper, Straw, Shore, Water, Light, Silk, Spirit, Effect, Leaf, Wood, Skin, Hair, Ribbon, Metal, Flame, Pot, Wave, Portrait, Ivory, Locks, Jade, Crimson, Neck, Nail, Filament, Ear, Meadow, Granite, Pine, Boundary, ChildSilk, Giwa, EndTile, Dancheong, Bamboo, BambooLeaf, Flagstone, Pennant, Sedge, Reed, Plume, WillowLeaf, Blossom, FacingStone, RoofReed, Limewash, LanternPaper, LanternFrame, PotGlaze, PotBrass, PotInside, TuhoStand }
         protected Fabric material;
         public int[] Colors=new int[4096];
         public int Count;
@@ -119,6 +119,69 @@ namespace GYH
                 }
             }
         }
+        // Octagonal hanji lights share the scenery mesh. No per-post lights or updates.
+        protected void StreetLamp(V centre,float size,bool hanging)
+        {
+            Fabric previous=material;
+            V y=Up*size;
+            const int bronze=0xd99442, lacquer=0x58231b;
+            material=Fabric.LanternFrame;
+            for(int i=0;i<8;i++)
+            {
+                V a=Ring((i-.5f)*Pi/4)*size,b=Ring((i+.5f)*Pi/4)*size;
+                V mid=(a+b)*.5f;
+                V foot=centre-y*.485f,head=centre+y*.485f;
+                Patch(foot+a*.392f,foot+b*.392f,head+b*.392f,head+a*.392f,
+                    i%2==0?0xffe0aa:0xeeb965,Fabric.LanternPaper);
+                V edge=centre+a*.397f;
+                Tube(edge-y*.494f,edge+y*.494f,size*.026f,size*.026f,lacquer,4);
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    V lip=centre+y*(sign*.40f);
+                    Quad(lip+a*.402f,lip+b*.402f,lip+b*.402f+y*.023f,lip+a*.402f+y*.023f,0x813e20);
+                    V rim=centre+y*(sign*.486f);
+                    V lower=rim+y*(sign*.083f);
+                    Quad(rim+a*.439f,rim+b*.439f,lower+b*.461f,lower+a*.461f,lacquer);
+                    Quad(lower+a*.461f,lower+b*.461f,lower+b*.461f+y*(sign*.023f),lower+a*.461f+y*(sign*.023f),bronze);
+                    V stud=(rim+lower)*.5f+mid*.455f;
+                    V w=(b-a)*.117f;
+                    Quad(stud-w,stud+y*.045f,stud+w,stud-y*.045f,0xffc15a);
+                }
+                // Each roof panel dips in the middle and lifts at its corners.
+                float radius=hanging?.51f:.653f,peak=hanging?.688f:.923f;
+                V crest=centre+y*peak;
+                V corner=centre+a*radius+y*.668f, next=centre+b*radius+y*.668f;
+                V valley=centre+mid*radius+y*.593f;
+                V upper=crest+a*.145f,other=crest+b*.145f;
+                V fold=centre+mid*.316f+y*(.59f+(peak-.59f)*.37f);
+                V left=fold+(a-mid)*.316f+y*.039f,right=fold+(b-mid)*.316f+y*.039f;
+                int tile=Tint(0x34384a,1+.28f*Sin(i*Pi/4));
+                Quad(corner,valley,fold,left,tile);
+                Quad(valley,next,right,fold,Tint(tile,.86f));
+                Quad(left,fold,(upper+other)*.5f,upper,tile);
+                Quad(fold,right,other,(upper+other)*.5f,Tint(tile,.86f));
+                V trim=y*.029f;
+                Quad(corner-trim,valley-trim,valley,corner,bronze);
+                Quad(valley-trim,next-trim,next,valley,bronze);
+                Tri(corner-trim,valley-trim,centre+y*.537f,0x5d3022);
+                Tri(valley-trim,next-trim,centre+y*.537f,0x5d3022);
+                if(!hanging)
+                {
+                    Tube(corner,left,.018f*size,.013f*size,0x967452,4);
+                    Tube(left,upper,.013f*size,.009f*size,0x967452,4);
+                }
+            }
+            Tube(centre-y*.65f,centre-y*.591f,.22f*size,.461f*size,0x50291e);
+            Tube(centre+y*.529f,centre+y*(hanging?.704f:.947f),size*.178f,size*.155f,bronze);
+            if(!hanging)
+            {
+                Tube(centre+y*.94f,centre+y*1.02f,.124f*size,.078f*size,0x562f1b);
+                Tube(centre+y*1.02f,centre+y*1.108f,.099f*size,.119f*size,bronze);
+                Tube(centre+y*1.108f,centre+y*1.25f,.119f*size,0,0xeabe68);
+            }
+            material=previous;
+        }
+
         protected void Lamp(V pos,float size)
         {
             Fabric old=material;

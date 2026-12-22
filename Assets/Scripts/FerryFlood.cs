@@ -61,7 +61,14 @@ public sealed partial class FerryGame
             for(int i=0;i<780 && !fight.Finished;i++)fight.Tick(1f/30,0,0,false,false,true,i%30==0,i==0);
             if(!EndNetsIfNeeded() || quests.Flood!=FloodStep.Find || !motor.Willow)
             {Debug.LogError("GYH crab victory");Application.Quit(52);yield break;}
-            motor.Position=new V(.26f,0,55.72f);
+            motor.Position=new V(0,0,61.8f);
+            motor.Yaw=motor.Facing=0;
+            fight.Tick(.18f,0,0,false,false,false);
+            noticeTime=0;RefreshHero();yield return end;CaptureScene("causeway");InspectWaterSpirit();
+            if(!fight.Roaming || fight.Pursuers==0){NightError("causeway pursuit");yield break;}
+            motor.Position=new V(.26f,0,55.72f+Hill.RoadLength);
+            fight.Tick(.1f,0,0,false,false,false);
+            if(!fight.Training || fight.Pursuers>0){NightError("upper village retreat");yield break;}
             Interact();
             yield return end;
             CaptureScene("willow-sister");
@@ -98,9 +105,35 @@ public sealed partial class FerryGame
             case FloodStep.Bowl:return fight.LanternLit?"불 켜진 집 앞 죽그릇 조사":"집 앞에서 등불 켜기";
             case FloodStep.Ribbon:return fight.LanternLit?"발자국 끝의 붉은 천 조사":"등불 켜고 발자국 찾기";
             case FloodStep.Fight:return "금줄 옆 그물귀 처치   "+(quests.NetsCleared==0?"0":"1")+" / 2";
-            case FloodStep.Find:return "금줄 너머에서 다래 찾기";
+            case FloodStep.Find:return "북쪽 둑길 끝에서 다래 찾기";
             case FloodStep.Report:return "채령에게 다래의 소식 전하기";
             default:return "완료";
+        }
+    }
+    void InspectWaterSpirit()
+    {
+        Transform actor=transform.Find("Water spirit 1");
+        if(!actor || !actor.gameObject.activeSelf)throw new System.InvalidOperationException("Missing water spirit");
+        Transform view=cam.transform;
+        Vector3 p=view.position;
+        Quaternion rot=view.rotation;
+        float fov=cam.fieldOfView;
+        bool old=portrait;
+        try
+        {
+            portrait=true;
+            view.position=actor.TransformPoint(new Vector3(.39f,1.64f,1.96f));
+            view.LookAt(actor.TransformPoint(new Vector3(0,1.427f,.22f)));
+            cam.fieldOfView=35;
+            CaptureScene("water-spirit");
+            view.position=actor.TransformPoint(new Vector3(-1.73f,1.39f,2.48f));
+            view.LookAt(actor.TransformPoint(new Vector3(0,.98f,.08f)));
+            cam.fieldOfView=39;
+            CaptureScene("water-spirit-side");
+        }
+        finally
+        {
+            view.SetPositionAndRotation(p,rot);cam.fieldOfView=fov;portrait=old;
         }
     }
     string FloodSpeaker
@@ -186,7 +219,7 @@ public sealed partial class FerryGame
         }
         else if(quests.Flood==FloodStep.Report)
         {
-            a="다래가 금줄 너머에 있다고요? 살아 있었구나!";
+            a="다래가 윗마을에 있다고요? 살아 있었구나!";
             b="다리를 다쳤다니 제가 약을 챙겨서 갈게요.";
             c="동생을 찾아 주셔서 정말 고마워요.";
             action="보상 받기";
@@ -235,7 +268,7 @@ public sealed partial class FerryGame
                 motor.Position=FerryQuests.Survivor-new V(0,0,1.18f);
             motor.Yaw=motor.Facing=Mathf.Atan2(FerryQuests.Survivor.x-motor.Position.x,FerryQuests.Survivor.z-motor.Position.z);
             RefreshHero();
-            Tell("금줄 너머에서 사람 목소리가 들려요.");
+            Tell("북쪽 둑길 끝에 누가 있어요.");
         }
         else Tell(win?"그물귀를 모두 물리쳤어요.":"전투를 벗어났어요. 금줄에서 다시 도전하세요.");
         return true;
@@ -248,6 +281,7 @@ public sealed partial class FerryGame
         if(status!="" && pos.x>102 && pos.x<1110 && cam.WorldToViewportPoint(point).z>0)
         {
             float y=pos.y-37+3*Mathf.Sin(fight.Time*3);
+            if(labelCount<labels.Length)labels[labelCount++]=new Rect(pos.x-18,y-18,36,36);
             s.Round(new Rect(pos.x-17,y-17,34,34),17,color);
             s.Round(new Rect(pos.x-15,y-15,30,30),15,inkBlue);
             s.Text(pos.x,y-1,26,status,color,true);

@@ -78,10 +78,11 @@ namespace GYH
             float along=V.Dot(Current,gap);
             return along>=0 && along<=11 && Math.Abs(gap.x*Current.z-gap.z*Current.x)<=JetWidth;
         }
+        static int HardHit(int damage){return damage+(damage+2)/5;}
         void ReceiveStrike(int damage)
         {
             if(Player.Evading){Dodges++;Dodge=.43f;return;}
-            LastHurt=damage;
+            LastHurt=damage=HardHit(damage);
             Health=Math.Max(0,Health-damage);
             Hurt=.31f;
             if(Health==0)Enter(ActionState.Fallen,0);

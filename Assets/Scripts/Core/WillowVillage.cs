@@ -102,6 +102,7 @@ namespace GYH
                 if(System.Math.Abs(p.x)<4.5f)continue;
                 Oval(p,Rand(1.2f,2.3f),Rand(.7f,2.91f),1.3f,0x536069,7,4);
             }
+            WillowCauseway();
             MountainShrine();
         }
     }

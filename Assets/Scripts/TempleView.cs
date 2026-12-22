@@ -72,7 +72,7 @@ public sealed partial class FerryGame
         if(!motor.Temple)
         {
             if(templeRoot && templeRoot.activeSelf)templeRoot.SetActive(false);
-            if(!motor.Vale || motor.Road)return;
+            if(!motor.Vale || motor.Garden || motor.WolhaVillage || motor.Road)return;
             if(!templeTrail && quests.TempleOpen)
             {
                 templeTrail=ValeObject("폐사찰 길잡이",new StationArt(StationArt.Piece.Torch));

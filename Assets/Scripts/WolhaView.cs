@@ -89,7 +89,7 @@ public sealed partial class FerryGame
         Vector3 hero=World(motor.Position);
         for(int i=0;i<6;i++)
         {
-            bool live=quests.Moon==WolhaStep.Hunt && i<fight.Mobs.Length && fight.Mobs[i].Hp>0;
+            bool live=(quests.Moon==WolhaStep.Hunt || fight.Mobs.Length==2) && i<fight.Mobs.Length && fight.Mobs[i].Hp>0;
             var body=faceless[i];
             body.gameObject.SetActive(live);
             if(!live)continue;

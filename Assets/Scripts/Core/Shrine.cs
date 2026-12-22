@@ -66,14 +66,17 @@ namespace GYH
     }
     public static class Hill
     {
-        public static float Height(float z){return Movement.Clamp(z-59.5f,0,13)*.245f;}
-        public static V Ground(float x,float z){return new V(x,Height(z),z);}
+        // Shrine geometry uses local bank coordinates, movement and markers use world coordinates.
+        public const float RoadLength=36;
+        public static float Height(float z){return Movement.Clamp(z-RoadLength-59.5f,0,13)*.245f;}
+        public static V Ground(float x,float z){return new V(x,Height(z+RoadLength),z+RoadLength);}
         public static readonly V Boat=Ground(-1.54f,65.5f),West=Ground(-2.64f,74.7f),
             East=Ground(2.64f,74.7f),Door=Ground(0,78.15f);
-        public const float HomeZ=57.94f,HomeX=.86f;
+        public const float HomeZ=57.94f+RoadLength,HomeX=.86f;
         public static bool Blocked(V p)
         {
-            if(p.z>77.52f || Math.Abs(p.x)>(p.z<62.5f?1.93f:p.z<72?3.46f:5.52f))return true;
+            float local=p.z-RoadLength;
+            if(local>77.52f || Math.Abs(p.x)>(local<62.5f?1.93f:local<72?3.46f:5.52f))return true;
             p.y=Height(p.z);
             return (p-Boat).Length<.95f || (p-West).Length<.91f || (p-East).Length<.91f;
         }

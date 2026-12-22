@@ -5,6 +5,7 @@ using V3=UnityEngine.Vector3;
 sealed partial class InnkeeperBody
 {
     bool trousers;
+    public void MotherSilk(){material.SetFloat("_Resident",7);}
     public static InnkeeperBody Villager(Transform parent,int id)
     {
         var node=new GameObject(GYH.Hollow.Names[id]);

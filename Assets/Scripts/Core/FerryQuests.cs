@@ -163,6 +163,7 @@ namespace GYH
             TotalXp=fight.Hero.Total;
             if(fight.Player.Vale)
             {
+                if(fight.Player.Garden){RecordDream(fight);return;}
                 if(fight.Player.WolhaVillage){RecordMoon(fight);return;}
                 if(fight.Player.Temple){RecordTemple(fight);RecordFare(fight);RecordNames(fight);RecordVerdict(fight);RecordAnswer(fight);return;}
                 RecordStation(fight);

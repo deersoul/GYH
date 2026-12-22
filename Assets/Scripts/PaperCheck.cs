@@ -9,7 +9,7 @@ public sealed partial class FerryGame
         try
         {
             Interact();FinishSailing();
-            motor.Position=new V(1.79f,0,57.1f);
+            motor.Position=new V(1.79f,0,57.1f+Hill.RoadLength);
             fight.LightLantern(false);
             RefreshHero();
             Interact();Open(Page.Play);
@@ -78,7 +78,7 @@ public sealed partial class FerryGame
             if(motor.Position.z<44.5f)
             {Debug.LogError("GYH paper return");Application.Quit(83);yield break;}
             ToggleLantern();
-            motor.Position=new V(1.79f,0,57.1f);
+            motor.Position=new V(1.79f,0,57.1f+Hill.RoadLength);
             Interact();Confirm();
             yield return end;
             CaptureScene("paper-reward");

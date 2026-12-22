@@ -14,6 +14,7 @@ Shader "GYH/Wanderer"
             struct App {float4 p:POSITION;float3 n:NORMAL;float4 uv:TEXCOORD0;fixed4 c:COLOR;};
             struct Data {float4 pos:SV_POSITION;float3 n:TEXCOORD0;float3 p:TEXCOORD1;
                 float4 uv:TEXCOORD2;float3 view:TEXCOORD3;fixed4 rgb:COLOR;};
+            float _Dream;
             float4 _Haunt; // seed, pursuit, windup, strike
             float2 turn(float2 p,float a)
             {
@@ -127,6 +128,12 @@ Shader "GYH/Wanderer"
                     c*=lerp(float3(.63,.43,.32),float3(1,1,1),smoothstep(.16,.43,wear));
                     c*=.73+.27*smoothstep(.095,.26,abs(p.x)+abs(p.y-1.37));
                     c*=1-.24*_Haunt.x*.2;
+                    if(_Dream>.5)
+                    {
+                        float3 silk=_Dream>1.5?lerp(float3(.039,.011,.048),float3(.31,.024,.097),wear*wear):float3(.81,.93,.96);
+                        c=silk*(.44+.78*wear)*(.45+.55*damp);
+                        c+=pow(rim,3)*(_Dream>1.5?float3(.83,.15,.11):float3(.19,.42,.58));
+                    }
                 }
                 if(mat==1)
                 {

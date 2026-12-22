@@ -82,11 +82,11 @@ public sealed partial class FerryGame
             float z=waiting?Hill.Door.z:Hill.HomeZ+descent;
             float t=time+i*2.56f;
             float step=descent>0?Mathf.Sin(z*4.2f+i*2):0;
-            float home=waiting?0:Mathf.Clamp01((61-z)/(61-Hill.HomeZ));
+            float home=waiting?0:Mathf.Clamp01((61+Hill.RoadLength-z)/(61+Hill.RoadLength-Hill.HomeZ));
             float x=side*Mathf.Lerp(.36f,Hill.HomeX,home);
             if(!waiting)x+=.32f*Mathf.Sin((z-58)*.4f)*(1-home);
-            Vector3 p=World(Hill.Ground(x,z));
-            p.y+=.327f*Mathf.Clamp01((z-77.72f)/.42f)+Mathf.Abs(step)*.046f+.008f*Mathf.Sin(t*2)+.076f*home;
+            Vector3 p=World(Hill.Ground(x,z-Hill.RoadLength));
+            p.y+=.327f*Mathf.Clamp01((z-Hill.RoadLength-77.72f)/.42f)+Mathf.Abs(step)*.046f+.008f*Mathf.Sin(t*2)+.076f*home;
             float yaw=PaperTalk && paperTarget==PaperPoint.San && i==1?171:180+side*(waiting?12:home*32);
             if(Carrying)
             {

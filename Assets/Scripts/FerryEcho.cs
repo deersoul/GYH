@@ -9,7 +9,7 @@ public sealed partial class FerryGame
         try
         {
             Interact();FinishSailing();
-            motor.Position=new V(.73f,0,55.78f);
+            motor.Position=new V(.73f,0,55.78f+Hill.RoadLength);
             Interact();
             yield return end;
             CaptureScene("echo-offer");
@@ -74,7 +74,7 @@ public sealed partial class FerryGame
             yield return end;
             CaptureScene("echo-farewell");
             Confirm();
-            motor.Position=new V(.73f,0,55.78f);
+            motor.Position=new V(.73f,0,55.78f+Hill.RoadLength);
             Interact();Confirm();
             StoreBook(key,quests);
             quests=LoadBook(key);
@@ -102,7 +102,7 @@ public sealed partial class FerryGame
             return "사당에서 등불 켜기";
         switch(quests.Echo)
         {
-            case EchoStep.Offer:return "금줄 너머 다래와 대화";
+            case EchoStep.Offer:return "둑길 건너 다래와 대화";
             case EchoStep.Chime:return "사당 문 앞 풍경 조사하기";
             case EchoStep.Listen:return quests.HeardWest?"동쪽 석등 소리 듣기   1 / 2":
                 quests.HeardEast?"서쪽 석등 소리 듣기   1 / 2":"두 석등의 소리 듣기   0 / 2";
@@ -159,7 +159,7 @@ public sealed partial class FerryGame
     bool EndEchoIfNeeded()
     {
         bool win=fight.State==ActionState.Cleared;
-        if(!win && (fight.Finished || motor.Position.z>=68.82f))return false;
+        if(!win && (fight.Finished || motor.Position.z>=68.82f+Hill.RoadLength))return false;
         SaveBook();
         Scene(true,true);
         motor.Yaw=motor.Facing=0;

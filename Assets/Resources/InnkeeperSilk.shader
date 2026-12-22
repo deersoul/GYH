@@ -118,6 +118,7 @@ Shader "GYH/InnkeeperSilk"
                     float3 skirt=id==1?float3(.24,.32,.42):id==2?float3(.48,.12,.19):
                         id==3?float3(.075,.29,.33):id==4?float3(.29,.22,.24):
                         id==5?float3(.29,.13,.32):float3(.75,.11,.23);
+                    if(id==7){jacket=float3(.91,.86,.77);skirt=float3(.32,.69,.59);}
                     float3 thread=kind==0?jacket:kind==1?skirt:kind==3?skirt*.67:
                         id==1 || id==4?float3(.135,.11,.128):float3(.67,.16,.13);
                     base=thread*(.79+1.09*silk.g)+float3(.075,.052,.038)*silk.r;
@@ -144,6 +145,7 @@ Shader "GYH/InnkeeperSilk"
                     clip(alpha-.018);
                     float3 pearl=float3(.56,.85,.98),indigo=float3(.027,.108,.233);
                     float3 hue=pearl*(.63+.58*silk.g);
+                    if(_Resident>6.5){pearl=float3(.95,.92,.81);indigo=float3(.084,.37,.36);hue=pearl*(.64+.58*silk.g);}
                     if(kind==1)hue=lerp(indigo,pearl,saturate(silk.r*.87+mist*.86));
                     if(kind==2)hue=float3(.8,.91,.96);
                     if(kind==6 || kind==7 || kind==10)hue=float3(.57,.71,.82);

@@ -16,12 +16,16 @@ namespace GYH
         {
             public Temper Temperament;
         }
-        Drowned[] pack;
+        public static readonly V[] Causeway={new V(-1.48f,0,65),new V(1.73f,0,73),new V(-1.17f,0,82)};
+        public V[] FieldHomes {get{return Player.Willow?Causeway:Lairs;}}
+        int FieldHealth {get{return Player.Willow?124:WildHp;}}
+        Drowned[] pack,bankPack,willowPack;
         static readonly Drowned[] emptyPack=new Drowned[0];
         void FieldBoundary(float fieldElapsed)
         {
             V p=Player.Position;
-            bool inside=!Player.Willow && (p.x>=30 || (p.x>25 && Math.Abs(p.z-Gate.z)<3));
+            bool inside=Player.Willow?p.z>59 && p.z<89: (p.x>=30 || (p.x>25 && Math.Abs(p.z-Gate.z)<3));
+            if(!Roaming)pack=Player.Willow?willowPack:bankPack;
             if(!Roaming && !inside && pack!=null)
             {
                 foreach(var m in pack)if(m.Hp<=0)m.DeathAge+=fieldElapsed;
@@ -35,20 +39,21 @@ namespace GYH
             State=inside?ActionState.Skirmish:ActionState.Waiting;
             if(!inside)
             {
-                foreach(var m in pack)if(m.Hp>0)ResetSpirit(m);
+                foreach(var m in pack)if(m.Hp>0){ResetSpirit(m);m.Hp=FieldHealth;}
                 Mobs=emptyPack;
                 return;
             }
             if(pack==null)
             {
-                pack=new Drowned[Lairs.Length];
-                for(int i=0;i<pack.Length;i++)pack[i]=new Drowned(Lairs[i].x,Lairs[i].z,.45f){Hp=WildHp};
+                pack=new Drowned[FieldHomes.Length];
+                if(Player.Willow)willowPack=pack;else bankPack=pack;
+                for(int i=0;i<pack.Length;i++)pack[i]=new Drowned(FieldHomes[i].x,FieldHomes[i].z,.45f){Hp=FieldHealth};
             }
             Mobs=pack;
             for(int i=0;i<pack.Length;i++)
             {
                 var m=pack[i];
-                m.Position=Lairs[i];
+                m.Position=FieldHomes[i];
                 if(m.Hp>0)Alive++;
             }
         }
@@ -65,21 +70,21 @@ namespace GYH
             for(int i=0;i<Mobs.Length && !Finished;i++)
             {
                 var m=Mobs[i];
-                V home=Lairs[i],d=Player.Position-m.Position;
+                V home=FieldHomes[i],d=Player.Position-m.Position;
                 float distance=d.Length;
                 if(m.Hp<=0)
                 {
                     m.DeathAge+=dt;
                     if(m.DeathAge>=Respawn && (Player.Position-home).Length>Sight)
                     {
-                        ResetSpirit(m);m.DeathAge=0;m.Position=home;Alive++;
+                        ResetSpirit(m);m.Hp=FieldHealth;m.DeathAge=0;m.Position=home;Alive++;
                     }
                     continue;
                 }
                 m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
-                if(m.Temperament==Temper.Watch && distance<=Sight && Player.Position.x>=34)
+                if(m.Temperament==Temper.Watch && distance<=Sight && (Player.Willow || Player.Position.x>=34))
                     m.Temperament=Temper.Chase;
-                if(m.Temperament==Temper.Chase && (Player.Position.x<34 || (Player.Position-home).Length>Leash || distance>Leash))
+                if(m.Temperament==Temper.Chase && (!Player.Willow && Player.Position.x<34 || (Player.Position-home).Length>Leash || distance>Leash))
                 {
                     m.Temperament=Temper.Return;
                     m.Warning=m.Splash=0;
@@ -89,7 +94,7 @@ namespace GYH
                 if(m.Temperament==Temper.Return)
                 {
                     V toHome=home-m.Position;
-                    if(toHome.Length<dt*4.1f){m.Position=home;ResetSpirit(m);}
+                    if(toHome.Length<dt*4.1f){m.Position=home;ResetSpirit(m);m.Hp=FieldHealth;}
                     else m.Position+=toHome.Unit*(dt*4.1f);
                     continue;
                 }
@@ -100,14 +105,14 @@ namespace GYH
                     m.Warning=Cool(m.Warning,dt);
                     if(m.Warning==0)
                     {
-                        m.Splash=.26f;m.Ready=1.57f;
-                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(13);
+                        m.Splash=.26f;m.Ready=1.29f;
+                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(Player.Willow?23:13);
                     }
                     continue;
                 }
                 m.Ready=Cool(m.Ready,dt);
                 if(distance<=1.41f && m.Ready<=0){m.Warning=Drowned.Windup;m.Strike=Player.Position;continue;}
-                V move=distance>1.15f?d.Unit*2.98f:new V();
+                V move=distance>1.15f?d.Unit*3.46f:new V();
                 for(int j=0;j<Mobs.Length;j++)
                 {
                     if(i==j || Mobs[j].Hp==0)continue;

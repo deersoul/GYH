@@ -34,11 +34,13 @@ namespace GYH
         {
             const int bands=72;
             V c=a,d=b;
+            c.y+=BankHeight(c);d.y+=BankHeight(d);
             int l=GroundLight(c),r=GroundLight(d);
             material=Fabric.Meadow;
             for(int i=1;i<=bands;i++)
             {
                 V e=a+North*((south.z-a.z)*i/bands),f=b+North*((south.z-b.z)*i/bands);
+                e.y+=BankHeight(e);f.y+=BankHeight(f);
                 int u=GroundLight(e),v=GroundLight(f),n=Count;
                 Quad(c,d,f,e,l);
                 Colors[n+1]=r;Colors[n+2]=Colors[n+4]=v;Colors[n+5]=u;
@@ -104,7 +106,7 @@ namespace GYH
                 if(Math.Abs(x)<3.6f)continue;
                 material=Fabric.Granite;
                 Oval(a+North*.32f-Up*.24f,.52f,Rand(.28f,.47f),Rand(.49f,.88f),0x847a70,6,3);
-                if(i%4==0)Reeds(a+North*.73f-Up*.67f);
+                if(i%4==0)SilverGrass(a+North*.73f-Up*.67f);
             }
             foreach(var h in Riverbank.Houses)House(h,h.x<0?1:-1);
             foreach(var lamp in Riverbank.Lamps)
@@ -113,10 +115,22 @@ namespace GYH
                 Tube(lamp,lamp+Up*2.72f,.082f,.063f,0x644332,8);
                 V cross=lamp+Up*2.48f;
                 Tube(cross-Right*.57f,cross+Right*.32f,.057f,.057f,0x724231,6);
-                Lamp(cross-Right*.35f-Up*.41f,.58f);
-                Tassel(cross-Right*.35f-Up*.79f,.47f);
-                material=Fabric.Granite;
-                Oval(lamp,.24f,.24f,.24f,0x807976,7,3);
+                V centre=cross-Right*.35f-Up*.41f;
+                StreetLamp(centre,.58f,true);
+                Tassel(centre-Up*.37f,.47f);
+                material=Fabric.FacingStone;
+                Tube(lamp-Up*.026f,lamp+Up*.152f,.23f,.203f,0x857974);
+                Tube(lamp+Up*.152f,lamp+Up*.211f,.189f,.151f,0xb1a293);
+                material=Fabric.LanternFrame;
+                Tube(cross-Right*.605f,cross-Right*.555f,.068f,.068f,0xb17c41);
+                Tube(cross+Up*.216f,cross+Up*.292f,.103f,.046f,0xb17c41);
+                for(int k=0;k<3;k++)
+                {
+                    V start=lamp+Up*(.212f+.032f*k);
+                    Tube(start,start+Up*.029f,.097f,.097f,k==1?0xc18e45:0x462419);
+                    start=cross-Up*(.061f+.026f*k);
+                    Tube(start,start+Up*.022f,.079f,.079f,0xa57344);
+                }
             }
             foreach(V tree in Riverbank.Pines)PineTree(tree,Rand(4.7f,7.5f));
             PinePass();
@@ -152,7 +166,7 @@ namespace GYH
                 bool clear=true;
                 foreach(var h in Riverbank.Houses)if(Math.Abs(c.x-h.x)<3.6f && Math.Abs(c.z-h.z)<4.5f)clear=false;
                 if(!clear)continue;
-                Grass(c,i);
+                if(c.z> -51)Verge(c,i);else Grass(c,i);
             }
             // Groups of fallen leaves and gravel, just above the ground.
             for(int k=0;k<1250;k++)
@@ -162,6 +176,7 @@ namespace GYH
                 for(int j=0;j<4;j++)
                 {
                     V q=p+Ring(Rand(0,6.28f))*Rand(.02f,.58f)+Up*.008f;
+                    q.y+=BankHeight(q);
                     V v=Ring(Rand(0,6.28f))*Rand(.038f,.113f);
                     V w=V.Cross(v,Up)*.45f;
                     material=Fabric.Granite;
@@ -186,8 +201,8 @@ namespace GYH
                 float z=-10.5f-j*.71f;
                 Oval(new V(2*Sin((z+10)*.26f)+Rand(-.21f,.21f),-.047f,z),Rand(.71f,.97f),.083f,.4f,0x998d7b,8,4);
             }
-            for(int i=0;i<6;i++)for(int j=0;j<4;j++)
-                Box(new V(-9.55f+i*.84f,-.077f,-22.35f+j*.8f),.827f,.17f,.777f,Tint(0x84776a,Rand(.86f,1.1f)));
+            Courtyard();
+            RiverShrubs();
         }
         void Grass(V c,int i)
         {
@@ -260,6 +275,16 @@ namespace GYH
                     V basePoint=b-dir*(.13f*spread)+Up*Rand(.05f,.3f);
                     V fork=tip-dir*(spread*.38f);
                     int col=Tint(hue,Rand(.63f,1.31f));
+                    if(close && p.z> -51)
+                    {
+                        // Two tilted sprays let the branches read from above and at eye height.
+                        V width=span*1.62f;
+                        V crest=tip+dir*.31f+Up*Rand(.15f,.38f);
+                        V angle=width*.78f+Up*(l%2==0?.27f:-.27f);
+                        Patch(basePoint-width,basePoint+width,crest+width,crest-width,col,Fabric.Pine);
+                        Patch(basePoint-angle,basePoint+angle,tip+angle,tip-angle,Tint(col,.88f),Fabric.Pine);
+                        continue;
+                    }
                     Quad(basePoint-span*.51f,basePoint+span*.51f,fork+span,fork-span,Tint(col,.78f));
                     for(int m=-2;m<=2;m++)
                     {
