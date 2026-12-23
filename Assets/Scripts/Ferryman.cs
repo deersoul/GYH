@@ -100,6 +100,11 @@ sealed class Ferryman : MonoBehaviour
         Vector3 d=World(f.Player.Position)-position;
         d.y=0;
         if(d.sqrMagnitude<.0001f)d=Vector3.forward;
+        bool duel=f.KeeperDuel && !passenger.HasValue;
+        bool winding=f.State==ActionState.Warning;
+        bool attacking=f.State==ActionState.Impact;
+        bool locked=duel && (winding || attacking);
+        if(locked)d=World(f.OarAxis);
         float recoil=passenger.HasValue?0:Mathf.Sin(Mathf.PI*Mathf.Clamp01(f.Flash/.2f));
         transform.SetPositionAndRotation(position-d.normalized*(.072f*recoil),Quaternion.LookRotation(d));
         float raise=f.State==ActionState.Warning?Mathf.SmoothStep(0,1,1-f.Remaining/Encounter.WarningTime):0;
@@ -118,9 +123,38 @@ sealed class Ferryman : MonoBehaviour
             raise=0;
             strike=Mathf.Sin(Mathf.PI*age/.29f);
         }
+        float sweep=0;
+        if(duel)
+        {
+            raise=strike=0;
+            if(f.BossFilm>0)
+            {
+                float u=f.FilmAge/f.BossCutLength;
+                raise=(f.HighTide?1.13f:.53f)*Mathf.Sin(Mathf.PI*u);
+                if(!f.HighTide)transform.position-=Vector3.up*(.95f*(1-Mathf.SmoothStep(0,1,u*2.4f)));
+            }
+            if(locked && !f.CastingSurf)
+            {
+                float t=winding?-f.Remaining:.32f-f.Remaining;
+                float load=Mathf.SmoothStep(0,1,(t+f.Telegraph)/(.61f*f.Telegraph));
+                float rest=1-Mathf.SmoothStep(0,1,(t-.109f)/.211f);
+                float swing=Mathf.SmoothStep(0,1,(t+.15f)/.22f);
+                sweep=load*rest*Mathf.Lerp(-.69f,1.78f,swing);
+                raise=load*rest*(.95f-.33f*swing);
+                transform.rotation*=Quaternion.Euler(0,-sweep*12,0);
+            }
+            else if(locked)
+            {
+                float until=winding?f.Remaining:Mathf.Min(f.Surges-1,Mathf.Ceil(f.SurfElapsed/f.WaveGap))*f.WaveGap-f.SurfElapsed;
+                raise=Mathf.SmoothStep(0,1,until/.18f)*Mathf.SmoothStep(0,1,(1.02f-until)/.56f);
+                strike=attacking?Mathf.Clamp01(1-Mathf.Repeat(f.SurfElapsed,f.WaveGap)*4):0;
+            }
+        }
         foreach(var m in materials)
         {
-            m.SetFloat(Clock,f.Time);m.SetFloat(Raise,raise);m.SetFloat(Strike,strike);
+            m.SetFloat("_Sweep",sweep);
+            m.SetFloat("_Tide",duel && f.HighTide?1:0);
+            m.SetFloat(Clock,duel?f.KeeperTime:f.Time);m.SetFloat(Raise,raise);m.SetFloat(Strike,strike);
             m.SetFloat(Hit,Mathf.Clamp01(f.Flash*5));
             m.SetVector(Hero,World(f.Player.Position));
             m.SetVector(Lantern,World(lamp));

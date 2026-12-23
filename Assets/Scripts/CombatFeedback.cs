@@ -6,7 +6,7 @@ using GYH;
 // simulation owns damage and cooldowns. Rendering only reads those events.
 sealed class CombatFeedback : MonoBehaviour
 {
-    const int Capacity=640;
+    const int Capacity=960;
     readonly Vector3[] points=new Vector3[Capacity*4], uv=new Vector3[Capacity*4];
     readonly Color32[] colors=new Color32[Capacity*4];
     readonly int[] indices=new int[Capacity*6];
@@ -21,6 +21,8 @@ sealed class CombatFeedback : MonoBehaviour
     AudioSource audioBus;
     readonly AudioClip[] sounds=new AudioClip[(int)Cue.Count];
     enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Perfect,Counter,Count}
+    bool hadTide,hadRage;
+    int ambushes;
     int perfect,bells,cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
     const float SlowSeconds=.26f;
     float slowLeft,pause,shock,rollStart,impactTime;
@@ -115,6 +117,8 @@ sealed class CombatFeedback : MonoBehaviour
             hp=f.Hero.MaxHealth;
             level=f.StartingLevel;
             perfect=0;
+            hadTide=hadRage=false;
+            ambushes=0;
             slowLeft=pause=shock=0;
             rollStart=-10;
             echoAt=-10;
@@ -147,8 +151,12 @@ sealed class CombatFeedback : MonoBehaviour
             Impact(.028f,.033f);
         }
         if(f.Bells!=bells){Play(Cue.TempleBell,.95f);bells=f.Bells;}
+        if(ambushes!=f.Ambushes){ambushes=f.Ambushes;Play(Cue.Roll,.45f);}
+        if(f.Enraged && !hadRage){hadRage=true;Play(Cue.TigerSnarl);Play(Cue.TigerPounce,.59f);}
         if(f.Calls!=calls){Play(Cue.TigerCall,.75f);calls=f.Calls;}
-        if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave,f.PerfectAge<.15f?.44f:1); Impact(0,.023f); }
+        if(f.HighTide && !hadTide){hadTide=true;Play(Cue.TempleBell,.78f);Play(Cue.Wave,.8f);}
+        if(f.Waves!=wave && f.KeeperDuel && !f.CastingSurf){Play(Cue.Throw);Play(Cue.Oar,.84f);Impact(0,.031f);}
+        else if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave,f.PerfectAge<.15f?.44f:1); Impact(0,.023f); }
         if(f.OarBeats!=beat)Play(f.Tiger?Cue.TigerSnarl:Cue.Oar,.85f);
         if(f.Health<hp){Play(Cue.Hurt); Impact(.043f,.058f);}
         if(f.Rolls!=roll)
@@ -362,6 +370,165 @@ sealed class CombatFeedback : MonoBehaviour
             }
         }
     }
+    void WaterSkin(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color tint,float fade,float low,float high)
+    {
+        if(count>=Capacity || fade<=0)return;
+        int n=count++*4;
+        points[n]=a;points[n+1]=b;points[n+2]=c;points[n+3]=d;
+        uv[n]=uv[n+1]=uv[n+2]=uv[n+3]=new Vector3(0,0,5);
+        tint.a=fade*low;
+        colors[n]=colors[n+1]=tint;
+        tint.a=fade*high;
+        colors[n+2]=colors[n+3]=tint;
+    }
+    void TigerMist(Encounter f)
+    {
+        bool gone=f.State==ActionState.Vanish;
+        float t=f.TigerClock;
+        Color cold=new Color(.32f,.51f,.74f);
+        if(f.BossFilm>0)
+        {
+            float roar=Mathf.Sin(Mathf.PI*f.FilmAge/f.BossCutLength);
+            Color tint=f.Enraged?fire:cold;
+            var origin=P(f.Ghost);
+            for(int j=0;j<54;j++)
+            {
+                float u=Frac(.52f*t+j*.61f);
+                var point=origin+Ring(j*2.4f+t*.34f)*(1.27f+u*1.9f)+up*(.07f+u*(j%3==0?2.22f:.42f));
+                if(j%3==0)Glow(point,.074f,tint,1-u);
+                else Quad(point,right*1.4f,up*.36f,tint,.17f*(1-u),4);
+            }
+            if(f.Enraged)FloorRing(origin+up*.07f,.31f+f.FilmAge*3.2f,0,fire,.78f*roar);
+            return;
+        }
+        if(gone || f.Images)
+        {
+            int total=gone?1:3;
+            for(int i=0;i<total;i++)
+            {
+                Vector3 p=P(gone?f.FadeFrom:i==0?f.Ghost:i==1?f.Lure:f.SecondLure);
+                float age=gone?f.VanishTime-f.Remaining:f.SplitAge;
+                Color tint=gone?cold:!f.LanternLit?cold:i==0?pool:new Color(.36f,.31f,.64f);
+                for(int j=0;j<23;j++)
+                {
+                    float u=Frac(j*.47f+t*.72f);
+                    Vector3 q=p+Ring(j*2.4f+t)*(1+u*.66f)+up*(.24f+u*u*1.24f);
+                    if(j%3==0)Glow(q,.088f,tint,1-u);
+                    else Quad(q,right*(.56f+u*.56f),up*.51f,tint,(1-u)*(.27f+Mathf.Clamp01(1-age*2)),4);
+                }
+            }
+        }
+        if(f.State==ActionState.Warning)
+        {
+            float u=Mathf.Clamp01(1-f.Remaining/f.WarningLength);
+            Vector3 start=P(f.Ghost)+up*.106f,axis=P(f.Center-f.Ghost);
+            Vector3 side=Vector3.Cross(up,axis.normalized);
+            for(int i=-1;i<=1;i++)
+                Streak(start+axis*u+side*(i*.165f),axis.normalized*.41f,.032f,f.Enraged?fire:gold,.85f);
+        }
+        if(f.Enraged && !f.TigerHidden)
+            for(int i=0;i<25;i++)
+            {
+                float u=Frac(i*.618f+t*.84f);
+                Vector3 a=P(f.Ghost)+Ring(i*2.4f+t)*(.75f+u*.47f)+up*(.24f+u*1.84f+f.TigerLeap*1.28f);
+                Streak(a,up*.074f,.019f,fire,1-u);
+            }
+    }
+    void KeeperEffects(Encounter f)
+    {
+        Vector3 root=P(f.Ghost)+up*.068f;
+        float t=f.KeeperTime;
+        if(f.HighTide || f.BossFilm>0)
+        {
+            float surge=f.BossFilm>0?Mathf.Sin(Mathf.PI*f.FilmAge/f.BossCutLength):0;
+            if(surge>0)FloorRing(root,.6f+f.FilmAge*2.6f,t,pool,surge);
+            for(int i=0;i<40;i++)
+            {
+                float u=Frac(t*.51f+i*.376f);
+                Vector3 p=root+Ring(i*2.4f+t*.84f)*(.67f+u*(.83f+surge));
+                float height=u*(.71f+surge*2.1f);
+                Streak(p+up*height,up*(.046f+.15f*surge),.022f,pool,1-u);
+                if(i%3==0)Quad(p+up*.17f,right*1.3f,up*.44f,new Color(.14f,.43f,.55f),.14f*(1-u),4);
+            }
+        }
+        bool warning=f.State==ActionState.Warning;
+        if(!warning && f.State!=ActionState.Impact)return;
+        Vector3 dir=P(f.OarAxis),side=Vector3.Cross(up,dir);
+        float charge=warning?1-f.Remaining/f.Telegraph:1;
+        if(!f.CastingSurf)
+        {
+            float r=Encounter.OarReach;
+            float swing=warning?-f.Remaining:.32f-f.Remaining;
+            float head=Mathf.SmoothStep(0,1,(swing+.15f)/.22f);
+            float fade=warning?1:f.Remaining/.32f;
+            for(int i=0;i<40;i++)
+            {
+                float u=(i+.5f)/40;
+                float angle=(1-2*u)*Encounter.OarHalfAngle;
+                Vector3 ray=dir*Mathf.Cos(angle)+side*Mathf.Sin(angle);
+                Vector3 axis=Vector3.Cross(up,ray);
+                Vector3 rim=root+ray*r;
+                if(warning)
+                {
+                    Streak(rim,axis*.21f,.054f,fire,.92f);
+                    Streak(root+ray*r*charge,axis*(.21f*charge),.038f,gold,.94f);
+                    Streak(root+ray*r*.51f,ray*r*.5f,.167f,fire,.09f+.11f*charge);
+                    if(i==0 || i==39)Quad(root+ray*r*.5f,axis*.021f,ray*r*.5f,fire,.92f,5);
+                }
+                float trail=head-u;
+                if(trail<0 || trail>.57f)continue;
+                Vector3 at=root+ray*2.55f+up*(1.54f-.68f*u);
+                Streak(at,axis*.204f,.083f,pool,fade*(1-trail));
+                Streak(at+ray*.14f,axis*.155f,.026f,white,fade*(1-trail));
+            }
+            if(!warning)Scatter(root+dir*2.06f+up*.75f,swing,.32f,pool,24,1.05f);
+            return;
+        }
+        float width=Encounter.SurfWidth;
+        if(warning)
+        {
+            Vector3 half=dir*(Encounter.SurfLength*.5f);
+            Quad(root+half,side*width,half,fire,.082f,5);
+            for(int i=-1;i<=1;i+=2)Quad(root+half+side*(i*width),side*.026f,half,fire,.85f,5);
+            for(int i=0;i<f.Surges;i++)
+                Quad(root+dir*(.09f+.37f*i+charge*.76f),side*width,dir*.032f,gold,.76f,5);
+        }
+        if(warning)return;
+        for(int j=0;j<f.Surges;j++)
+        {
+            float d=f.Front(j);
+            if(d<0 || d>Encounter.SurfLength)continue;
+            Vector3 center=root+dir*d;
+            float fade=Mathf.Clamp01(Encounter.SurfLength-d);
+            // Adjacent slices share the same lip, trough and wake vertices.
+            Vector3 lastFoot=center,lastBelly=center,lastLip=center,lastFoam=center,lastWake=center;
+            for(int i=0;i<=48;i++)
+            {
+                float x=i/24f-1, ripple=Mathf.Sin(i*.68f+t*9);
+                float taper=Mathf.Sqrt(Mathf.Clamp01(1.02f-x*x));
+                float h=(.54f+.17f*ripple+.082f*Mathf.Sin(i*4.14f-t*11))*taper;
+                Vector3 p=center+side*(x*width);
+                Vector3 foot=p+dir*(.17f+.052f*ripple);
+                Vector3 belly=p+up*(h*.61f)-dir*.146f;
+                Vector3 lip=p+up*h+dir*(.093f*ripple);
+                Vector3 foam=lip+dir*.072f-up*(.044f+.018f*ripple);
+                Vector3 wake=p-dir*(.45f+.7f*taper+.25f*ripple);
+                if(i>0)
+                {
+                    WaterSkin(lastFoot,foot,belly,lastBelly,new Color(.024f,.26f,.46f),fade,.48f,.92f);
+                    WaterSkin(lastBelly,belly,lip,lastLip,new Color(.16f,.63f,.8f),fade,.62f,.94f);
+                    WaterSkin(lastFoam,foam,lip,lastLip,new Color(.77f,.98f,1),fade,.56f,1);
+                    WaterSkin(lastWake,wake,lip,lastLip,new Color(.09f,.52f,.72f),fade,0,.76f);
+                    Streak(lip,side*.21f,.065f,pool,fade);
+                    float mist=Frac(i*.618f+t*2.6f);
+                    Vector3 drop=lip+up*(mist*(.42f+.14f*ripple))-dir*(mist*.37f);
+                    Streak(drop,up*.049f-dir*.033f,.024f,white,(1-mist)*fade);
+                    Glow(foot-dir*.08f,.19f,pool,fade*(.65f+.32f*ripple));
+                }
+                lastFoot=foot;lastBelly=belly;lastLip=lip;lastFoam=foam;lastWake=wake;
+            }
+        }
+    }
     void LevelLights(Encounter f)
     {
         if(f.Hero.Level==f.StartingLevel || f.Finished)return;
@@ -558,29 +725,19 @@ sealed class CombatFeedback : MonoBehaviour
                 Glow(spark,.056f,pool,.82f*(1-u));
             }
             if(!sailing && age<.84f)FloorRing(hero+up*.067f,.15f+age*10,0,pool,.68f*(1-age/.84f));
-            if(f.Tiger && f.Spirit>0)
+            if(f.Tiger && f.Spirit>0 && !f.TigerHidden)
             {
                 Vector3 target=P(f.Ghost)+up*.084f;
                 FloorRing(target,1.38f,-.46f*t,new Color(.22f,1,.66f),.9f,1);
                 Glow(target+up*(2.06f+f.TigerLeap*1.28f),.19f,pool,.8f);
             }
         }
-        if(f.State==ActionState.Mimic)
-        {
-            Vector3 lure=P(f.Lure);
-            float strength=Mathf.Sin(Mathf.PI*Mathf.Clamp01(f.Remaining/Encounter.MimicDuration));
-            FloorRing(lure+up*.06f,1.2f,t,pool,.68f*strength);
-            for(int i=0;i<29;i++)
-            {
-                float h=Frac(i*.45f+t*.64f);
-                Vector3 tip=lure+Ring(i*2.4f+3*t)*(.37f*(1-h))+up*(.23f+1.92f*h);
-                Glow(tip,.16f,pool,strength*(1-h));
-            }
-        }
+
+        if(f.KeeperDuel)return;
         if(f.State==ActionState.Warning || f.State==ActionState.Impact)
         {
             bool impact=f.State==ActionState.Impact;
-            float u=impact?1-f.Remaining/.29f:1-f.Remaining/Encounter.WarningTime;
+            float u=impact?1-f.Remaining/.29f:1-f.Remaining/f.WarningLength;
             Vector3 at=P(f.Center)+up*.074f;
             float blink=impact?0:Mathf.Pow(Mathf.Max(0,1-Mathf.Repeat(u*Encounter.WarningTime,.34f)*5),2);
             FloorRing(at,Encounter.Radius*1.19f,0,impact?pool:fire,.38f+blink*.51f);
@@ -652,10 +809,16 @@ sealed class CombatFeedback : MonoBehaviour
         vertical=cam.transform.up;
         forward=cam.transform.forward;
         count=0;
-        if(!inspecting) DrownedEffects(f);
-        Seals(f,g,sailing);
-        LevelLights(f);
-        RollEcho(f,g,head);
+        if(f.KeeperDuel && f.Spirit>0 && !inspecting)KeeperEffects(f);
+        if(f.Tiger && !f.Finished)TigerMist(f);
+        if(!inspecting && f.BossFilm<=0) DrownedEffects(f);
+        if(f.BossFilm<=0)
+        {
+            Seals(f,g,sailing);
+            LevelLights(f);
+            RollEcho(f,g,head);
+        }
+        else if(silhouette)bodyEcho.enabled=headEcho.enabled=false;
         if(count==0)
         {
             if(mesh.vertexCount>0)mesh.Clear();

@@ -12,7 +12,9 @@ namespace GYH
                 V a=center+Ring(i*Pi/32)*41,b=center+Ring((i+1)*Pi/32)*41;
                 Patch(a-Up*3,b-Up*3,b+Up*30,a+Up*30,0x183244,Fabric.Shore,i/20f,0,(i+1)/20f,1);
                 material=Fabric.Granite;
-                Oval(center+Ring(i*Pi/32)*38,6,Rand(4,11),7,0x313d51,7,3);
+                V rock=center+Ring(i*Pi/32)*38;
+                if(rock.z> -133 && System.Math.Abs(rock.x-MistVale.Checkpoint.x)<8)rock+=North*5.9f;
+                Oval(rock,6,Rand(4,11),7,0x313d51,7,3);
             }
             // Ground the grove past the edge of the walkable clearing.
             material=Fabric.Granite;
@@ -38,6 +40,7 @@ namespace GYH
                     p=bank==0?new V(Rand(-31,-29),0,Rand(-185,-149)):
                         bank==1?new V(Rand(-30,-15),0,Rand(-185,-181)):new V(Rand(-17,-14),0,Rand(-180,-155));
                 }
+                if(p.z> -145 && System.Math.Abs(p.x-MistVale.Checkpoint.x)<3.2f)continue;
                 Bamboo(p,Rand(5.6f,11.3f),i,i<265 || i%4==0);
             }
             for(int j=0;j<8;j++)
@@ -94,6 +97,7 @@ namespace GYH
                 }
                 if(intact)for(int d=-1;d<=1;d+=2)Lamp(p+Right*(d*1.48f)+North*1.67f+Up*1.91f,.81f);
             }
+            NorthPass();
         }
     }
 

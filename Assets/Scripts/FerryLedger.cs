@@ -167,7 +167,25 @@ public sealed partial class FerryGame
         if(motor.WolhaVillage){DrawMoonField(s);return;}
         if(motor.Temple){DrawTempleField(s);return;}
         if(motor.Road){DrawRoad(s);return;}
+        if(!fight.Trial && motor.Position.z> -145.5f && fight.Pursuers==0)
+        {
+            var gate=World(MistVale.Checkpoint)+Vector3.up*2.49f;
+            var screen=cam.WorldToViewportPoint(gate);
+            if((motor.Position-MistVale.Checkpoint).Length<8.9f && screen.z>0 && screen.x>.04f && screen.x<.96f)
+            {
+                var p=s.Project(gate);
+                float x=Mathf.Clamp(p.x,185,1095),y=Mathf.Clamp(p.y,143,502);
+                var plate=new Rect(x-161,y-26,322,52);
+                s.Round(plate,8,brass);
+                s.Round(Inset(plate,1.5f),7,inkBlue);
+                Diamond(s,x-139,y,5,amber);Diamond(s,x+139,y,5,amber);
+                s.Text(x,y,22,"Part2 업데이트 예정",amber,true,true);
+            }
+            return;
+        }
         string tip="안개골";
+        if(!fight.Trial && (motor.Position-MistVale.Checkpoint).Length<22)
+            Mark(s,new V(9,0,-145),1.84f,"북쪽 샛길",jade);
         if(fight.Trial)
         {
             var boss=fight.Mobs[0];

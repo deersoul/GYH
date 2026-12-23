@@ -108,6 +108,9 @@ static class Check
                 if(i==hz*5)Require(f.BurnTicks==4,"missing burn");
             }
             Require(f.LotusCasts==1 && f.BrandCasts==1 && f.BurnTicks==5 && f.Spirit==76,"repeat skill");
+            Require(f.ImpactCount==6,"individual damage ticks");
+            for(int j=1;j<=5;j++)Require(f.Impacts[j].Kind==Encounter.HitKind.Burn &&
+                f.Impacts[j].Amount==4 && f.Impacts[j].At>f.Impacts[j-1].At,"burn damage label");
             Near(f.LotusCooldown,0,"lotus ready at seven seconds");
             Near(f.BrandCooldown,1,"brand countdown");
             f.Tick(dt,0,0,false,false,false,true,true);
@@ -266,6 +269,9 @@ static class Check
             Require(f.State==ActionState.Waiting && f.Health==100 && f.Alive==4,"unsafe spawn");
             f.Tick(dt,0,0,false,false,false,true);
             Require(f.LotusHits==3 && !f.LotusBoss && f.Spirit==120,"opening disc");
+            Require(f.ImpactCount==3,"one number per lotus victim");
+            for(int j=0;j<3;j++)Require(f.Impacts[j].Target==j && f.Impacts[j].Amount==24 &&
+                f.Impacts[j].Kind==Encounter.HitKind.Lotus,"lotus damage label");
             for(int j=0;j<4;j++)Require(f.Mobs[j].Hp==(j==3?32:8),"incorrect opening hp");
             f.Tick(.51f,0,0,false,false,false,true);
             Require(f.LotusCasts==1 && f.Mobs[0].Hp==8,"double hit");
@@ -1441,14 +1447,38 @@ static class Check
     }
     static void CheckSight()
     {
+        var last=new Encounter{Spirit=5};
+        last.Ghost=last.Player.Position+new V(0,0,2);
+        last.Tick(.4f,0,0,false,false,true);
+        Require(last.ImpactCount==1 && last.Impacts[0].Amount==5 && last.Spirit==0,"overkill damage");
+        for(int extra=0;extra<=1;extra++)
+        {
+            var hunt=Encounter.Forest(0,Encounter.Den,100);
+            hunt.LightLantern(true);
+            hunt.BeginTigerIntro();
+            hunt.Tick(1,0,0,false,false,true);
+            Require(hunt.Casts==0 && hunt.Time==0,"no attacks in tiger intro");
+            hunt.EndBossCut();
+            hunt.Ghost=hunt.Player.Position+new V(0,0,-2);
+            hunt.Spirit=119+extra;
+            hunt.Tick(.4f,0,0,false,false,true);
+            Require(hunt.Spirit==111+extra && hunt.Enraged==(extra==0) &&
+                (hunt.BossFilm>0)==hunt.Enraged && hunt.LanternLit!=hunt.Enraged,"exact tiger rage threshold");
+            if(extra>0)continue;
+            hunt.EndBossCut();
+            hunt.Tick(5.6f,0,0,false,false,false);
+            Require(hunt.Waves==2 && hunt.Calls==1,"rage follow up");
+        }
+        Console.WriteLine("Tiger rage and damage labels passed");
         var f=Encounter.Forest(580,FerryQuests.Tracks,100);
         Require(!f.LanternLit && !f.Reveals(f.Player.Position),"sight starts off");
         f.LightLantern(true);
         Require(f.Reveals(f.Player.Position+new V(14,0,0)) &&
             !f.Reveals(f.Player.Position+new V(14.01f,0,0)),"sight range");
         f.LightLantern(false);
-        for(int i=0;i<300 && !f.TigerHidden;i++)f.Tick(1f/60,0,0,false,false,false);
-        Require(f.TigerHidden && (f.Lure-f.Ghost).Length>1,"mimic concealed");
+        for(int i=0;i<300 && !f.Images;i++)f.Tick(1f/60,0,0,false,false,false);
+        Require(f.TigerHidden && (f.Lure-f.Ghost).Length>1 && (f.SecondLure-f.Ghost).Length>1 &&
+            (f.SecondLure-f.Lure).Length>1,"two distinct mirages");
         f.Player.Yaw=0;
         f.TrackTiger(.1f);
         f.Tick(.1f,0,0,false,false,true,false,true);
@@ -1579,6 +1609,73 @@ static class Check
         }
         Console.WriteLine("PASS: straw targets, range, repeat damage, no XP or quest credit at 6 rates");
     }
+    static void KeeperTest(int hz)
+    {
+        float dt=1f/hz;
+        var f=new Encounter();
+        f.Ghost=f.Player.Position+new V(0,0,2);
+        f.AwakenKeeper();
+        f.Tick(1,1,0,false,true,true,true,true);
+        Require(f.Time==0 && f.Health==100 && f.Casts==0 && f.LotusCasts==0,"no combat in keeper intro");
+        f.EndBossCut();
+        f.Tick(dt,0,0,false,false,false);
+        Require(f.State==ActionState.Warning && !f.CastingSurf && f.InsideOar(f.Player.Position) &&
+            !f.InsideOar(f.Ghost+new V(0,0,1)) && !f.InsideOar(f.Ghost+new V(4,0,0)),"oar shape");
+        f.Player.Position=f.Ghost+new V(0,0,1);
+        f.Tick(1.12f,0,0,false,false,false);
+        Require(f.Health==100 && f.Sweeps==1 && f.PerfectDodges==0,"locked oar safe behind");
+        for(int j=0;j<hz*5 && f.Crests<2;j++)f.Tick(dt,0,0,false,false,false);
+        f.Tick(.4f,0,0,false,false,false);
+        Require(f.Crests==2 && f.Health==60,"two independent wave fronts "+f.Health);
+        f=new Encounter{Spirit=84};
+        f.AwakenKeeper();f.EndBossCut();
+        f.Ghost=f.Player.Position+new V(0,0,2);
+        f.Tick(dt,0,0,false,false,false,true);
+        Require(f.HighTide && f.Spirit==60 && f.BossFilm>0 && f.State==ActionState.Recovery,"half health by lotus");
+        float time=f.Time;
+        f.Tick(1,0,0,false,false,true);
+        Require(f.Time==time && f.Health==100 && f.Casts==0,"transition freeze");
+        f.EndBossCut();
+        for(int j=0;j<hz*5;j++)f.Tick(dt,0,0,false,false,false);
+        Require(f.Crests==3 && f.Health==25 && f.BossFilm==0,"three wave hits "+f.Health);
+        // Evade all three fronts across the channel, then leave the lane entirely.
+        foreach(bool sidestep in new[]{false,true})
+        {
+            f=new Encounter{Spirit=68};f.AwakenKeeper();f.EndBossCut();
+            f.Ghost=f.Player.Position+new V(0,0,2);
+            f.Tick(.32f,0,0,false,false,true);
+            Require(f.HighTide && f.BossFilm>0 && f.Hits==1,"charm threshold");
+            f.EndBossCut();
+            for(int k=0;k<hz*5;k++)
+            {
+                bool dodge=false;
+                if(f.CastingSurf && f.State==ActionState.Impact)
+                {
+                    if(sidestep)f.Player.Position=new V(4,0,-4);
+                    for(int j=0;j<3;j++)
+                    {
+                        float ahead=2-f.Front(j);
+                        if(ahead>0 && ahead<f.SurfSpeed*.141f)dodge=true;
+                    }
+                }
+                f.Tick(dt,dodge?(f.Player.Position.x>0?-1:1):0,0,false,dodge,false);
+            }
+            Require(f.Health==100 && f.Crests==3 && f.PerfectDodges==(sidestep?0:3),"wave dodge or sidestep "+hz);
+        }
+        f=new Encounter{Spirit=64};f.AwakenKeeper();f.EndBossCut();
+        f.Ghost=f.Player.Position+new V(0,0,2);
+        f.Tick(.4f,0,0,false,false,false,false,true);
+        Require(f.HighTide && f.BurnTicks==1 && f.BurnsLeft==4,"burn triggers phase");
+        f.EndBossCut();
+        f.Tick(1.6f,0,0,false,false,false);
+        Require(f.BurnTicks==2 && f.BossFilm==0,"burn resumes");
+        f=new Encounter();f.AwakenKeeper();f.EndBossCut();
+        f.Ghost=f.Player.Position+new V(0,0,2);
+        f.Tick(1.01f,0,0,false,false,false);
+        f.Tick(.18f,1,0,false,true,false);
+        Require(f.Health==100 && f.PerfectDodges==1,"perfect sweep");
+        Console.WriteLine("PASS: keeper swipe, surf, high tide and pause at "+hz);
+    }
     static void CheckPerfect(int hz)
     {
         float dt=1f/hz;
@@ -1614,7 +1711,7 @@ static class Check
     }
     static void Main()
     {
-        foreach(int hz in new[]{20,30,60,90,120,144})CheckPerfect(hz);
+        foreach(int hz in new[]{20,30,60,90,120,144}){CheckPerfect(hz);KeeperTest(hz);}
         CheckFlood();
         CheckShrine();
         CheckEcho();
@@ -1630,6 +1727,13 @@ static class Check
         CheckGuest();
         CheckFlower();
         CheckSight();
+        var road=new V(9,0,-147);
+        for(int i=0;i<240;i++)road=MistVale.Slide(road,road+new V(0,0,.1f));
+        Require(road.z> -134.3f && road.z<=MistVale.Checkpoint.z-1.18f,"checkpoint stops travel");
+        for(int i=0;i<60;i++)road=MistVale.Slide(road,road+new V(.1f,0,.1f));
+        Require(road.x<10.5f && road.z< -134,"no evading the sentries");
+        for(int i=0;i<150;i++)road=MistVale.Slide(road,road-new V(0,0,.1f));
+        Require(road.z< -147,"north pass return");
         CheckHunt();
         CheckDelivery();
         CheckTraining();

@@ -10,7 +10,7 @@ Shader "GYH/Tiger"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            float _Hit, _Anger, _Reveal;
+            float _Hit, _Anger, _Reveal, _Phantom, _Appear;
             struct Data { float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float3 uv:TEXCOORD2; float4 color:COLOR; };
             Data vert(float4 p:POSITION,float3 n:NORMAL,float3 uv:TEXCOORD0,float4 c:COLOR)
             {
@@ -39,11 +39,17 @@ Shader "GYH/Tiger"
             }
             float4 frag(Data i):SV_Target
             {
+                if(_Appear<1 || _Phantom>.5)
+                {
+                    float seed=hash(floor(i.pos.xy));
+                    clip(_Appear-.39*_Phantom-seed);
+                }
                 float3 v=normalize(_WorldSpaceCameraPos-i.p);
                 float3 n=normalize(i.n);
                 if(dot(n,v)<0)n=-n;
                 float rim=pow(saturate(1-dot(n,v)),2.8);
                 float3 spirit=lerp(float3(.64,.91,.81),float3(1,.28,.065),_Anger);
+                if(_Phantom>.5)return float4(lerp(float3(.06,.105,.195),float3(.39,.56,.87),rim+.125*(1+n.y)),1);
                 float3 stripe=float3(.032,.038,.048);
                 float3 coat=i.color.rgb;
                 int kind=(int)round(i.uv.z);
@@ -137,6 +143,8 @@ Shader "GYH/Tiger"
                 col+=rim*(float3(.08,.11,.127)+spirit*(.021+.059*_Reveal))*hairMask;
                 if(kind==7 || kind==8)col+=pow(saturate(dot(n,normalize(v+float3(.36,.61,.51)))),27)*.33;
                 col*=.66+.34*smoothstep(.02,.51,i.p.y);
+                col+=_Anger*rim*float3(.86,.12,.027)*(.68+.29*sin(i.p.y*4+_Time.y*7));
+                col+=_Reveal*rim*float3(.03,.27,.25);
                 return float4(lerp(col,float3(1,.72,.42),_Hit*.51),1);
             }
             ENDCG

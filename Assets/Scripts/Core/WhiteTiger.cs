@@ -401,18 +401,19 @@ namespace GYH
         public void Pose(Encounter f)
         {
             Count=0;
-            float t=f.Time,phase=f.TigerGait;
-            float stride=f.State==ActionState.Pursuit || f.State==ActionState.Mimic?1:0;
-            float crouch=f.State==ActionState.Warning?Sat((Encounter.WarningTime-f.Remaining)*3)*Sat((f.Remaining-.21f)*5):
+            float t=f.TigerClock,phase=f.TigerGait;
+            float stride=f.BossFilm>0?0:f.State==ActionState.Pursuit?1:f.Images?.22f:0;
+            float crouch=f.State==ActionState.Warning?Sat((f.WarningLength-f.Remaining)*3)*Sat((f.Remaining-.21f)*5):
                 f.State==ActionState.Impact?f.Remaining/.29f:0;
             float jump=f.TigerLeap;
             float breath=.036f*Sin(t*3.7f)+stride*.044f*Sin(2*phase);
             V chest=new V(0,1.11f+breath-.31f*crouch,.53f+.073f*jump);
             V hip=new V(.041f*Sin(phase),1.04f-breath*.5f-.15f*crouch,-.67f-.08f*jump);
-            float call=f.State==ActionState.Mimic?Sin(Pi*Sat(f.Remaining/Encounter.MimicDuration)):0;
+            float call=f.BossFilm>0?Sin(Pi*Sat(f.FilmAge/f.BossCutLength)):
+                f.Images?Sin(Pi*Sat(f.Remaining/f.ImageDuration)):0;
             Head=chest+new V(.042f*Sin(phase)*stride,.166f+.182f*call-.109f*crouch,.702f+.085f*jump);
             float pitch=-.064f+.271f*call-.142f*jump-.087f*crouch;
-            Face(pitch,.18f+.24f*call+.361f*jump+(f.Enraged?.084f:0)+.017f*Sin(5*t));
+            Face(pitch,.18f+(f.BossFilm>0?.49f:.24f)*call+.361f*jump+(f.Enraged?.084f:0)+.017f*Sin(5*t));
             Torso(hip,chest);
             Tail(hip,t,jump);
             for(int s=-1;s<=1;s+=2)

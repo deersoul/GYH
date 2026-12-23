@@ -22,6 +22,13 @@ public sealed partial class FerryGame
         valeRoot=new GameObject("안개골");
         valeRoot.transform.SetParent(transform,false);
         ValeObject("대숲과 서낭당",new Ferry(vale:true));
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            Transform guard=ValeObject("북쪽 길 경비원 "+sign,new PassAgent(sign<0));
+            guard.position=World(MistVale.Checkpoint)+Vector3.right*(sign*.615f);
+            guard.rotation=Quaternion.Euler(0,sign*7,0);
+            guard.localScale=Vector3.one*(sign<0?1.05f:1);
+        }
         AddCenser(valeRoot.transform,MistVale.Shrine-new V(0,0,1.26f));
         for(int i=0;i<props.Length;i++)if(i!=9 && i!=4)
             props[i]=ValeObject("안개골 소품 "+i,new ValeProp(i));

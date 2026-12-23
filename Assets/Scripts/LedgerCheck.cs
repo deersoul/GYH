@@ -23,6 +23,13 @@ public sealed partial class FerryGame
             motor.Yaw=-2.32f;
             RefreshHero();yield return end;CaptureScene("vale");
             CaptureChart(Region.Vale,"vale",3);
+            var start=motor.Position;
+            float yaw=motor.Yaw,face=motor.Facing,pitch=motor.Pitch,zoom=motor.Zoom;
+            motor.Yaw=motor.Facing=0;motor.Pitch=.24f;motor.Zoom=4.65f;
+            motor.Position=new V(9,0,-136.4f);
+            RefreshHero();yield return end;CaptureScene("north-pass");
+            motor.Position=start;motor.Yaw=yaw;motor.Facing=face;motor.Pitch=pitch;motor.Zoom=zoom;
+            RefreshHero();
             var view=cam.transform;
             view.position=World(MistVale.Shrine)+new Vector3(3.3f,2.02f,6.23f);
             view.LookAt(World(MistVale.Shrine)+new Vector3(0,2.02f,-1.19f));

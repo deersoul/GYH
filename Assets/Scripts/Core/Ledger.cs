@@ -11,8 +11,15 @@ namespace GYH
         public static readonly V[] Haunts={River,new V(6,0,-162),new V(-9,0,-167),new V(-4,0,-176)};
         public static readonly int[] Health={126,110,118,215};
         public static readonly string[] Names={"무덤귀","등짐귀","처녀귀","장승귀"};
+        public static readonly V Checkpoint=new V(9,0,-133);
+        public static float PassWidth(float z){return Movement.Clamp(1.31f+(-134-z)*.092f,1.31f,2.28f);}
+        public static bool NorthRoad(float x,float z)
+        {
+            return z> -145.5f && z<=Checkpoint.z-1.18f && Math.Abs(x-Checkpoint.x)<PassWidth(z);
+        }
         static bool Blocked(V p)
         {
+            if(NorthRoad(p.x,p.z))return false;
             if(p.x< -29 || p.x>16 || p.z< -182.6f || p.z> -145.5f || (p-Elder).Length<.86f)return true;
             if(p.x< -16 && (p.z> -148 || p.z< -181))return true;
             if(Math.Abs(p.x+22)<3.48f && p.z< -177)return true;

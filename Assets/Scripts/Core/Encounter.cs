@@ -2,7 +2,7 @@ using System;
 
 namespace GYH
 {
-    public enum ActionState { Waiting, Pursuit, Warning, Impact, Recovery, Cleared, Fallen, Skirmish, Mimic }
+    public enum ActionState { Waiting, Pursuit, Warning, Impact, Recovery, Cleared, Fallen, Skirmish, Mimic, Vanish }
 
     // Simulation in deck coordinates. Timing and hit tests are identical on desktop and touch.
     public sealed partial class Encounter
@@ -43,7 +43,7 @@ namespace GYH
         // Ordinary warm light remains on the paper lantern. The spirit flame is player controlled.
         public bool LanternLit {get;private set;}
         public float LitAt {get;private set;}
-        public bool TigerHidden {get {return Tiger && State==ActionState.Mimic && !LanternLit;}}
+        public bool TigerHidden {get {return Tiger && (State==ActionState.Vanish || (State==ActionState.Mimic && !LanternLit));}}
         public bool Reveals(V point)
         {
             V d=point-Player.Position;
@@ -99,7 +99,7 @@ namespace GYH
                     Lotus();
                 }
             }
-            if(ready && brand && BrandCooldown<=0 && !Finished)
+            if(ready && brand && BrandCooldown<=0 && !Finished && BossFilm<=0)
             {
                 brandLeft=SkillCooldown;
                 BrandAge=0;
@@ -134,6 +134,7 @@ namespace GYH
                          bool lotus=false,bool brand=false,float paused=0)
         {
             if(Finished || dt<=0)return;
+            if(BossFilm>0){BossFilm=Cool(BossFilm,dt);return;}
             awardedThisTick=false;
             if(Targets!=null && !Player.Vale)FieldBoundary(dt);
             // Remember a tap in the last part of the tumble, including on touch screens.
@@ -148,7 +149,7 @@ namespace GYH
             // Keep short button presses responsive even on a hit-stop frame.
             dt=Math.Max(.0001f,dt-paused);
             // Substeps keep short invulnerability windows and projectile impacts frame independent.
-            while(dt>0 && !Finished)
+            while(dt>0 && !Finished && BossFilm<=0)
             {
                 float step=Math.Min(dt,1f/120);
                 dt-=step;
@@ -163,8 +164,8 @@ namespace GYH
                         BurnsLeft--;
                         BurnTicks++;
                         BurnAge=0;
-                        Damage(BrandTarget,Hero.BurnPower,.088f);
-                        if(Finished)return;
+                        Damage(BrandTarget,Hero.BurnPower,.088f,HitKind.Burn);
+                        if(Finished || BossFilm>0)return;
                     }
                 }
                 if(roll && Player.Cooldown<=0) Rolls++;
@@ -184,7 +185,7 @@ namespace GYH
                 V toGhost=Ghost-Player.Position;
                 if(!Training && State==ActionState.Waiting)
                 {
-                    if(!cast && SkillAge>1 && toGhost.Length>6 && (Alive==0 || (Ground(Nearest())-Player.Position).Length>2.32f))continue;
+                    if(!KeeperDuel && !cast && SkillAge>1 && toGhost.Length>6 && (Alive==0 || (Ground(Nearest())-Player.Position).Length>2.32f))continue;
                     Enter(ActionState.Skirmish,0);
                 }
                 if(State==ActionState.Skirmish && Spirit>0 &&
@@ -227,13 +228,13 @@ namespace GYH
                         int id=Charms[i].Target;
                         bool counter=Charms[i].Counter;
                         int power=Hero.Attack+(counter?(Hero.Attack+1)/2:0);
-                        if(!Damage(id,power,counter?.26f:.2f))continue;
+                        if(!Damage(id,power,counter?.26f:.2f,counter?HitKind.Counter:HitKind.Charm))continue;
                         HitAge=0;
                         Hits++;
                         HitTarget=id;
-                        LastCharmDamage=power;
+                        LastCharmDamage=LastImpact;
                         CounterHit=counter;
-                        if(Finished)return;
+                        if(Finished || BossFilm>0)return;
                     }
                     else
                     {
@@ -243,6 +244,7 @@ namespace GYH
                 }
 
                 if(Tiger){TickTiger(step);continue;}
+                if(KeeperDuel && Spirit>0){TickKeeper(step);continue;}
                 switch(State)
                 {
                     case ActionState.Pursuit:

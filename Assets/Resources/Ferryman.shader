@@ -22,7 +22,7 @@ Shader "GYH/Ferryman"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _Silks,_KeeperFace;
-            float _Clock,_Mirror,_Raise,_Strike,_Hit,_Tuck;
+            float _Clock,_Mirror,_Raise,_Strike,_Hit,_Tuck,_Sweep,_Tide;
             float3 _Hero,_Lantern;
             struct In {float4 p:POSITION; float3 n:NORMAL; float4 tint:COLOR; float3 uv:TEXCOORD0; float3 rig:TEXCOORD1;};
             struct Data {float4 pos:SV_POSITION; float3 n:TEXCOORD0; float3 p:TEXCOORD1; float3 world:TEXCOORD2; float3 uv:TEXCOORD3; float3 tint:COLOR; float role:TEXCOORD4;};
@@ -46,6 +46,8 @@ Shader "GYH/Ferryman"
                     p-=pivot;
                     p.yz=rot(p.yz,-raise);n.yz=rot(n.yz,-raise);
                     p.xy=rot(p.xy,side*.18*raise);n.xy=rot(n.xy,side*.18*raise);
+                    float across=w*_Sweep*(role==1?1:-.21);
+                    p.xz=rot(p.xz,across);n.xz=rot(n.xz,across);
                     p+=pivot;
                 }
                 if(role==4)
@@ -161,6 +163,9 @@ Shader "GYH/Ferryman"
                     if(k==5)c+=ice*(.18+.28*_Raise);
                     if(k==17)c+=ice*.49;
                 }
+                float crest=saturate(.6+.4*sin(_Clock*4+p.y*3));
+                c+=_Tide*rim*float3(.03,.46,.69)*(.45+.55*crest);
+                if(k==11 || k==17)c+=_Tide*ice*crest;
                 if(_Mirror>.5)return float4(c*.72,alpha);
                 // Preserve the player's sightline when the camera crosses the boss.
                 float3 delta=i.world-_Hero-float3(0,.88-.31*_Tuck,0);

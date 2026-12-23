@@ -112,9 +112,16 @@ public sealed partial class FerryGame
         ResultRule(s,409,194,94);
         ResultRule(s,871,194,94);
         s.Text(640,195,46,title,Won?amber:paper,true,true);
-        s.Text(542,245,21,"부적 명중  "+fight.Hits,paper,true);
-        Diamond(s,640,245,3,brass);
-        s.Text(738,245,21,"회피 성공  "+fight.Dodges,paper,true);
+        bool finisher=Won && fight.ImpactCount>0;
+        s.Text(finisher?451:542,245,21,"부적 명중  "+fight.Hits,paper,true);
+        Diamond(s,finisher?544:640,245,3,brass);
+        s.Text(finisher?640:738,245,21,"회피 성공  "+fight.Dodges,paper,true);
+        if(finisher)
+        {
+            Diamond(s,736,245,3,brass);
+            var hit=fight.Impacts[(fight.ImpactCount-1)%fight.Impacts.Length];
+            s.Text(835,245,21,"마지막 피해  "+Loss(hit.Amount),amber,true);
+        }
         ResultRule(s,640,278,355);
 
         HeroProgress hero=fight.Hero;

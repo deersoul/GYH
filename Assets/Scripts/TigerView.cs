@@ -6,7 +6,29 @@ sealed class TigerView : MonoBehaviour
 {
     WhiteTiger coat;
     Mesh mesh;
-    Material fur;
+    Material fur,phantom;
+    readonly Transform[] doubles=new Transform[2];
+    public bool PackVisible=>gameObject.activeSelf && doubles[0].gameObject.activeSelf;
+    void SpawnDouble(int i)
+    {
+        var copy=new GameObject("장산범 그림자 "+(i+1));
+        doubles[i]=copy.transform;
+        doubles[i].SetParent(transform,false);
+        copy.AddComponent<MeshFilter>().sharedMesh=mesh;
+        var renderer=copy.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial=phantom;
+        renderer.shadowCastingMode=ShadowCastingMode.Off;
+        renderer.receiveShadows=false;
+        copy.SetActive(false);
+    }
+    void PlaceDouble(int i,V origin,V hero)
+    {
+        Transform copy=doubles[i];
+        copy.gameObject.SetActive(true);
+        var toward=new Vector3(hero.x-origin.x,0,hero.z-origin.z);
+        copy.SetPositionAndRotation(new Vector3(origin.x,0,origin.z),
+            toward.sqrMagnitude<.001f?Quaternion.identity:Quaternion.LookRotation(toward));
+    }
     public Vector3 Head {get {return transform.TransformPoint(new Vector3(coat.Head.x,coat.Head.y,coat.Head.z));}}
     public static TigerView Create(Transform parent)
     {
@@ -22,11 +44,13 @@ sealed class TigerView : MonoBehaviour
         renderer.shadowCastingMode=ShadowCastingMode.Off;
         renderer.receiveShadows=false;
         view.coat=new WhiteTiger();
+        view.phantom=new Material(view.fur);
+        for(int i=0;i<2;i++)view.SpawnDouble(i);
         return view;
     }
     public void Sync(Encounter f)
     {
-        bool visible=f.Tiger && f.Spirit>0 && !f.TigerHidden;
+        bool visible=f.Tiger && f.Spirit>0 && f.State!=ActionState.Vanish;
         if(gameObject.activeSelf!=visible)gameObject.SetActive(visible);
         if(!visible)return;
         coat.Pose(f);
@@ -55,9 +79,20 @@ sealed class TigerView : MonoBehaviour
         }
         mesh.SetVertexBufferData(coat.Points,0,0,coat.Count,0,MeshUpdateFlags.DontRecalculateBounds);
         mesh.SetVertexBufferData(coat.Normals,0,0,coat.Count,1,MeshUpdateFlags.DontRecalculateBounds);
-        fur.SetFloat("_Reveal",f.LanternLit?1:0);
-        fur.SetFloat("_Hit",Mathf.Clamp01(f.Flash*4));
+        float appear=f.Images?Mathf.Clamp01(f.SplitAge*5):1;
+        if(f.Images)
+        {
+            PlaceDouble(0,f.Lure,f.Player.Position);
+            PlaceDouble(1,f.SecondLure,f.Player.Position);
+            phantom.SetFloat("_Anger",f.Enraged?1:0);
+            phantom.SetFloat("_Phantom",f.LanternLit?1:0);
+            phantom.SetFloat("_Appear",appear);
+        }
+        else if(PackVisible)foreach(var copy in doubles)copy.gameObject.SetActive(false);
+        fur.SetFloat("_Appear",appear);
+        fur.SetFloat("_Reveal",f.LanternLit && f.BossFilm<=0?1:0);
+        fur.SetFloat("_Hit",f.TigerHidden?0:Mathf.Clamp01(f.Flash*4));
         fur.SetFloat("_Anger",f.Enraged?1:0);
     }
-    void OnDestroy(){Destroy(mesh);Destroy(fur);}
+    void OnDestroy(){Destroy(mesh);Destroy(fur);Destroy(phantom);}
 }

@@ -22,8 +22,9 @@ namespace GYH
             material=Fabric.Effect;
             V hidden=Up*(-35);
             float t=fight.Time;
-            bool warning=fight.State==ActionState.Warning, strike=fight.State==ActionState.Impact;
-            float windup=warning ? 1-fight.Remaining/Encounter.WarningTime : 0;
+            bool warning=!fight.KeeperDuel && fight.State==ActionState.Warning;
+            bool strike=!fight.KeeperDuel && fight.State==ActionState.Impact;
+            float windup=warning ? 1-fight.Remaining/fight.WarningLength : 0;
             float splash=strike ? 1-fight.Remaining/.29f : 0;
             V area=warning || strike ? fight.Center+Up*.042f : hidden;
             int color=warning ? Mix(0xff4533,0xffce59,windup*windup) : 0x62e5ff;

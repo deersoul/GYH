@@ -97,7 +97,7 @@ namespace GYH
             }
             return current;
         }
-        public bool LotusReady {get {return !Finished && InLotus(Ground(Nearest()));}}
+        public bool LotusReady {get {return !Finished && !TigerHidden && InLotus(Ground(Nearest()));}}
         void Lotus()
         {
             // Resolve one instantaneous disc. Later movement across its visual
@@ -113,30 +113,44 @@ namespace GYH
                 if(Training)Targets[i].LotusHit=hit;
                 else Mobs[i].LotusHit=hit;
                 if(!hit)continue;
-                Damage(i,power,.20f);
+                Damage(i,power,.20f,HitKind.Lotus);
                 LotusHits++;
             }
-            if(LotusBoss){Damage(-1,power,.20f);LotusHits++;}
+            if(LotusBoss){Damage(-1,power,.20f,HitKind.Lotus);LotusHits++;}
         }
-        bool Damage(int id,int amount,float flash)
+        bool Damage(int id,int amount,float flash,HitKind kind)
         {
             if(!Lives(id) || Shrouded || SoulBell>0 || Veiled || (id==0 && Mist && !LanternLit))return false;
             if(Training)
             {
+                RegisterImpact(id,amount,kind);
                 Targets[id].LastDamage=amount;
                 Targets[id].HitTime=Time;
                 return true;
             }
             if(id<0)
             {
+                int before=Spirit;
                 Flash=Math.Max(flash,Flash);
                 Spirit=Math.Max(0,Spirit-amount);
+                if(KeeperDuel && !HighTide && Spirit<=MaxSpirit/2)
+                {
+                    Spirit=Math.Max(1,Spirit);
+                    RaiseTide();
+                }
+                if(Tiger && before>FuryHP && Spirit<=FuryHP)
+                {
+                    Spirit=Math.Max(1,Spirit);
+                    StartFury();
+                }
+                RegisterImpact(id,before-Spirit,kind);
                 if(Spirit==0)Enter(ActionState.Skirmish,0);
             }
             else
             {
                 var m=Mobs[id];
                 m.Flash=Math.Max(flash,m.Flash);
+                RegisterImpact(id,Math.Min(amount,m.Hp),kind);
                 m.Hp=Math.Max(0,m.Hp-amount);
                 if(m.Hp==0)
                 {

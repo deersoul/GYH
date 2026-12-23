@@ -113,7 +113,7 @@ public sealed partial class FerryGame
 
     string CombatStatus()
     {
-        if(fight.Tiger && fight.Enraged)return "격노";
+        if(fight.Tiger && fight.Enraged)return "광폭화";
         if(fight.Hurt>0)return "피격   −"+fight.LastHurt;
         if(fight.Dodge>0)return "회피 성공";
         if(fight.OutOfReach>0)return "금련진   ·   사거리 밖";

@@ -256,6 +256,7 @@ public sealed partial class FerryGame
         noticeTime=0;
         bool lit=fight.LanternLit;
         fight=new Encounter(!village,quests.TotalXp,training:village);
+        if(!village)fight.AwakenKeeper();
         fight.LightLantern(lit);
         if(village)
         {
@@ -302,6 +303,7 @@ public sealed partial class FerryGame
         noticeTime=0;
         bool lit=fight.LanternLit;
         fight=Encounter.Forest(quests.TotalXp,start,hp);
+        fight.BeginTigerIntro();
         fight.LightLantern(lit);
         SyncProps();
         Open(Page.Play);
@@ -1071,6 +1073,7 @@ public sealed partial class FerryGame
     internal void DrawStory(StoryCanvas s)
     {
         labelCount=0;
+        if(fight.BossFilm>0){BossTitle(s);return;}
         if(mapOpen){DrawAtlas(s);return;}
         if(motor.Vale && fight.Finished)
         {
@@ -1105,7 +1108,11 @@ public sealed partial class FerryGame
         if(InCourt){DrawCourt(s);return;}
         if(page==Page.Play && !portrait && !inspectKeeper)
         {
-            if(fight.Blackout<=0)DrawStatus(s);
+            if(fight.Blackout<=0)
+            {
+                DrawDamage(s);
+                DrawStatus(s);
+            }
             DrawPurse(s);
             ChartIcon(s);
         }
@@ -1190,8 +1197,8 @@ public sealed partial class FerryGame
         {
             if(fight.Tiger)
             {
-                if(fight.LanternLit)Mark(s,fight.Ghost,2.55f+fight.TigerLeap*1.28f,"장산범 본체",jade);
-                if(fight.TigerHidden)
+                if(fight.LanternLit && !fight.TigerHidden)Mark(s,fight.Ghost,2.55f+fight.TigerLeap*1.28f,"장산범 본체",jade);
+                if(fight.Images && !fight.LanternLit)
                 {
                     s.Round(new Rect(508,579,264,45),14,inkBlue);
                     s.Text(640,602,19,"“소하님, 이쪽이에요!”",amber,true);

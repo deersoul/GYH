@@ -48,11 +48,12 @@ public sealed partial class FerryGame
             new MapSite("마을 입구",FerryQuests.Healer),new MapSite("선착장",WillowBank.Landing),
             new MapSite("버들 윗마을",FerryQuests.Survivor),new MapSite("옛 나루터",OldPier.Child)},
             new[]{WillowBank.Landing,XZ(1.8f,47),XZ(0,53),XZ(0,63),XZ(.5f,71),Hill.Door}),
-        new Chart("안개골",-6,-164,12,new[]{
+        new Chart("안개골",-6,-157.5f,9.96f,new[]{
             new MapSite("솔재 숲 입구",MistVale.Exit),new MapSite("마을 어귀",MistVale.Elder),
             new MapSite("강가",MistVale.River),new MapSite("서낭당",MistVale.Shrine),
             new MapSite("빈집",Hollow.House),new MapSite("유천역 가는 길",Yucheon.Pass),
-            new MapSite("폐사찰 가는 길",Ruins.Trail),new MapSite("월하마을 길",Wolha.Pass)},
+            new MapSite("폐사찰 가는 길",Ruins.Trail),new MapSite("월하마을 길",Wolha.Pass),new MapSite("북쪽 샛길",MistVale.Checkpoint)},
+            new[]{XZ(9,-151),XZ(9,-145.5f),MistVale.Checkpoint},
             new[]{XZ(-23,-163),Wolha.Pass},
             new[]{MistVale.Exit,XZ(-1,-155),XZ(0,-165),MistVale.Court,MistVale.Shrine},
             new[]{Yucheon.Pass,XZ(-10,-151),XZ(0,-151),XZ(11,-151),XZ(14,-157),MistVale.River},
@@ -93,7 +94,7 @@ public sealed partial class FerryGame
             new[]{DreamGarden.Memories[1],DreamGarden.Court,DreamGarden.Memories[2]})
     };
     static readonly Rect MapPaper=new Rect(76,106,772,552),MapClose=new Rect(1116,44,88,48);
-    static Rect PlaceRow(int i)=>new Rect(882,184+i*51,300,46);
+    Rect PlaceRow(int i)=>VisibleSites>8?new Rect(882,178+i*46,300,42):new Rect(882,181+i*51,300,46);
     Rect ChartButton(StoryCanvas s)
     {
         float x=(Screen.safeArea.xMin-s.x0)/s.scale+40;
@@ -139,7 +140,13 @@ public sealed partial class FerryGame
         else
         {
             for(int i=0;i<VisibleSites;i++)
-                if(Pressed(PlaceRow(i)))mapSelection=mapSelection==i?-1:i;
+            {
+                Vector2 pin=Charts[(int)inkRegion].Point(Charts[(int)inkRegion].sites[i].position);
+                if(!Pressed(PlaceRow(i)) && !Pressed(Inset(siteCaptions[i],-3)) &&
+                   !Pressed(new Rect(pin.x-10,pin.y-10,20,20)))continue;
+                mapSelection=mapSelection==i?-1:i;
+                return true;
+            }
             if(Pressed(MapPaper))mapSelection=-1;
         }
         return true;
@@ -157,8 +164,13 @@ public sealed partial class FerryGame
             for(int i=0;i<VisibleSites;i++)
                 if(!MapPaper.Contains(chart.Point(chart.sites[i].position)))
                     throw new System.InvalidOperationException("Map site out of bounds "+chart.sites[i].name);
-            mapSelection=selection;
+            mapSelection=expected==Region.Vale?8:selection;
             CaptureScene("region-"+file);
+            if(expected==Region.Vale)
+            {
+                mapSelection=-1;
+                CaptureScene("region-vale-main");
+            }
             Debug.Log("GYH map: "+expected+" sites="+VisibleSites);
         }
         finally{SetChart(false);}
@@ -194,6 +206,7 @@ public sealed partial class FerryGame
                 if(z<59.2f)return d<(z<54?3.38f:5.2f)?1:0;
                 return z<78.6f && d<(z<62.5f?1.93f:z<72?3.46f:5.52f)?1:2;
             case Region.Vale:
+                if(MistVale.NorthRoad(x,z))return 1;
                 if(x>16)return 0;
                 return x>=-29 && z>=(x< -16?-181:-182.6f) && z<=(x< -16?-148:-145.5f)?1:2;
             case Region.Road:
@@ -210,83 +223,10 @@ public sealed partial class FerryGame
                 return z>=-371 && d<(z> -341?9.7f:z> -344?2.76f:7.08f)?1:2;
         }
     }
-    static Texture2D PaintTerrain(Region area,Chart chart)
-    {
-        const int w=386,h=276;
-        var ink=new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
-        var rows=new Color32[w*h];
-        var random=new System.Random(41);
-        for(int j=0;j<h;j++)
-        for(int i=0;i<w;i++)
-        {
-            float x=chart.center.x+(2*i+1-w)/chart.scale,z=chart.center.z+(2*j+1-h)/chart.scale;
-            int land=TerrainType(area,x,z);
-            float n=Mathf.PerlinNoise(i*.023f+13,j*.036f);
-            float fleck=Mathf.PerlinNoise(i*.164f,j*.235f)*.19f+(float)random.NextDouble()*.104f;
-            Color32 tone;
-            if(land==1)
-            {
-                tone=Color32.Lerp(new Color32(34,62,62,255),new Color32(119,132,101,255),n*.72f+fleck);
-                float off=2/ chart.scale;
-                if(TerrainType(area,x-off,z)!=1 || TerrainType(area,x+off,z)!=1 ||
-                   TerrainType(area,x,z-off)!=1 || TerrainType(area,x,z+off)!=1)
-                    tone=new Color32(167,166,120,255);
-            }
-            else if(land==0)
-            {
-                float wave=Mathf.Pow(Mathf.PerlinNoise(i*.079f,j*.62f),4);
-                tone=Color32.Lerp(new Color32(7,29,47,255),new Color32(58,124,142,255),n*.34f+wave+fleck*.62f);
-            }
-            else
-            {
-                float ridge=Mathf.Abs(Mathf.Repeat(n*7,1)-.5f);
-                tone=Color32.Lerp(new Color32(9,25,32,255),new Color32(54,93,88,255),
-                    n*n+fleck*.78f+(ridge<.047f?.17f:0));
-            }
-            float fade=Mathf.Min(Mathf.Min(i,w-1-i),Mathf.Min(j,h-1-j));
-            rows[j*w+i]=Color32.Lerp(new Color32(6,20,27,255),tone,.38f+.62f*Mathf.Clamp01(fade*.052f));
-        }
-        ink.SetPixels32(rows);ink.Apply(false,true);
-        return ink;
-    }
-
     static void MapPen(StoryCanvas s,Vector2 a,Vector2 b,float width,Color color)
     {
         Vector2 edge=Vector2.Perpendicular(b-a).normalized*(width*.5f);
         s.Dab(a-edge,b-edge,b+edge,a+edge,color);
-    }
-    static void MapHouse(StoryCanvas s,Vector2 p,float size)
-    {
-        Vector2 x=Vector2.right*size,y=Vector2.up*size;
-        s.Dab(p-x-y*.72f,p+x-y*.72f,p+x+y*.72f,p-x+y*.72f,new Color32(22,31,33,237));
-        s.Dab(p-x-y*.72f,p+x-y*.72f,p+x*.73f-y*.076f,p-x*.73f-y*.076f,new Color32(117,125,106,255));
-        MapPen(s,p-x*.75f,p+x*.75f,1.35f,new Color32(212,181,122,255));
-    }
-    static void MapGrove(StoryCanvas s,Vector2 pos,float size)
-    {
-        var width=Vector2.right*size;
-        var basePoint=pos+Vector2.up*size*.71f;
-        var top=pos-Vector2.up*size;
-        s.Dab(basePoint-width*.67f,top,top,basePoint+width*.67f,new Color32(12,42,40,196));
-        s.Dab(basePoint-width*.67f,top,top,basePoint,new Color32(80,124,97,220));
-    }
-    static void MapHills(StoryCanvas s,Chart chart,Region region)
-    {
-        for(int i=1;i<236;i++)
-        {
-            float u=Mathf.Repeat(.61803f*i,1),v=Mathf.Repeat(.31712f*i,1);
-            Vector2 p=MapPaper.center+new Vector2((u-.5f)*713,(v-.5f)*491);
-            float x=chart.center.x+(p.x-MapPaper.center.x)/chart.scale;
-            float z=chart.center.z-(p.y-MapPaper.center.y)/chart.scale;
-            if(TerrainType(region,x,z)!=2 || p.x<210 && (p.y<203 || p.y>575))continue;
-            float tall=8+Mathf.Repeat(i*3.71f,13);
-            Vector2 crest=p-Vector2.up*tall,edge=Vector2.right*tall*1.12f;
-            var mist=new Color32(85,134,120,86);
-            s.Dab(p-edge,crest,crest,p+edge,new Color32(7,33,34,70));
-            MapPen(s,p-edge,crest,1.25f,mist);
-            MapPen(s,crest,p+edge,.85f,mist);
-            MapPen(s,crest+Vector2.up*4,p-edge*.41f,.7f,mist);
-        }
     }
     void DrawAtlas(StoryCanvas s)
     {
@@ -298,7 +238,7 @@ public sealed partial class FerryGame
         s.Round(Inset(frame,1.5f),20,new Color32(17,35,43,255),new Color32(7,18,26,255));
         Diamond(s,92,69,9,amber);
         s.Text(118,67,28,chart.name,paper,false,true);
-        if(!Application.isMobilePlatform)s.Text(900,68,16,"Tab   지도 열기 / 닫기",muted);
+        if(!Application.isMobilePlatform)s.Text(1062,68,16,"Tab",muted,true);
         s.Round(MapClose,12,brass);s.Round(Inset(MapClose,1),11,inkBlue);
         s.Text(MapClose.center.x,MapClose.center.y,19,"닫기",amber,true);
         s.Box(Inset(MapPaper,-1),border);
@@ -331,6 +271,9 @@ public sealed partial class FerryGame
         }
         if(inkRegion==Region.Vale)
         {
+            for(int i=0;i<9;i++)
+                for(int side=-1;side<=1;side+=2)
+                    MapGrove(s,chart.Point(XZ(9+side*(2.6f+i*.06f),-135-i*1.33f)),11);
             for(int i=0;i<37;i++)
             {
                 float z=-156-i*.68f;
@@ -348,6 +291,18 @@ public sealed partial class FerryGame
             for(int i=0;i<25;i++)MapGrove(s,chart.Point(XZ(sign*(10+1.01f*Mathf.Sin(i*2.2f)),-237-i*1.36f)),9);
             MapHouse(s,chart.Point(inkRegion==Region.Road?Yucheon.Gate:Ruins.Door),24);
         }
+        if(inkRegion==Region.Tribunal)
+        {
+            for(int i=0;i<5;i++)for(int k=-1;k<=1;k+=2)
+                MapHouse(s,chart.Point(XZ(7.5f*k,-404-i*3.5f)),19);
+            MapHouse(s,chart.Point(Tribunal.Desk),32);
+        }
+        if(inkRegion==Region.Garden)
+        {
+            MapHouse(s,chart.Point(DreamGarden.Memories[0]),19);
+            MapHouse(s,chart.Point(DreamGarden.Memories[2]),25);
+            MapGrove(s,chart.Point(DreamGarden.Plum),23);
+        }
         if(inkRegion==Region.WolhaTown)
         {
             for(int i=0;i<3;i++)for(int sign=-1;sign<=1;sign+=2)
@@ -360,9 +315,7 @@ public sealed partial class FerryGame
                 MapHouse(s,chart.Point(XZ(sign*(j==2?14.68f:11.92f),-349.35f-j*9.36f)),20);
         s.EndBrush();
         // Compass and scale bar in world metres.
-        s.Text(121,138,17,"북",paper,true);
-        s.Triangle(new Vector2(121,155),new Vector2(108,189),new Vector2(121,181),amber);
-        s.Triangle(new Vector2(121,155),new Vector2(134,189),new Vector2(121,181),brass);
+        WindRose(s);
         int metres=chart.scale<6?20:10;
         float bar=metres*chart.scale;
         s.Box(new Rect(102,626,bar,2),paper);
@@ -373,6 +326,7 @@ public sealed partial class FerryGame
         s.Box(new Rect(883,174,300,1),brass);
         var player=chart.Point(motor.Position);
         float pulse=.5f+.5f*Mathf.Sin(Time.unscaledTime*3.6f);
+        AtlasTrail(s,chart,player,pulse);
         for(int j=0;j<VisibleSites;j++)
         {
             MapSite site=chart.sites[j];
@@ -384,7 +338,9 @@ public sealed partial class FerryGame
             string distance=Mathf.Sqrt(dx*dx+dy*dy).ToString("0.0")+" m";
             s.Round(row,9,focus?new Color32(37,80,78,255):new Color32(24,43,52,215));
             if(focus)s.Box(new Rect(row.x+1,row.y+8,3,row.height-16),jade);
-            s.Text(911,row.center.y,17,(j+1).ToString("00"),tone,true);
+            Diamond(s,911,row.center.y,18,focus?jade:brass);
+            Diamond(s,911,row.center.y,16,inkBlue);
+            s.Text(911,row.center.y,15,(j+1).ToString(),tone,true);
             s.Text(940,row.center.y,19,site.name,paper);
             s.Text(1166-s.TextWidth(16,distance),row.center.y,16,distance,focus?jade:muted);
             // Offset the name away from the centre path, keeping its anchor at the real site.
@@ -430,7 +386,8 @@ public sealed partial class FerryGame
         s.Round(new Rect(player.x-4,player.y-4,8,8),4,Color.white);
         s.Box(new Rect(883,594,300,1),brass);
         s.Triangle(new Vector2(898,611),new Vector2(889,633),new Vector2(907,633),jade);
-        s.Text(919,622,17,"내 위치",jade);
-        Diamond(s,1044,623,6,amber);s.Text(1061,622,17,"주요 장소",amber);
+        s.Text(919,622,16,"내 위치",jade);
+        Diamond(s,998,623,8,new Color32(255,118,73,255));s.Text(1014,622,16,"메인",paper);
+        Diamond(s,1083,623,6,amber);s.Text(1099,622,16,"주요 장소",amber);
     }
 }

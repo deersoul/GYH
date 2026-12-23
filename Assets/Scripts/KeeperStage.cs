@@ -1,0 +1,136 @@
+using UnityEngine;
+using GYH;
+
+public sealed partial class FerryGame
+{
+    AudioSource tideSong,tideDrums;
+    Encounter musicDuel;
+    AudioSource TideTrack()
+    {
+        var source=gameObject.AddComponent<AudioSource>();
+        source.playOnAwake=false;
+        source.loop=true;
+        source.volume=0;
+        return source;
+    }
+    void MixBoss(ref float field,float dt)
+    {
+        bool battle=(fight.KeeperDuel || fight.Tiger) && !fight.Finished && fight.Spirit>0;
+        if(battle && !tideSong)
+        {
+            tideSong=TideTrack();
+            tideDrums=TideTrack();
+        }
+        if(!tideSong)return;
+        if(battle && musicDuel!=fight)
+        {
+            musicDuel=fight;
+            tideSong.Stop();tideDrums.Stop();
+            tideSong.volume=tideDrums.volume=0;
+            tideSong.clip=Resources.Load<AudioClip>(fight.Tiger?"TigerEcho":"KeeperTide");
+            tideDrums.clip=Resources.Load<AudioClip>(fight.Tiger?"TigerFury":"KeeperDrums");
+            double downbeat=AudioSettings.dspTime+.075;
+            tideSong.PlayScheduled(downbeat);
+            tideDrums.PlayScheduled(downbeat);
+        }
+        tideSong.mute=tideDrums.mute=score.mute;
+        if(battle)field=0;
+        tideSong.volume=Mathf.MoveTowards(tideSong.volume,battle?.48f:0,dt*.68f);
+        tideDrums.volume=Mathf.MoveTowards(tideDrums.volume,battle && (fight.HighTide || fight.Enraged)?.52f:0,dt*.56f);
+        if(!battle && musicDuel!=null && tideSong.volume==0 && tideDrums.volume==0)
+        {
+            musicDuel=null;
+            tideSong.Stop();tideDrums.Stop();
+        }
+    }
+
+    void KeeperShot()
+    {
+        bool flood=fight.HighTide;
+        float u=fight.FilmAge/fight.BossCutLength;
+        var target=World(fight.Ghost)+Vector3.up*(flood?1.54f:1.66f);
+        Vector3 z=keeper.transform.forward,x=keeper.transform.right;
+        float sweep=flood?-.57f+.35f*u:.43f-.38f*u;
+        var ray=z*Mathf.Cos(sweep)+x*Mathf.Sin(sweep);
+        float distance=flood?Mathf.SmoothStep(4.35f,6.15f,u):Mathf.SmoothStep(5.55f,3.76f,u);
+        cam.nearClipPlane=.06f;
+        cam.fieldOfView=39;
+        cam.transform.position=target+distance*ray+Vector3.up*(flood?.16f+.91f*u:.21f-.34f*u);
+        cam.transform.LookAt(target+(flood?Vector3.zero:Vector3.Cross(Vector3.up,ray)*.81f));
+    }
+
+    // Hand-drawn pressure paths for 나 / 루 / 지. Coordinates are in the title's local plane.
+    static readonly float[][] keeperInk={
+        new float[]{2,20,.4f,10,25,5,7,49,3,9,56,5,24,53,3,48,43,.1f},
+        new float[]{38,1,.4f,48,7,5,46,33,3,45,65,4,41,79,.1f},
+        new float[]{44,32,2,58,28,4,68,31,.2f},
+        new float[]{84,10,.2f,94,12,4,124,7,3,127,10,4,118,23,1},
+        new float[]{86,24,.3f,96,25,3,119,22,3,126,24,.4f},
+        new float[]{90,24,1,94,29,4,91,39,4,99,40,3,124,36,3,132,38,.4f},
+        new float[]{73,53,.3f,82,56,4,104,53,2,131,50,4,143,53,.2f},
+        new float[]{107,53,3,111,57,4,108,72,2,104,81,.1f},
+        new float[]{155,18,.4f,163,21,4,188,14,3,194,17,4,181,37,3,165,53,2,147,63,.1f},
+        new float[]{177,38,1,184,41,3,196,51,5,199,58,.3f},
+        new float[]{204,0,.2f,213,5,5,211,44,3,209,69,3,205,79,.1f}
+    };
+    void BossTitle(StoryCanvas s)
+    {
+        float t=fight.FilmAge,fade=Mathf.Clamp01(fight.BossFilm/.38f);
+        bool flood=fight.HighTide || fight.Enraged;
+        float inOut=fade*Mathf.Clamp01(t*5);
+        Color dark=new Color(.007f,.025f,.052f,.88f*inOut);
+        s.Box(new Rect(-2000,-1000,5300,1060),dark);
+        s.Box(new Rect(-2000,660,5300,1100),dark);
+        if(flood)
+        {
+            s.Box(new Rect(-2000,0,5300,720),(fight.Tiger?new Color(1,.19f,.07f,.42f):new Color(.26f,.81f,1,.46f))*new Color(1,1,1,Mathf.Clamp01(1-t*3.5f)));
+            for(int i=0;i<25;i++)
+            {
+                Color tint=new Color(.012f,.043f,.079f,.72f*(1-i/25f)*inOut);
+                s.Box(new Rect(640-11*(i+1),517,11,104),tint);
+                s.Box(new Rect(640+11*i,517,11,104),tint);
+            }
+            s.Text(640,562,36,fight.Tiger?"광 폭 화":"밀려오는 격랑",fight.Tiger?new Color(1,.58f,.36f,inOut):new Color(.77f,1,1,inOut),true,true);
+            s.Box(new Rect(511,604,258,1),fight.Tiger?new Color(1,.36f,.2f,inOut):new Color(.55f,.91f,1,inOut));
+            return;
+        }
+        for(int i=0;i<36;i++)
+            s.Box(new Rect(19*i-310,60,19,600),new Color(.008f,.027f,.052f,.74f*inOut));
+        for(int i=0;i<52;i++)
+            s.Box(new Rect(374+i*6,60,6,600),new Color(.008f,.027f,.052f,.74f*inOut*(1-i/52f)));
+        Color gold=new Color(1,.77f,.44f,inOut);
+        s.Text(213,229,22,fight.Tiger?"솔 재   숲":"일 곱 번 째   매 듭",gold,true,true);
+        s.Box(new Rect(107,257,212,1),gold);
+        var paths=fight.Tiger?tigerInk:keeperInk;
+        s.StartBrush();
+        for(int pass=0;pass<2;pass++)
+        for(int i=0;i<paths.Length;i++)
+        {
+            float visible=Mathf.Clamp01((t-.24f)*(fight.Tiger?17:10)-i);
+            if(visible==0)break;
+            float[] path=paths[i];
+            Vector2 a=Vector2.zero,b=Vector2.zero;
+            for(int k=0;k<=visible*(path.Length/3-1)*7;k++)
+            {
+                int j=k/7;
+                float u=k%7/7f;
+                Vector3 l=Dab(path,j-1),m=Dab(path,j),r=Dab(path,j+1),h=Dab(path,j+2);
+                Vector3 v=r-l,w=2*l-5*m+4*r-h,q=3*(m-r)+h-l;
+                Vector3 p=m+.5f*u*(v+u*(w+u*q));
+                Vector2 d=v+2*u*w+3*u*u*q;
+                Vector2 across=new Vector2(-d.y,d.x).normalized*(p.z*(2+.17f*Mathf.Sin(k*2))+1-pass);
+                Vector2 c=new Vector2(97+1.98f*p.x,291+1.98f*p.y+3*(1-pass)-p.x*.086f);
+                Color ink=pass==0?dark:new Color(1,.86f+.075f*Mathf.Sin(k*.6f),.65f,inOut);
+                if(k>0)s.Dab(a,b,c-across,c+across,ink);
+                a=c+across;b=c-across;
+            }
+        }
+        s.EndBrush();
+        if(t>1.38f)
+        {
+            float seal=fade*Mathf.Clamp01((t-1.38f)*8);
+            s.Round(new Rect(536,361,42,45),4,new Color(.64f,.077f,.038f,seal));
+            s.Text(557,382,24,fight.Tiger?"산":"령",new Color(1,.9f,.68f,seal),true,true);
+        }
+    }
+}
