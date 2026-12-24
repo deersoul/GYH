@@ -185,8 +185,8 @@ public sealed partial class FerryGame
         }
         else
         {
-            if(motor.TribunalHall)tip=fight.Pursuers>0?null:"저승   ·   재판소";
-            else if(motor.Beyond)tip=fight.Oblivion && fight.Pursuers>0?null:
+            if(motor.TribunalHall)tip=fight.Sentencer?SentenceStatus(s):fight.Pursuers>0?null:"저승   ·   재판소";
+            else if(motor.Beyond)tip=fight.Oblivion && fight.Pursuers>0?MemoryStatus(s):
                 motor.Position.z< -342?"저승   ·   이름 없는 마을":"저승   ·   망자의 나루";
             else if(quests.FareOpen)tip=motor.Position.z> -277?"저승문   ·   상사화길":
                 fight.Pursuers>0?"떠도는 망자   ·   "+fight.Pursuers+"명 추격 중":quests.Fare==QuestStage.Complete?"황천 나루   ·   뱃삯 지불 완료":"황천 나루";

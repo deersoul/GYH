@@ -540,6 +540,35 @@ static class Check
             Require(f.Alive==left,"no jailer respawn");
         }
         Require(q.Verdict==VerdictStep.Challenge && q.JailersSlain==31,"boss unlock");
+        for(int tries=0;tries<2;tries++)
+        {
+            var duel=Encounter.TribunalFight(q,0,true);
+            int health=duel.Health;
+            duel.Tick(.4f,1,0,false,true,true,true,true);
+            Require(duel.BossFilm>0 && duel.Time==0 && duel.Casts==0,"opening locks attacks");
+            duel.EndBossCut();
+            duel.Mobs[0].Hp=Encounter.SentencerHp/2+1;
+            duel.Player.Position=duel.Mobs[0].Position+new V(0,0,2);
+            duel.Tick(dt,0,0,false,false,false,true);
+            Require(duel.Forgery && !duel.LanternLit && duel.BossFilm>0 && duel.Mobs[0].Hp==Encounter.SentencerHp/2,"half health stops burst");
+            duel.Tick(.63f,1,1,false,false,true);
+            Require(duel.EdictTime==Encounter.EdictLimit && duel.Health==health,"decree clock paused");
+            duel.EndBossCut();
+            duel.Player.Position=duel.Original+new V(0,0,1.82f);
+            for(int j=0;j<rate;j++)duel.Tick(dt,0,0,false,false,true,true,true);
+            Require(duel.Forgery && !duel.CanBreakSeal && duel.Casts==0,"darkness conceals seal");
+            if(tries==0)
+            {
+                duel.LightLantern(true);
+                for(int j=0;j<rate && duel.Forgery;j++)duel.Tick(dt,0,0,false,false,true);
+                Require(!duel.Forgery && duel.EdictBurst>0 && duel.Health==health && duel.Mobs[0].Hp==Encounter.SentencerHp/2,"charm breaks original without killing boss");
+            }
+            else
+            {
+                for(int j=0;j<rate*10 && duel.Forgery;j++)duel.Tick(dt,0,0,false,false,false);
+                Require(!duel.Forgery && duel.Health<health && duel.EdictBurst==0,"missed verdict resolves and resumes");
+            }
+        }
         f=Encounter.TribunalFight(q,0,true);
         f.Health=1;
         for(int j=0;j<rate*5 && !f.Finished;j++)f.Tick(dt,0,0,false,false,false);
@@ -761,17 +790,38 @@ static class Check
         Require(f.Health==0 && q.Names==NameStep.Shade,"loss keeps tablets");
         f=Encounter.TempleFight(q,0,false);
         f.Player.Position=StillTown.Square+new V(0,0,2);
-        bool darkness=false;
+        bool darkness=false,mask=false,entry=false;
         for(int j=0;j<rate*60 && f.Alive>0 && !f.Finished;j++)
         {
+            if(f.BossFilm>0)
+            {
+                int life=f.Mobs[0].Hp;
+                if(f.Unmasked){mask=true;Require(life==Encounter.MaskHp,"mask threshold");}
+                else entry=true;
+                f.Tick(dt,0,0,false,true,true,true,true);
+                Require(f.Mobs[0].Hp==life,"cut protected");
+                continue;
+            }
             if(f.Shrouded){
+                int skill=f.StolenSkill,c=skill==1?f.LotusCasts:f.BrandCasts;
+                Require(skill==(f.Unmasked?2:1) && !f.ShowFragment,"stolen");
+                f.LightLantern(true);
+                f.Tick(dt,0,0,false,false,false,skill==1,skill==2);
+                Require(f.ShowFragment && c==(skill==1?f.LotusCasts:f.BrandCasts),"skill sealed");
+                for(int step=0;step<rate*3 && f.StolenSkill!=0;step++)
+                {
+                    V toward=(f.LostAt-f.Player.Position).Turn(-f.Player.Yaw).Unit;
+                    f.Tick(dt,toward.x,toward.z,false,false,false);
+                }
+                Require(f.StolenSkill==0 && f.RecallGlow>0 && (skill==1?f.LotusCooldown:f.BrandCooldown)==0,"remember");
+
                 Require(f.BannerTarget==0 && f.MaximumHp(0)==Encounter.OblivionHp && f.EnemyName(0)=="망각귀","banner during warning");
                 darkness=true;f.LightLantern(true);}
             bool roll=f.Mobs[0].Warning>0 && f.Mobs[0].Warning<.21f;
             f.Tick(dt,roll?(f.Player.Position.x>0?-1:1):0,0,false,roll,true,true,true);
         }
         q.Record(f);
-        Require(darkness && f.Alive==0 && q.Names==NameStep.Restore && q.TotalXp==xp+Encounter.OblivionXp,"fight and relight "+rate+" hp "+f.Health+" enemy "+f.Mobs[0].Hp);
+        Require(darkness && entry && mask && f.MemoriesRecovered==2 && f.Alive==0 && q.Names==NameStep.Restore && q.TotalXp==xp+Encounter.OblivionXp,"fight and relight "+rate+" hp "+f.Health+" enemy "+f.Mobs[0].Hp);
         for(int j=2;j>=0;j--)
         {
             f=Encounter.TempleFight(q,0,false);
@@ -1883,6 +1933,61 @@ static class Check
         Require(!f.CounterReady,"counter expiry");
         Console.WriteLine("PASS: perfect dodge, queued counter, crowd and expiry at "+hz);
     }
+    static void CheckMarket()
+    {
+        int theft=0,match=0;
+        var dice=new Random(81);
+        for(int i=0;i<3000;i++)
+        {
+            var q=new FerryQuests();
+            q.VisitBazaar(8,dice);
+            int n=i%3,seed=q.BundleSeed;
+            Require(q.InspectBundle(n) && !q.InspectBundle((n+1)%3),"one clue");
+            q.VisitBazaar(8,dice);
+            Require(q.BundleSeed==seed && q.Inspected==n,"no reshuffle");
+            Require(q.Unwrap(n) && !q.Unwrap(n),"one bundle");
+            if(q.Payout==q.HintAt(n))match++;
+            else Require(q.Payout==NightPrize.Medicine,"hint mismatch");
+            if(q.Bazaar==BazaarStep.Stolen)
+            {
+                theft++;
+                q.VisitBazaar(9,dice);
+                Require(q.BazaarDay==8 && q.StartPursuit() && !q.StartPursuit(),"midnight and chase");
+                bool win=i%2==0;
+                q.Pursue(win?.2f:14,win?NightMarket.Runner(.2f):NightMarket.Stall,false);
+                Require(q.CaughtThief==win && (q.Payout==NightPrize.Shard)==!win,"pursuit outcome");
+            }
+            Require(q.Bazaar==BazaarStep.Settled,"payout missing");
+            int total=q.Coins+q.Potions+q.MoonShards+q.CharmCollection;
+            q.Pursue(1,NightMarket.Runner(1),true);
+            q.VisitBazaar(8,dice);
+            Require(total>0 && total==q.Coins+q.Potions+q.MoonShards+q.CharmCollection && !q.Unwrap(0),"no double award");
+            q.VisitBazaar(9,dice);
+            Require(q.Bazaar==BazaarStep.Choosing && q.Inspected==-1,"next day");
+        }
+        Require(theft>800 && theft<1000 && match>2100 && match<2400,"market odds");
+        var repeat=new FerryQuests{CharmCollection=3};
+        for(int day=0;day<50 && repeat.MoonShards==0;day++)
+        {
+            repeat.VisitBazaar(day,dice);
+            repeat.Unwrap(0);
+            if(repeat.StartPursuit())repeat.Pursue(.3f,NightMarket.Runner(.3f),false);
+        }
+        Require(repeat.MoonShards==1 && repeat.Payout==NightPrize.Shard,"duplicate becomes one shard");
+        var book=new FerryQuests();
+        Require(!book.ChangeCharm(NightPrize.Plum),"missing shards");
+        book.MoonShards=3;
+        Require(book.ChangeCharm(NightPrize.Plum) && book.MoonShards==0 && book.ChangeCharm(NightPrize.Plum)
+            && book.EquippedCharm==NightPrize.None,"trade and remove");
+        for(int i=0;i<1300;i++)
+        {
+            V p=NightMarket.Runner(i*.01f);
+            Require((p-NightMarket.Front).Length>1.7f,"thief must not run into an idle player");
+            Require((Riverbank.Slide(NightMarket.Front,p)-p).Length<.001f,"unreachable thief");
+        }
+        Console.WriteLine("market: "+theft+" thefts, "+match+" matching clues / 3000");
+    }
+
     static void Main()
     {
         foreach(int hz in new[]{20,30,60,90,120,144}){CheckPerfect(hz);KeeperTest(hz);}
@@ -1896,6 +2001,7 @@ static class Check
         CheckStation();
         CheckTemple();
         CheckFare();
+        CheckMarket();
         CheckTuho();
         CheckLights();
         CheckGuest();

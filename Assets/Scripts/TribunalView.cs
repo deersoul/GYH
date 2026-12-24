@@ -6,6 +6,8 @@ public sealed partial class FerryGame
 {
     GameObject tribunalRoot;
     Transform returnGate,justiceGate,archiveSeal,judgement,judge,clerk,ironTrail,ironThorns;
+    Transform petitionFather;
+    GuideHead petitionFace;
     Material sentenceInk,tribunalInk;
     readonly Transform[] jailers=new Transform[Tribunal.Watch.Length];
     void SyncTribunalGate()
@@ -34,6 +36,7 @@ public sealed partial class FerryGame
         tribunalInk.SetTexture("_Atlas",ink.GetTexture("_Atlas"));
         court.GetComponent<MeshRenderer>().sharedMaterial=tribunalInk;
         if(smokeTest)Debug.Log("GYH tribunal vertices "+court.GetComponent<MeshFilter>().sharedMesh.vertexCount);
+        DecorateCourt();
         returnGate=CourtPiece("마을로 가는 문",Piece.Gate,Tribunal.Exit+new V(0,0,1.25f));
         returnGate.localRotation=Quaternion.Euler(0,180,0);
         archiveSeal=CourtPiece("기록고 봉인",Piece.Seal,Tribunal.Seal);
@@ -51,6 +54,10 @@ public sealed partial class FerryGame
         jailers[0]=CourtPiece("옥졸귀",Piece.Jailer,Tribunal.Watch[0]);
         for(int i=1;i<jailers.Length;i++)jailers[i]=Instantiate(jailers[0],tribunalRoot.transform);
         clerk=Instantiate(seoyul,tribunalRoot.transform);
+        petitionFather=TempleObject("판결을 받은 날",new StationArt(StationArt.Piece.Robe),tribunalRoot.transform);
+        petitionFace=hostHead.Father(petitionFather,true);
+        TempleObject("아버지의 갓",new StationArt(StationArt.Piece.Hat),petitionFace.transform);
+        petitionFather.SetPositionAndRotation(World(Tribunal.Arena)+new Vector3(-1.28f,0,-3.56f),Quaternion.Euler(0,158,0));
     }
     void SyncTribunal()
     {
@@ -58,10 +65,17 @@ public sealed partial class FerryGame
         float t=Time.time;
         Vector3 hero=World(motor.Position);
         tribunalInk.SetVector("_Bearer",new Vector4(hero.x,hero.y,hero.z,fight.LanternLit?1:0));
+        SyncDecrees(hero,t);
         VerdictStep step=quests.Verdict;
         returnGate.gameObject.SetActive(motor.Eye.z< -395.25f);
         archiveSeal.gameObject.SetActive(step==VerdictStep.Archive && fight.Reveals(Tribunal.Seal));
         archiveSeal.position=World(Tribunal.Seal)+Vector3.up*(.135f+.07f*Mathf.Sin(t*2));
+        petitionFather.gameObject.SetActive(FathersPlea);
+        if(FathersPlea)
+        {
+            float bow=verse==Petition?1-Ease(.21f,1.78f,pageTime):Ease(.52f,2.84f,pageTime);
+            petitionFace.PoseChild(t,pageTime<2.55f,.78f,Quaternion.Euler(-3+bow*10,8,1),verse==Petition?0:bow*.65f);
+        }
         judgement.gameObject.SetActive(step==VerdictStep.Scroll);
         clerk.gameObject.SetActive(step==VerdictStep.Archive || step>=VerdictStep.Scroll && (!quests.AnswerOpen || quests.Answer>AnswerStep.Offer && quests.Answer<=AnswerStep.Mirror));
         Vector3 witness=step==VerdictStep.Archive?new Vector3(2.03f,0,-401.45f):new Vector3(-2.12f,0,-421.48f);
@@ -87,13 +101,25 @@ public sealed partial class FerryGame
         float impact=m==null?0:Mathf.Sin(Mathf.PI*m.Splash/.39f);
         Vector3 pos=World(m==null?Tribunal.Arena-new V(0,0,1.8f):m.Position)+Vector3.up*(.133f+.071f*Mathf.Sin(t*2));
         Vector3 look=m==null?pos+Vector3.forward:m.Warning>0 || m.Splash>0?World(m.Strike):hero;
+        if(fight.BossFilm>0)
+        {
+            look=pos+Vector3.forward;
+            float age=fight.FilmAge;
+            if(fight.Wrath)
+            {
+                charge=Ease(0,.89f,age)*(1-Ease(.93f,1.34f,age));
+                impact=Mathf.Sin(Ease(.94f,1.95f,age)*Mathf.PI);
+                pos.y+=.54f*impact;
+            }
+            else pos.y+=1.4f*(1-Ease(0,1.54f,age));
+        }
         FaceVale(judge,pos,look,1.63f);
         judge.Rotate(-charge*8+impact*13-(m==null?0:m.Flash*46),0,1.4f*Mathf.Sin(t));
         // Follow through after the telegraph without snapping the raised hand down.
         float held=m==null?0:Mathf.SmoothStep(0,1,(m.Splash-.21f)/.18f);
         sentenceInk.SetVector("_Rite",new Vector4(charge+held,impact,m==null?0:m.Flash,t));
         sentenceInk.SetFloat("_Lash",fight.Chains?1:0);
-        sentenceInk.SetFloat("_Wrath",fight.Wrath?1:0);
+        sentenceInk.SetFloat("_Wrath",CourtWrath);
         sentenceInk.SetFloat("_Speaking",ReadingVerdict && VerdictLines[verse].who=="형벌지기"?1:0);
         if(m==null || m.Splash<=0)return;
         if(fight.Chains)

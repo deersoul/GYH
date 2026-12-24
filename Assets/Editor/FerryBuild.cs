@@ -27,7 +27,7 @@ public static class FerryBuild
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
-        PlayerSettings.Android.bundleVersionCode = 66;
+        PlayerSettings.Android.bundleVersionCode = 74;
         PlayerSettings.Android.useCustomKeystore = false;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;

@@ -338,6 +338,16 @@ sealed partial class CombatFeedback : MonoBehaviour
                     FloorRing(mark,size,0,fire,.79f);
                     FloorRing(mark,size*u,0,gold,.68f);
                 }
+                if(f.SplitStrike)
+                {
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        Vector3 at=P(f.EchoMark(side))+up*.091f;
+                        FloorRing(at,size,0,fire,.94f);
+                        FloorRing(at,size*u,0,gold,.71f);
+                        if(m.Splash>0)Scatter(at+up*.47f,.32f-m.Splash,.32f,fire,21,1.31f);
+                    }
+                }
                 if(f.Nets)
                 {
                     // Tighten a glowing diamond mesh over the exact impact disc.
@@ -802,6 +812,7 @@ sealed partial class CombatFeedback : MonoBehaviour
         if(f.Surge && !f.Finished)RiverWeather(f);
         if(f.Trial && !f.Finished)WardenEffects(f);
         if(f.General && !f.Finished)GeneralEffects(f);
+        if(f.Oblivion && f.Alive>0 && !f.Finished)RecallEffects(f);
         if(f.Gatekeeper && !f.Finished)TempleBattle(f);
         if(f.OnWake)
         {

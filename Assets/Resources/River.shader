@@ -31,6 +31,7 @@ Shader "GYH/River"
             }
             float3 _Hero, _Lantern, _Ghost, _Face;
             float4 _ShadeFocus;
+            float _PastVillage;
             float _Clock, _Tuck, _Sight, _Beacon, _ShrineDusk;
             float4 _Skiff; // xz centre, signed speed, reserved
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; float3 smoothN:TEXCOORD1; };
@@ -195,6 +196,11 @@ Shader "GYH/River"
                         float band=noise(pos.xz*.16+float2(.15,-.063)*_Clock);
                         float fog=smoothstep(4,24,dist)*(.46+.45*exp(-abs(pos.y-.26)*.72));
                         float3 haze=lerp(float3(.064,.132,.186),float3(.31,.471,.52),band*.82);
+                        if(pos.z< -342 && pos.z> -378)
+                        {
+                            fog*=.57+.2*smoothstep(18,43,dist);
+                            haze*=float3(.57,.72,.95);
+                        }
                         result=lerp(rgb*float3(.75,.91,.93),haze,fog);
                     }
                     else
@@ -243,7 +249,14 @@ Shader "GYH/River"
                     float gap=distance(_WorldSpaceCameraPos.xyz,_Hero+float3(0,1,0))-dist;
                     // Include the village willow trunk and hanging stems when they block combat.
                     bool willow = (kind==11 || kind==12 || kind==15) && abs(p.x+3.29)<4.1 && abs(p.z+359.8)<4.3;
-                    if(willow && _ShadeFocus.w>.5)
+                    // In a close shot the hero remains at the interaction point.
+                    // Keep foreground foliage out of the lens instead of stippling
+                    // it against the two actors' faces.
+                    if(_PastVillage>.5)
+                    {
+                        if((willow || kind==11 || kind==31 || (kind>=41 && kind<=45)) && dist<3.65) discard;
+                    }
+                    else if(willow && _ShadeFocus.w>.5)
                     {
                         // The spirit may be farther from the camera than Soha.
                         float farther = max(gap,distance(_WorldSpaceCameraPos.xyz,_ShadeFocus.xyz)-dist);
@@ -516,6 +529,17 @@ Shader "GYH/River"
                     key+=gold*(1.14/(.69+dist2(q-_Lantern.xz)+sq(p.y-_Lantern.y))
                             +1.8/(1+.23*dist2(q-float2(-9.1,-21))));
                     if(kind==30 && p.y<1.4)key*=1-.62*shadowAt(p);
+                    if(kind==30 && p.z< -344 && p.z> -374 && p.y<.08)
+                    {
+                        float froth=noise(q*float2(2,8));
+                        float pool=smoothstep(.33,.84,froth);
+                        float2 lamp=float2(abs(p.x)-7.28,frac((p.z+345.37)/4.45+.5)*4.45-2.225);
+                        key+=float3(.04,.67,.72)*1.91/(.91+dot(lamp,lamp));
+                        key+=float3(.84,.33,.09)*smoothstep(3,8,abs(p.x))*(.4+froth);
+                        float row=abs(frac((p.z+348.4)/10.21+.5)-.5);
+                        key+=float3(.12,.49,.52)*exp(-7*row)*(.42+pool);
+                        rgb+=float3(.11,.27,.33)*pow(saturate(1-abs(view.y)),2)*pool;
+                    }
                     return float4(night(rgb*key*(.64+grain),p,dist),1);
                 }
                 float3 jade=float3(.04,.78,1);

@@ -102,7 +102,51 @@ namespace GYH
     {
         public const int OblivionHp=1340,OblivionXp=560;
         public bool Oblivion {get;private set;}
-        bool snuffed;
+        public const int MaskHp=OblivionHp*4/10;
+        public const float ShadeIntro=3.16f,MaskCut=3.42f;
+        public bool Unmasked {get;private set;}
+        public int StolenSkill {get;private set;} // 1 lotus, 2 brand
+        public float MemoryTime,RecallGlow;
+        public V LostAt;
+        public int MemoriesRecovered;
+        bool firstLoss,shadeShown;
+        int blows;
+        public bool SplitStrike {get;private set;}
+        V echoAxis;
+        public V EchoMark(int side){return Mobs[0].Strike+echoAxis*(side*3.49f);}
+        public bool ShowFragment {get{return StolenSkill!=0 && LanternLit && BossFilm<=0;}}
+        void TakeMemory(Drowned m,int skill)
+        {
+            StolenSkill=skill;MemoryTime=12;RecallGlow=0;
+            V toward=StillTown.Square-Player.Position;
+            V axis=(m.Position-Player.Position).Unit;
+            V flank=new V(axis.z,0,-axis.x)*(skill==1?-1:1);
+            V side=(flank+axis*.58f+toward.Unit*(toward.Length>4.35f?1.12f:.23f)).Unit;
+            V p=Player.Position+side*3.84f;
+            LostAt=new V(Movement.Clamp(p.x,-5.4f,5.4f),0,Movement.Clamp(p.z,-369.65f,-361.6f));
+            if((LostAt-Player.Position).Length<2.6f)
+                LostAt=Player.Position+(StillTown.Square-Player.Position).Unit*3.16f;
+            LightLantern(false);
+            m.Ready=1.44f;m.Warning=m.Splash=0;
+            SplitStrike=false;
+        }
+        void Fracture(Drowned m)
+        {
+            if(!firstLoss && m.Hp<=OblivionHp*3/4)
+            {
+                firstLoss=true;
+                m.Hp=Math.Max(m.Hp,MaskHp+1);
+                TakeMemory(m,1);
+            }
+            else if(!Unmasked && m.Hp<=MaskHp)
+            {
+                m.Hp=MaskHp;Unmasked=true;BossFilm=MaskCut;
+                TakeMemory(m,2);
+                m.Flash=0;blows=0;BurnsLeft=0;queuedCharm=false;
+                for(int i=0;i<Charms.Length;i++)Charms[i].Live=false;
+            }
+            if(m.Hp==0){StolenSkill=0;MemoryTime=RecallGlow=0;SplitStrike=false;}
+        }
         public bool Shrouded {get{return Oblivion && Pursuers>0 && !LanternLit;}}
         internal void WakeOblivion()
         {
@@ -115,35 +159,56 @@ namespace GYH
             if(m.Hp<=0){m.DeathAge+=dt;return;}
             m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
             V home=StillTown.Square,d=Player.Position-m.Position;
-            if(m.Temperament==Temper.Watch && d.Length<6.15f)m.Temperament=Temper.Chase;
+            if(m.Temperament==Temper.Watch && d.Length<6.15f)
+            {
+                m.Temperament=Temper.Chase;Pursuers=1;
+                if(!shadeShown){shadeShown=true;BossFilm=ShadeIntro;return;}
+            }
             if(m.Temperament==Temper.Chase && (Player.Position-home).Length>10.2f)
             {
                 m.Temperament=Temper.Return;m.Warning=0;BurnsLeft=0;
+                StolenSkill=0;MemoryTime=RecallGlow=0;SplitStrike=false;
             }
             Pursuers=m.Temperament==Temper.Chase?1:0;
             if(m.Temperament==Temper.Return)
             {
                 m.Position+=(home-m.Position).Unit*Math.Min((home-m.Position).Length,5*dt);
-                if((home-m.Position).Length<.05f){ResetSpirit(m);m.Hp=OblivionHp;snuffed=false;}
+                if((home-m.Position).Length<.05f){ResetSpirit(m);m.Hp=OblivionHp;firstLoss=Unmasked=false;blows=0;}
                 return;
             }
             if(Pursuers==0)return;
-            if(!snuffed && m.Hp<=OblivionHp/2)
+            RecallGlow=Cool(RecallGlow,dt);
+            if(StolenSkill!=0)
             {
-                snuffed=true;LightLantern(false);m.Warning=0;m.Ready=1.45f;
+                MemoryTime=Cool(MemoryTime,dt);
+                if(ShowFragment && (Player.Position-LostAt).Length<1.31f)
+                {
+                    if(StolenSkill==1)lotusLeft=0;else brandLeft=0;
+                    RecallGlow=1.22f;MemoriesRecovered++;
+                    StolenSkill=0;MemoryTime=0;
+                }
+                else if(MemoryTime==0)StolenSkill=0;
             }
             if(m.Warning>0)
             {
                 m.Warning=Cool(m.Warning,dt);
                 if(m.Warning==0)
                 {
-                    m.Splash=.32f;m.Ready=snuffed?.69f:.95f;
-                    if((Player.Position-m.Strike).Length<=StrikeRadius && Hurt<.055f)ReceiveStrike(snuffed?47:38);
+                    m.Splash=.32f;m.Ready=Unmasked?.62f:.95f;
+                    bool hit=(Player.Position-m.Strike).Length<=StrikeRadius;
+                    if(SplitStrike)hit|=(Player.Position-EchoMark(-1)).Length<=StrikeRadius ||
+                        (Player.Position-EchoMark(1)).Length<=StrikeRadius;
+                    if(hit && Hurt<.055f)ReceiveStrike(Unmasked?47:38);
                 }
                 return;
             }
             m.Ready=Cool(m.Ready,dt);
-            if(m.Ready<=0 && d.Length<4.7f){m.Strike=Player.Position;m.Warning=WindupTime;}
+            if(m.Ready<=0 && d.Length<4.7f)
+            {
+                SplitStrike=Unmasked && ++blows%2==1;
+                echoAxis=d.Length>.05f?new V(d.z,0,-d.x).Unit:new V(1,0,0);
+                m.Strike=Player.Position;m.Warning=WindupTime;
+            }
             else if(d.Length>1.8f)m.Position+=d.Unit*(3.6f*dt);
         }
     }

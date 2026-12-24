@@ -82,9 +82,9 @@ public sealed partial class FerryGame
         {
             s.Text(640,179,26,"윤소하   ·   이승 귀환 확인",umber,true,true);
             s.Text(640,230,22,"나루 주막의 장부와 주모의 증언을 근거로",umber,true,true);
-            s.Text(640,269,23,"유천역에 내린 형벌의 집행을 마친다.",umber,true,true);
+            s.Text(640,269,23,"고발이 거짓임을 확인하고 석방 보류를 거둔다.",umber,true,true);
             red.a=verse==0?Mathf.SmoothStep(0,1,pageTime):1;
-            s.Text(640,338,32,"형벌 집행 종료",red,true,true);
+            s.Text(640,338,32,"형기 만료  ·  즉시 석방",red,true,true);
             return;
         }
         int visible=verse==RollVerse?Mathf.Min(FerryQuests.ErasedNames,(int)(pageTime*36)):FerryQuests.ErasedNames;

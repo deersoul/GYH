@@ -146,7 +146,9 @@ namespace GYH
             if(Veiled || SoulBell>0 || (Sealed && !PageInReach))cast=lotus=brand=false;
             if(Calling || (Mist && !LanternLit))lotus=brand=false;
             if(EchoShield || TigerHidden || (Mist && !LanternLit))cast=brand=false;
-            Skills(dt,lotus && !roll,brand && !roll);
+            if(Shrouded || Forgery)lotus=brand=false;
+            if(Forgery && !CanBreakSeal)cast=false;
+            Skills(dt,lotus && !roll && StolenSkill!=1,brand && !roll && StolenSkill!=2);
             // Keep short button presses responsive even on a hit-stop frame.
             dt=Math.Max(.0001f,dt-paused);
             // Substeps keep short invulnerability windows and projectile impacts frame independent.
@@ -172,7 +174,7 @@ namespace GYH
                 if(roll && Player.Cooldown<=0) Rolls++;
                 bool aiming=!EchoShield && !TigerHidden && (cast || CastDelay>.09f || SkillAge<.38f);
                 int target=aiming?Nearest():-1;
-                V? aim=aiming ? (V?)(Ground(target)-Player.Position):null;
+                V? aim=aiming ? (V?)((CanBreakSeal?Original:Ground(target))-Player.Position):null;
                 Player.Slowed=Slow>0;
                 Player.Tick(step,x,z,walk,roll,aim);
                 if(!Player.Rolling)queuedCharm=false;
@@ -197,8 +199,8 @@ namespace GYH
                 else if(Surge)TickSurge(step);
                 else if(EchoFight)TickEcho(step);
                 else if(Mobs.Length>0) TickMobs(step);
-                if(Finished)return;
-                if(cast && SoulBell<=0 && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !EchoShield && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                if(Finished || BossFilm>0)return;
+                if(cast && (!Forgery || CanBreakSeal) && SoulBell<=0 && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !EchoShield && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {
                     for(int i=0;i<Charms.Length;i++)
                     {

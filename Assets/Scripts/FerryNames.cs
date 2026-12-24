@@ -13,10 +13,10 @@ public sealed partial class FerryGame
         new Speech(HeroName,"아버지를 찾고 있어요. 유천역에 계신데, 손목에 검은 사슬이 묶여 있어요.","그 사슬 끝이 여기로 이어진다고 하셨어요."),
         new Speech("서율","유천역이라면 내가 맡았던 곳인데… 잠깐, 이름이 뭐라고?"),
         new Speech(HeroName,"윤소하예요."),
-        new Speech("서율","윤소하? 열두 해 전에 분명히 내가 여기서 그 이름을 적었는데."),
-        new Speech(HeroName,"제 이름을요? 그때 무슨 일이 있었는지 아세요?"),
+        new Speech("서율","소하… 혹시 어릴 때 댕기 매듭을 꼭 두 번씩 묶었니?"),
+        new Speech(HeroName,"아버지가 그렇게 묶어 주셨어요. 그걸 어떻게 아세요?"),
         new Speech("서율","기록을 찾아볼게. 그동안 이 마을 사람들 좀 도와줄래?","망각귀가 이름을 훔쳐 가서 다들 자기 집도 못 찾고 있어."),
-        new Speech("서율","장독대랑 우물가, 버드나무 밑에 떨어진 이름패를 찾아 줘.","네 등불을 비추면 보일 거야. 세 개를 모으면 녀석이 나타날 테니 조심해.")};
+        new Speech("서율","장독대랑 우물가, 버드나무 밑에 떨어진 이름패를 찾아 줘.","망각귀가 네 기억까지 훔치면 등불을 켜고 빛나는 조각에 다가가. 되찾을 수 있어.")};
     static readonly Speech[][] restoreWords={
         new[]{new Speech(HeroName,"길재 씨, 이 이름패가 아저씨 거예요?"),
               new Speech("길재","길재… 그래, 그게 내 이름이지! 저기 장독이 늘어선 집이 우리 집이야.","바로 앞에 두고도 몰랐네. 고마워요.")},
@@ -25,15 +25,18 @@ public sealed partial class FerryGame
         new[]{new Speech(HeroName,"할머니, 금례라는 이름이 낯익으세요?"),
               new Speech("금례 할머니","그거 내 이름이야. 어디, 얼굴 좀 보자꾸나.","가만… 너, 잠깐만 기다려 보렴. 내가 뭘 좀 가져올게.")}};
     static readonly Speech[] namesReport={
-        new Speech("서율","셋 다 집을 찾았어. 고맙다, 소하야. 나도 네 아버지 기록을 찾았어."),
-        new Speech("서율","사슬을 채운 곳은 저 너머 재판소야. 그런데 여기 이상한 게 하나 있어.","네가 이 마을에 들어온 날은 적혀 있는데, 나간 날이 비어 있어."),
-        new Speech("금례 할머니","소하야! 아이고, 내 눈이 맞았네. 어쩜 이렇게 컸니."),
-        new Speech(HeroName,"할머니가 저를 어떻게 아세요?"),
-        new Speech("금례 할머니","여기서 아침마다 네 머리를 땋아 준 게 난데. 이것 봐, 네가 두고 간 댕기야.","밤만 되면 아버지가 보고 싶다고 내 이불 속으로 파고들었잖니."),
+        new Speech("서율","셋 다 자기 집을 찾았어. 고맙다, 소하야.","네 아버지 손목에 사슬을 채운 곳도 알아냈어. 저 너머 재판소야."),
+        new Speech(HeroName,"그런데 망각귀가 제 이름도 가져갔다고 했어요.","이름패는 세 개 다 돌려드렸는데…"),
+        new Speech("금례 할머니","얘야, 잠깐만. 그놈이 사라지니까 내 눈에도 이게 보이더구나.","네가 두고 간 댕기를 펴 보니 안에 뭔가…"),
+        new Speech(HeroName,"윤소하…? 제 이름이잖아요.","이렇게 삐뚤게 쓴 글씨, 꼭 어릴 때 제 글씨 같아요."),
+        new Speech("금례 할머니","네가 직접 썼지. 아버지가 널 찾으러 오시면 보여 드린다고.","내가 아침마다 머리를 땋아 주면 그 안에 꼭 숨겨 뒀잖니."),
         new Speech("어린 소하","할머니, 한 번만 더 묶어 주세요!","아버지는 꼭 두 번씩 묶어 주신단 말이에요."),
-        new Speech("금례 할머니","그래, 그래. 이리 오렴. 그렇게 뛰다 또 넘어지겠다."),
-        new Speech(HeroName,"이 골목… 저기 우물도 기억나요.","저, 여기서 살았던 거예요?"),
-        new Speech("서율","소하야. 내일 아침에도 여기 있겠다던 네가 어느 날 감쪽같이 사라졌어.","그날 밤에 널 데리고 나간 사람이 누군지부터 알아보자.")};
+        new Speech("금례 할머니","두 번, 이렇게? 자, 이제 아무리 뛰어도 안 풀릴 거야."),
+        new Speech(HeroName,"이 골목… 저 우물도 기억나요.","저, 여기서 살았던 거예요?"),
+        new Speech("서율","그래. 열두 해 전, 너도 이 마을에 살았어.","네가 들어온 날은 기록에 있는데 나간 날만 비어 있어."),
+        new Speech(HeroName,"아버지를 찾기 전에 제가 여기서 어떻게 나갔는지부터 알아야겠어요."),
+        new Speech("서율","그날 밤 너를 마지막으로 본 분이 금례 할머니야.","댕기를 가지고 가 봐. 어디서 주우셨는지 여쭤보자.")};
+    bool FourthName=>NamesTalk && nameScene==NameStep.Report && verse==3;
     bool NameMemory=>NamesTalk && nameScene==NameStep.Report && (verse==5 || verse==6);
     bool GrannyHere=>NamesTalk && nameScene==NameStep.Report && verse>=2 && verse<=7;
     string NamesGoal()
@@ -69,13 +72,14 @@ public sealed partial class FerryGame
     }
     void LookToName()
     {
-        V d=quests.NameTarget(fight)-motor.Position;
+        V d=(quests.ForgottenOpen?quests.ForgottenTarget:quests.NameTarget(fight))-motor.Position;
         motor.Yaw=motor.Facing=Mathf.Atan2(d.x,d.z);
         RefreshHero();
     }
     void ConfirmName()
     {
         if(!NamesTalk)return;
+        if(FourthName && pageTime<1.75f){pageTime=1.75f;Follow();return;}
         if(verse+1<nameLines.Length){verse++;pageTime=0;Follow();return;}
         var before=quests.NamesStage;
         bool changed=quests.AdvanceName(fight,nameScene,nameId);
@@ -84,7 +88,7 @@ public sealed partial class FerryGame
         SaveQuest(before,quests.NamesStage);
         if(quests.Names==NameStep.Complete)
         {
-            Tell(namesReward);
+            LookToName();Tell(namesReward);
             return;
         }
         LookToName();Tell(NamesGoal());
@@ -92,9 +96,10 @@ public sealed partial class FerryGame
     static readonly string namesReward="경험치 +"+FerryQuests.NamesXp+"   ·   체력 물약 "+FerryQuests.NamesPotions+"개   ·   엽전 "+FerryQuests.NamesCoins+"개";
     void DrawNames(StoryCanvas s)
     {
+        if(FourthName && pageTime<1.26f)return;
         var line=nameLines[verse];
         s.Round(new Rect(395,20,490,50),12,inkBlue);
-        s.Text(640,45,22,NameMemory?"열두 해 전   ·   저승 마을":"제3장   ·   이름 없는 마을     "+(verse+1)+" / "+nameLines.Length,amber,true,true);
+        s.Text(640,45,22,NameMemory?"회상   ·   열두 해 전":FourthName?"네 번째 이름패":"제3장   ·   이름 없는 마을     "+(verse+1)+" / "+nameLines.Length,amber,true,true);
         s.Round(new Rect(87,438,1106,230),22,inkBlue);
         s.Text(126,474,23,line.who,amber,false,true);
         s.Text(126,514,23,line.a,paper);

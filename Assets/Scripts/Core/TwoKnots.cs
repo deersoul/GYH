@@ -51,7 +51,7 @@ namespace GYH
                 material=Fabric.Plain;
                 Tube(start,wrist,.154f,.078f,0x27283f,20);
                 Oval(start,.162f,.166f,.161f,0x21233a,18,10);
-                Tube(wrist*.89f,wrist,.092f,.086f,0x9b6541,16);
+                Tube(wrist*.89f,wrist,.092f,.086f,0x9b6541,20);
                 V hand=wrist+new V(-s*.033f,0,.054f);
                 material=Fabric.Skin;
                 Tube(wrist*.91f,hand,.044f,.037f,0xdba086,19);

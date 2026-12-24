@@ -12,17 +12,17 @@ public sealed partial class FerryGame
     const int KnotVerse=8,RollVerse=3;
     static readonly Speech[] answerOffer={
         new Speech("서율","소하야! 어떻게 됐어? 그날 널 본 사람은 찾았어?"),
-        new Speech(HeroName,"주모님이 저를 업고 집까지 데려다주셨대요.","여기, 그날 장부랑 주모님이 써 주신 증언서예요."),
+        new Speech(HeroName,"주모님이 저를 업고 주막까지 데려가셨대요.","여기, 그날 장부랑 주모님이 써 주신 증언서예요."),
         new Speech("서율","죽 두 그릇… 윤소하, 일곱 살. 날짜도 맞네.","직접 보신 분의 손도장까지 찍혀 있으니 이거면 돼."),
         new Speech(HeroName,"그럼 이제 아버지를 풀어 드릴 수 있는 거죠?"),
         new Speech("서율","그래. 많이 기다리셨겠다. 너도, 네 아버지도.","재판소로 가자. 판결대에 증언서를 올리면 돼.")};
     static readonly Speech[] answerSubmit={
         new Speech(HeroName,"여기 두면 되나요? 주모님이 적어 주신 제 이름이 빛나요."),
-        new Speech("서율","장부에 적힌 이름이 판결문에 옮겨졌어. 이제 네가 돌아온 기록이 남을 거야."),
+        new Speech("서율","날짜가 맞아. 네가 유천역에 갇혔다던 바로 그날 밤, 넌 주막에 있었어.","봐. 네 귀환 기록이 되살아나고 있어."),
         new Speech("서율","잠깐, 바닥 좀 봐. 저 사슬 세 가닥이 유천역까지 이어져 있어.","등불로 하나씩 풀자. 봉인이 풀릴 때마다 옥졸귀가 깨어날 거야.")};
     static readonly Speech[] answerWrit={
         new Speech(HeroName,"마지막 사슬까지 다 풀었어요. 판결문 아래에 새 글씨가 보여요."),
-        new Speech("서율","윤소하, 이승 귀환 확인. 유천역에 내린 형벌의 집행을 마친다.","소하야, 끝났어. 이제 아버지를 모셔 와도 돼."),
+        new Speech("서율","고발은 거짓으로 밝혀졌다. 이미 형기를 마쳤으므로 즉시 석방한다.","소하야, 끝났어. 이제 아버지를 모셔 와도 돼."),
         new Speech("서율","여기 석방 문서야. 저 거울에 유천역이 보이지?","문서를 들고 거울 앞으로 가 봐. 네가 직접 전해 드려.")};
     static readonly Speech[] answerMirror={
         new Speech(HeroName,"저기… 아버지가 보여요. 아버지, 지금 갈게요!")};
@@ -31,7 +31,7 @@ public sealed partial class FerryGame
         new Speech("소하의 아버지","소하야… 네가 여길 어떻게…","잠깐, 내 손목에 있던 사슬이…"),
         new Speech(HeroName,"이제 됐어요. 더는 여기 묶여 계시지 않아도 돼요.","아버지, 저를 살려 주셔서 고마워요."),
         new Speech("소하의 아버지","우리 딸이… 참 많이 컸구나."),
-        new Speech(HeroName,"아버지, 그때 물어보셨죠? 그날 저녁은 먹었느냐고."),
+        new Speech(HeroName,"아버지, 판결문 뒤에 쓰신 글을 봤어요. 그날 제가 저녁도 못 먹고 갔다고…"),
         new Speech(HeroName,"저… 밥 잘 먹었어요.","주모님이 따뜻한 죽을 끓여 주셨어요. 한 그릇 다 비웠어요."),
         new Speech(HeroName,"한 그릇은 아버지 드리려고 남겨 뒀는데…","다음엔 같이 먹어요. 주모님이 두 그릇 다 따뜻할 때 오시래요."),
         new Speech("소하의 아버지","……다 먹었구나. 아비는 그게 그렇게 궁금했단다.","그래, 소하야. 이번엔 같이 먹자."),

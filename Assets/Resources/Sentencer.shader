@@ -153,6 +153,13 @@ Shader "GYH/Sentencer"
                 rgb+=ghost*(.4*pulse*exp(-d*18)+.11*_Rite.x*rim);
                 rgb+=(cold*edge*.46+float3(.47,.205,.071)*lit)*rim;
                 if(finish==8)rgb=ghost*(1.04+.81*pulse)+.24;
+                if(_Wrath>0 && (finish==4 || finish==0))
+                {
+                    float2 q=p.xy*float2(15,8);
+                    float fault=abs(frac(q.x+.41*sin(q.y*2)+.15*sin(q.y*7)+.054*sin(q.y*19))-.5);
+                    float open=saturate(1-abs(p.y-1.14)*2.25)*saturate(1.5-abs(p.x)*2.1);
+                    rgb+=_Wrath*open*float3(1,.24,.035)*pulse*(exp2(-fault*26)+.18*exp2(-fault*6));
+                }
                 rgb+=float3(1,.31,.12)*saturate(_Rite.z*6)*.34;
                 return fixed4(rgb,1);
             }

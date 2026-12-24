@@ -254,9 +254,9 @@ namespace GYH
         }
     }
 
-    public sealed class TribunalArt : Shapes
+    public sealed partial class TribunalArt : Shapes
     {
-        public enum Part { Gate,Seal,Scroll,Jailer,Chain,Spikes }
+        public enum Part { Gate,Seal,Scroll,Jailer,Chain,Spikes,Gallery,Lights,Copy,Original,Bind }
         public TribunalArt(Part part)
         {
             switch(part)
@@ -325,6 +325,11 @@ namespace GYH
                     }
                     break;
                 case Part.Jailer:Jailer();break;
+                case Part.Gallery:TribunalGallery();break;
+                case Part.Lights:CourtLights();break;
+                case Part.Copy:Decree(false);break;
+                case Part.Original:Decree(true);break;
+                case Part.Bind:ChainBind();break;
             }
         }
         void Link(V o,V x,V y,float a,float b,float r,int color,int segments=10)

@@ -15,7 +15,7 @@ Shader "GYH/GuideSkin"
             sampler2D _Portrait;
             float3 _Lantern, _HeadOrigin, _Front, _Up;
             float3 _Collar, _CollarUp, _CollarFront;
-            float _Father, _Resident, _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _Child, _Elder;
+            float _YoungSoha, _Father, _Resident, _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _SpiritBrightness, _Child, _Elder;
             float2 _Gaze;
             // Three batches of 32 tapered fibres with 28 contact planes each.
             float4 _Locks0[896], _Locks1[896], _Locks2[896];
@@ -124,6 +124,14 @@ Shader "GYH/GuideSkin"
                         m.y+=jaw*(2+_Child);
                         m.y+=eye*(m.y*0.29-1.67);
                         m.z-=tip*(1+_Child);
+                        if(_YoungSoha>.5)
+                        {
+                            m.y+=jaw*2.6;
+                            m.y+=eye*(.075*m.y+.05*(a-32)+.9);
+                            m.x+=sign(m.x)*.034*(a-32)*eye;
+                            m.x*=1-.04*jaw;
+                            m.z+=front*2.4*exp(-sq((a-43)/24)-sq((m.y+26)/18));
+                        }
                     }
                     p=m*.001;
                 }
@@ -156,7 +164,7 @@ Shader "GYH/GuideSkin"
                 }
                 o.world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 o.normal=UnityObjectToWorldNormal(n);
-                if(i.uv.z==0 && p.y<-.063 && _Hostess<.5)
+                if(i.uv.z==0 && p.y<-.063 && (_Hostess<.5 || _YoungSoha>.5))
                 {
                     // Dual attachment: anchor the lower loops at the jacket, preserving the jaw.
                     float throat=smoothstep(-.03,.052,p.z);
@@ -165,6 +173,11 @@ Shader "GYH/GuideSkin"
                         w*=1-smoothstep(.014,.057,p.z)*(1-smoothstep(.11,.157,-p.y));
                     float3 right=cross(_CollarUp,_CollarFront);
                     float3 rest=_Collar+right*p.x+_CollarUp*(p.y+.168)+_CollarFront*(p.z+.016);
+                    if(_YoungSoha>.5)
+                    {
+                        w=smoothstep(.074+.023*throat,.146,-p.y)*(1-smoothstep(.032,.061,p.z));
+                        rest=_Collar+right*p.x*1.19+_CollarUp*((p.y+.165)*1.17)+_CollarFront*(p.z+.017)*1.12;
+                    }
                     o.world=lerp(o.world,rest,w);
                     o.normal=normalize(lerp(o.normal,right*n.x+_CollarUp*n.y+_CollarFront*n.z,w));
                 }
@@ -341,6 +354,7 @@ Shader "GYH/GuideSkin"
                 if(kind==1) return white;
                 float2 q=(uv-.5)*(_Hostess<.5?2.09:2.27);
                 if(_Father>.01)q*=1.1;
+                if(_YoungSoha>.5)q*=.938;
                 q.x*=sign(local.x);
                 q.y+=.057;
                 float r=length(q);
@@ -382,6 +396,7 @@ Shader "GYH/GuideSkin"
                     if(kind==0)
                     {
                         float3 skin=paintedSkin(uv,local,rim,sky,warm);
+                        if(_YoungSoha>.5)skin*=.76+.24*smoothstep(-128,-85,local.y);
                         if(_Father>.01)return float4(fatherSkin(skin,uv,local,n,view),1);
                         if(_Elder>.5)
                         {
@@ -548,6 +563,7 @@ Shader "GYH/GuideSkin"
             }
             float4 frag(Data i):SV_Target
             {
+                if(_YoungSoha>.5 && i.uv.z==10) discard;
                 float4 c=portrait(i);
                 if(_Spirit>0)
                 {
@@ -561,8 +577,9 @@ Shader "GYH/GuideSkin"
                     if(k==2 || k==9)tint+=float3(.02,.33,.36)*(1-lum);
                     if(k==8)tint+=float3(.28,.044,.09);
                     if(k==10 && i.uv.x>1.5)tint=lerp(float3(.22,.32,.38),float3(1.65,1.26,.67),lum);
-                    clip(_Spirit-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715)))));
-                    c.rgb=tint;
+                    if(_Spirit<1)
+                        clip(_Spirit-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715)))));
+                    c.rgb=tint*_SpiritBrightness;
                 }
                 return c;
             }

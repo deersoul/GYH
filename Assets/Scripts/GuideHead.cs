@@ -134,14 +134,36 @@ sealed class GuideHead : MonoBehaviour
             id==2?new Vector3(1.16f,1.22f,1.2f):Vector3.one*1.22f;
         return face;
     }
-    public void PoseChild(float t,bool talking,float grief=0,Quaternion? pose=null)
+    bool youngSoha;
+    public void YoungSoha()
+    {
+        youngSoha=true;
+        transform.localScale=new Vector3(1.27f,1.17f,1.22f);
+        material.SetFloat("_YoungSoha",1);
+    }
+    public void PoseChild(float t,bool talking,float grief=0,Quaternion? pose=null,float eyesClosed=0)
     {
         float voice=talking?Mathf.Abs(Mathf.Sin(t*10)):0;
-        float lid=Mathf.SmoothStep(1,0,Mathf.Abs(t%3.8f-2.2f)/.14f);
+        if(youngSoha)
+        {
+            voice*=.57f;
+            Transform body=transform.parent;
+            material.SetVector("_Collar",body.TransformPoint(new Vector3(0,.875f,0)));
+            material.SetVector("_CollarUp",body.up);
+            material.SetVector("_CollarFront",body.forward);
+            material.SetVector("_Gaze",new Vector4(.02f*Mathf.Sin(t*1.28f),.028f+.009f*Mathf.Sin(t*2),0,0));
+        }
+        float lid=Mathf.Max(eyesClosed,Mathf.SmoothStep(1,0,Mathf.Abs(t%3.8f-2.2f)/.14f));
         transform.localRotation=pose ?? Quaternion.Euler(-4+voice*3+grief*8,Mathf.Sin(t)*5,3*Mathf.Cos(t*1.65f));
+        if(youngSoha)
+        {
+            // Keep the upper lid clear of the pupil until the actual blink.
+            float cycle=Mathf.Repeat(t,4.71f);
+            lid=Mathf.Max(eyesClosed,Mathf.SmoothStep(1,0,Mathf.Abs(cycle-3.72f)/.096f));
+        }
         skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));
         skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*lid-1));
-        skin.SetBlendShapeWeight(smile,(talking?29:60)*(1-grief));
+        skin.SetBlendShapeWeight(smile,(youngSoha?22:talking?29:60)*(1-grief));
         skin.SetBlendShapeWeight(pain,grief*(talking?21:14));
         material.SetFloat("_Speech",voice);
         material.SetVector("_HeadOrigin",transform.position);
@@ -162,9 +184,10 @@ sealed class GuideHead : MonoBehaviour
         material.SetVector("_Front",transform.forward);
         material.SetVector("_Up",transform.up);
     }
-    public void Spirit(float fade)
+    public void Spirit(float fade,float brightness=1)
     {
         material.SetFloat("_Spirit",fade);
+        material.SetFloat("_SpiritBrightness",brightness);
     }
     public void PoseHost(float t,V visitor,bool talking,bool happy,InnkeeperBody body,float dt)
     {

@@ -14,15 +14,17 @@ Shader "GYH/Tribunal"
             #include "UnityCG.cginc"
             sampler2D _Atlas;
             float4 _Bearer;
+            float _Judgment;
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; };
             struct Data { float4 pos:SV_POSITION; float3 tint:COLOR; float3 world:TEXCOORD0; float3 uv:TEXCOORD1; };
             Data vert(App i)
             {
                 Data o;
                 float3 p=i.vertex.xyz;
+                if(i.uv.z==40)p.z+=i.uv.y*.035*sin(7*i.uv.y+p.x+_Time.y*2);
                 if(i.uv.z==8) p.z+=i.uv.y*i.uv.y*.094*sin(5*i.uv.x+p.x+_Time.y*1.65);
                 o.pos=UnityObjectToClipPos(float4(p,1));
-                o.world=p;
+                o.world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 o.uv=i.uv;
                 o.tint=i.color.rgb;
                 return o;
@@ -117,6 +119,10 @@ Shader "GYH/Tribunal"
                 stone*=1-.79*exp2(-d2(hero*float2(1.83,2.32)));
                 stone*=1-.64*exp2(-sq((x-9.48)*1.26)-sq(repeatDist((z+395)/4.72)*6.35));
                 stone*=1-.78*exp2(-sq((z+422)*1.67)-sq(x*.57));
+                float2 pool=float2(x-9.15,repeatDist((z+401.06)/4.72)*4.72);
+                float blue=exp2(-dot(pool,pool)*.68);
+                stone+=float3(.037,.24,.34)*blue;
+                stone+=gold*_Judgment*float3(.46,.086,.022)*(.75+.23*sin(5*radius-3*_Time.y));
                 return stone;
             }
             float3 screenPaper(float2 uv,float3 p)
@@ -128,6 +134,13 @@ Shader "GYH/Tribunal"
                 if(t.y>.346 || t.x>.32)grille=min(grille,repeatDist(6*q.x+10*q.y)*.81);
                 float lit=.33+.73*exp2(-4.7*d2(q+float2(.03,.09)));
                 float3 paper=lerp(float3(.84,.176,.032),float3(1.12,.678,.279),saturate(lit*1.61-.89));
+                // Passing souls behind the upper paper screens.
+                float id=floor((p.x+1.02)/2.04);
+                float seed=hash(float2(id,9));
+                float2 shade=float2(q.x-.245*sin(_Time.y*.29+7*id),q.y+.015+seed*.067);
+                float head=1-smoothstep(.079,.141,length(shade*float2(1,1.32)));
+                float shoulder=1-smoothstep(.13,.216,length((shade+float2(0,.252))*float2(1,.89)));
+                paper*=1-.72*max(head,shoulder)*step(6,p.y)*step(.39,seed);
                 float wood=smoothstep(.062,.142,grille)*smoothstep(.014,.048,.5-max(t.x,t.y));
                 return lerp(float3(.099,.051,.044),paper*(.54+.26*noise(p.xy*12)+.16*noise(p.xy*31))*lit,wood);
             }
@@ -148,7 +161,17 @@ Shader "GYH/Tribunal"
                 float3 cold=float3(.32,.87,1);
                 float fog=saturate((distance(_WorldSpaceCameraPos,p)-7)*.0094);
                 float grain=noise((p.xy+p.zy*.69)*19);
-                if(kind==1)rgb=paving(p,eye);
+                if(kind==40)
+                {
+                    float2 q=abs(uv-.5);
+                    float border=max(stripe(q.x-.43,.013,.008),stripe(q.y-.446,.009,.007));
+                    float seal=lotus((uv-.5)*float2(2.83,4.41),.021);
+                    float bars=step(.277,q.y)*step(q.y,.401)*step(q.x,.32)
+                        *step(.4,frac(uv.x*16))*step(.37,hash(floor(uv*float2(16,27))));
+                    rgb=lerp(rgb*(.8+.22*grain),float3(.37,.049,.025),saturate(seal+border+bars));
+                }
+                else if(kind==9)rgb=rgb*1.5;
+                else if(kind==1)rgb=paving(p,eye);
                 else if(kind==23)
                 {
                     float r=length(uv);
@@ -240,8 +263,12 @@ Shader "GYH/Tribunal"
                     rgb=rgb/(1+.55*max(0,rgb-.474));
                     rgb+=sun*(glow*.058)+cold*moon*.098;
                 }
+                float surge=_Judgment*(.8+.2*sin(t*3));
+                if(kind!=40 && kind!=9)
+                    rgb=lerp(rgb,rgb*float3(1.22,.55,.53)+float3(.21,.024,.005)*smoothstep(.51,.99,rgb.r),surge);
                 float mist=exp2(-abs(p.y-.16)*1.67)*smoothstep(6,22,distance(_WorldSpaceCameraPos,p));
-                return float4(lerp(rgb,float3(.082,.178,.247),fog*.75+mist*.43),1);
+                mist*=.77+.78*noise(p.xz*.51+t*.19);
+                return float4(lerp(rgb,lerp(float3(.082,.178,.247),float3(.27,.075,.082),surge),saturate(fog*.75+mist*.54)),1);
             }
             ENDCG
         }

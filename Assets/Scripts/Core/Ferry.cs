@@ -298,7 +298,7 @@ namespace GYH
         {
             material=Fabric.Wood;
             Oval(root,1.26f,.58f,1.5f,0x59616a);
-            bool riverside=root.z> -11 && root.z<11;
+            bool riverside=(root.z> -11 && root.z<11) || root.z< -340;
             V split=root+new V(.31f*sign,3.13f,.27f);
             Tube(root,split,.54f,.32f,0x513b34,10);
             for(int j=0;j<7;j++)
@@ -347,6 +347,22 @@ namespace GYH
         }
         void Reeds(V p)
         {
+            if(p.z< -340)
+            {
+                // Low arching sedges at the well rather than tall river reeds.
+                for(int i=0;i<18;i++)
+                {
+                    V d=Ring(i*2.4f),b=p+d*Rand(.045f,.29f);
+                    V w=V.Cross(d,Up)*Rand(.008f,.017f);
+                    float h=Rand(.18f,.55f);
+                    V m=b+Up*h*.82f+d*.072f;
+                    V tip=b+Up*h+d*(.21f+.092f*Cos(i));
+                    int color=i%4==0?0x95a55e:0x68845d;
+                    Patch(b-w,b+w,m+w*.62f,m-w*.62f,color,Fabric.Sedge,0,0,1,.64f);
+                    Patch(m-w*.62f,m+w*.62f,tip+w*.014f,tip-w*.014f,color,Fabric.Sedge,0,.64f,1,1);
+                }
+                return;
+            }
             material=Fabric.Leaf;
             for(int i=0;i<30;i++)
             {

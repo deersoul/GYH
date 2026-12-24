@@ -38,7 +38,7 @@ public sealed partial class FerryGame
             new MapSite("나루터",FerryQuests.Pier),new MapSite("투호장",Tuho.Center),
             new MapSite("주막",FerryQuests.Inn),new MapSite("수련장",Riverbank.PracticeSpot),
             new MapSite("갈대벌",Encounter.Lairs[1]),new MapSite("솔재마을",FerryQuests.Yeoni),
-            new MapSite("안개골 입구",MistVale.Gate),new MapSite("낚시터",Angling.Spot),new MapSite("깊은 갈대벌",Encounter.Lairs[14])},
+            new MapSite("안개골 입구",MistVale.Gate),new MapSite("낚시터",Angling.Spot),new MapSite("깊은 갈대벌",Encounter.Lairs[14]),new MapSite("야시장",NightMarket.Stall)},
             new[]{XZ(0,9),XZ(0,-17),XZ(-2,-28),XZ(0,-40),FerryQuests.Pass,XZ(1,-62),XZ(0,-74),MistVale.Gate},
             new[]{Tuho.Center,FerryQuests.Arrival,XZ(-1,-21),Riverbank.PracticeSpot},
             new[]{XZ(-18,-33),XZ(-2,-36),Encounter.Gate,XZ(38,-36),XZ(58,-40),XZ(73,-52),XZ(98,-69)},
@@ -94,7 +94,7 @@ public sealed partial class FerryGame
             new[]{DreamGarden.Memories[1],DreamGarden.Court,DreamGarden.Memories[2]})
     };
     static readonly Rect MapPaper=new Rect(76,106,772,552),MapClose=new Rect(1116,44,88,48);
-    Rect PlaceRow(int i)=>VisibleSites>8?new Rect(882,178+i*46,300,42):new Rect(882,181+i*51,300,46);
+    Rect PlaceRow(int i)=>VisibleSites>=10?new Rect(882,178+i*41,300,39):VisibleSites>8?new Rect(882,178+i*46,300,42):new Rect(882,181+i*51,300,46);
     Rect ChartButton(StoryCanvas s)
     {
         float x=(Screen.safeArea.xMin-s.x0)/s.scale+40;
@@ -345,7 +345,7 @@ public sealed partial class FerryGame
             s.Text(1166-s.TextWidth(16,distance),row.center.y,16,distance,focus?jade:muted);
             // Offset the name away from the centre path, keeping its anchor at the real site.
             int side=site.position.x<chart.center.x?-1:1;
-            if(inkRegion==Region.Bank)side=(j==0 || j==3 || j==4 || j==5)?1:-1;
+            if(inkRegion==Region.Bank)side=(j==0 || j==3 || j==4 || j==5 || j==9)?1:-1;
             if(inkRegion==Region.Vale)side=j==0 || j==2 || j==3?1:-1;
             if(inkRegion==Region.Beyond)side=j%2==0?-1:1;
             if(inkRegion==Region.Willow)side=j%2==0?1:-1;

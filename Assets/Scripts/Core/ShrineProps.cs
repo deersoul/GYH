@@ -2,7 +2,7 @@ namespace GYH
 {
     public sealed class ShrineProps : Shapes
     {
-        public enum Piece { Tracks,Boat,Fire,Older,Younger,Foot,Trousers,Cap,Yeoul,San,YeoulL,YeoulR,SanL,SanR }
+        public enum Piece { Tracks,Boat,Fire,Older,Younger,Foot,Trousers,Cap,Yeoul,San,YeoulL,YeoulR,SanL,SanR,Soha }
         public ShrineProps(Piece kind)
         {
             if(kind==Piece.Tracks)
@@ -46,6 +46,7 @@ namespace GYH
                 Tube(Up*.04f,Up*.225f,.038f,.048f,0xf8edda);
                 Oval(new V(0,.042f,.026f),.055f,.049f,.102f,0x391e29,12,6);
             }
+            else if(kind==Piece.Soha)Child(true,0,true);
             else if(kind==Piece.Older || kind==Piece.Younger)Child(kind==Piece.Older,0);
             else if(kind==Piece.Yeoul || kind==Piece.San)Child(kind==Piece.Yeoul,2);
             else Child(kind==Piece.YeoulL || kind==Piece.YeoulR,kind==Piece.YeoulL || kind==Piece.SanL?-1:1);
@@ -97,7 +98,7 @@ namespace GYH
             Oval(c+North*.005f,.014f,.014f,.004f,0x23aaa5,14,5);
             Oval(c+new V(-.004f,.005f,.009f),.003f,.003f,.002f,0xfff3c1);
         }
-        void Child(bool older,int part)
+        void Child(bool older,int part,bool soha=false)
         {
             int skirt=older?0xc32541:0x16326a, coat=older?0xffbd43:0x2393cc;
             // Other story scenes keep the combined costume. The pier uses separate sleeves.
@@ -138,7 +139,7 @@ namespace GYH
                 Tube(Up*.865f,Up*.934f,.15f,.06f,coat,22);
                 Tube(Up*.617f,Up*.685f,.157f,.158f,older?skirt:coat,22);
                 material=Fabric.Skin;
-                Tube(Up*.869f,Up*1.045f,.064f,.06f,0xf7b398,15);
+                if(!soha)Tube(Up*.869f,Up*1.045f,.064f,.06f,0xf7b398,15);
             }
             for(int s=-1;s<=1;s+=2)
             {

@@ -4,6 +4,7 @@ namespace GYH
     {
         void NamelessStreet()
         {
+            MoonStreet();
             material=Fabric.Granite;
             Box(new V(0,-.53f,-360),36,1,29,0x455564);
             for(int j=0;j<33;j++)
@@ -63,7 +64,7 @@ namespace GYH
             material=Fabric.Wood;
             for(int s=-1;s<=1;s+=2)Tube(well+North*s*.79f,well+North*s*.79f+Up*2,.059f,.059f,Timber);
             Tube(well+Up*2-North,well+Up*2+North,.081f,.083f,Timber);
-            Tube(well+Up*2,well+Up*.45f,.022f,.022f,Rope);
+            Tube(well+Up*2,well+Up*1.04f+Right*.79f,.017f,.017f,Rope);
             Willow(new V(-3.29f,0,-359.8f),1);
             for(int row=0;row<3;row++)
             {
@@ -98,6 +99,14 @@ namespace GYH
             }
             Tube(p+Up*.3f,p+Up*.55f,.019f,.019f,Timber);
             Tube(p-Up*.33f,p-Up*.64f,.024f,.048f,0x992627);
+            for(int j=0;j<8;j++)
+            {
+                V a=p+Ring(j*Pi/4)*.163f,b=p+Ring((j+1)*Pi/4)*.163f;
+                V tip=p+Ring((j+.5f)*Pi/4)*.245f-Up*.079f;
+                material=Fabric.Metal;
+                Tube(a-Up*.29f,tip,.009f,.006f,0xe9c57c,5);
+                Tube(b-Up*.29f,tip,.009f,.006f,0xe9c57c,5);
+            }
         }
     }
     public sealed class SoulTablet:Shapes

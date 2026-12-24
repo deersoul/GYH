@@ -86,6 +86,36 @@ namespace GYH
         public bool Jailers {get;private set;}
         public bool Sentencer {get;private set;}
         public bool Wrath {get{return Sentencer && Mobs[0].Hp<=SentencerHp/2;}}
+        public const float SentenceIntro=2.76f,SentenceBreak=3.14f,EdictLimit=10f;
+        public float EdictTime {get;private set;}
+        public float EdictBurst {get;private set;}
+        public int SealIndex {get;private set;}
+        public bool Forgery {get{return EdictTime>0;}}
+        public static V DecreeAt(int i){return Tribunal.Arena+new V((i-1)*4.56f,0,i==1?3.69f:.4f);}
+        public V Original {get{return DecreeAt(SealIndex);}}
+        public bool OriginalLit {get{return Forgery && Reveals(Original);}}
+        public bool CanBreakSeal {get{return OriginalLit && (Original-Player.Position).Length<=3.45f;}}
+        void BreakSentence(Drowned m)
+        {
+            // A projectile or a burn may cross half health during a wind-up.
+            m.Hp=SentencerHp/2;
+            m.Warning=m.Splash=m.Flash=Slow=0;
+            m.Position=Tribunal.Arena-new V(0,0,2.15f);
+            m.Ready=.76f;
+            SealIndex=(Waves+Casts+Rolls)%3;
+            BossFilm=SentenceBreak;
+            EdictTime=EdictLimit;
+            LightLantern(false);
+            queuedCharm=false;
+            for(int i=0;i<Charms.Length;i++)Charms[i].Live=false;
+        }
+        void ReleaseEdict(bool broken)
+        {
+            EdictTime=0;
+            EdictBurst=broken?1.46f:0;
+            Mobs[0].Ready=broken?1.64f:.86f;
+            if(!broken)ReceiveStrike(76);
+        }
         public static Encounter TribunalFight(FerryQuests q,int hp,bool duel)
         {
             if(!q.VerdictOpen || !q.InBeyond || q.Verdict==VerdictStep.Offer ||
@@ -104,6 +134,7 @@ namespace GYH
             f.LightLantern(!f.Player.ArchiveShut);
             if(duel)
             {
+                f.BossFilm=SentenceIntro;
                 f.Mobs=new Drowned[1];
                 f.Wake(0,Tribunal.Arena-new V(0,0,1.8f),SentencerHp);
                 f.Mobs[0].Temperament=Temper.Chase;
@@ -127,13 +158,32 @@ namespace GYH
             Drowned m=Mobs[0];
             if(m.Hp==0)return;
             m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
+            Slow=Cool(Slow,dt);
+            EdictBurst=Cool(EdictBurst,dt);
+            if(Forgery)
+            {
+                if(EdictTime<=dt)ReleaseEdict(false);
+                else EdictTime-=dt;
+                return;
+            }
             if(m.Warning>0)
             {
                 m.Warning=Cool(m.Warning,dt);
-                if(m.Warning>0)return;
-                m.Splash=.39f;m.Ready=Wrath?.67f:1f;
+                Slow=Cool(Slow,dt);
+            EdictBurst=Cool(EdictBurst,dt);
+            if(Forgery)
+            {
+                if(EdictTime<=dt)ReleaseEdict(false);
+                else EdictTime-=dt;
+                return;
+            }
+            if(m.Warning>0)return;
+                m.Splash=.39f;m.Ready=Wrath?(Chains?.42f:.79f):1f;
                 if(Chains?InChains(Player.Position):(Player.Position-m.Strike).Length<=StrikeRadius)
-                    ReceiveStrike(Chains?56:49);
+                {
+                    if(Chains && !Player.Evading)Slow=1.56f;
+                    ReceiveStrike((Chains?56:49)+(Wrath?7:0));
+                }
                 Waves++;
                 return;
             }
@@ -144,7 +194,7 @@ namespace GYH
                 if(m.Splash<=0 && d.Length>2.2f)m.Position+=d.Unit*(dt*3.24f);
                 return;
             }
-            Chains=Waves%2==0;
+            Chains=Wrath?Waves%3!=2:Waves%2==0;
             ChainOrigin=m.Position;
             ChainAxis=d.Length<.02f?new V(0,0,1):d.Unit;
             m.Strike=Player.Position;

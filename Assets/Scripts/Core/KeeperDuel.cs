@@ -11,7 +11,7 @@ namespace GYH
         public bool CastingSurf {get;private set;}
         public V OarAxis {get;private set;}
         public float BossFilm {get;private set;}
-        public float BossCutLength {get{return Gatekeeper?(BrokenVow?VowCut:GateIntro):General?(Dismounted?DismountCut:GeneralIntro):Trial?(LastInk?InkCut:WardenIntro):Surge?(Storm?Cloudburst:SurgeIntro):EchoFight?(ShrineDark?LampsOut:EchoIntro):Tiger?(Enraged?TigerRoar:TigerIntro):HighTide?FloodBreak:KeeperIntro;}}
+        public float BossCutLength {get{return Sentencer?(Wrath?SentenceBreak:SentenceIntro):Oblivion?(Unmasked?MaskCut:ShadeIntro):Gatekeeper?(BrokenVow?VowCut:GateIntro):General?(Dismounted?DismountCut:GeneralIntro):Trial?(LastInk?InkCut:WardenIntro):Surge?(Storm?Cloudburst:SurgeIntro):EchoFight?(ShrineDark?LampsOut:EchoIntro):Tiger?(Enraged?TigerRoar:TigerIntro):HighTide?FloodBreak:KeeperIntro;}}
         public float FilmAge {get{return BossCutLength-BossFilm;}}
         public float KeeperTime {get{return Time+(HighTide?KeeperIntro:0)+FilmAge;}}
         public int Surges {get{return HighTide?3:2;}}

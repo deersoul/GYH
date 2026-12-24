@@ -19,7 +19,19 @@ internal sealed partial class RiverFigure
         for(int s=-1;s<=1;s+=2)
         {
             nod=MaskPart;
+            // Distinct pivots let the two porcelain shells peel away from the face.
+            nod=s==1?7:8;
             Porcelain(s);
+            nod=9;
+            Surface(23,34,Finish.Skin,0x282137,(u,t)=>{
+                P shell=Husk(s,u,t);
+                return new P(shell.x*.88f,shell.y,.042f+shell.z*.764f);
+            });
+            P eye=new P(s*.071f,1.619f,.278f);
+            Lock(eye-X*(s*.049f)-Y*.016f,eye,eye+X*(s*.019f)+Y*.012f,
+                eye+X*(s*.061f)+Y*.034f,.012f,0xef5927);
+            Ellipse(eye,.009f,.022f,.007f,0xffb458,Finish.Ember,9);
+            nod=MaskPart;
             CrownAntler(s);
             nod=HairPart;
             FuneralLocks(s);

@@ -53,6 +53,7 @@ namespace GYH
             if(Math.Abs(p.z-FerryQuests.Pass.z)<.76f && Math.Abs(Math.Abs(p.x)-2.14f)<.69f)return true;
             if(Math.Abs(p.z-FerryQuests.BlueShrine.z)<1.38f &&
                Math.Abs(Math.Abs(p.x)-FerryQuests.BlueShrine.x)<1.82f)return true;
+            if(Math.Abs(p.x-NightMarket.Stall.x)<2.27f && Math.Abs(p.z-NightMarket.Stall.z)<1.11f)return true;
             if(Math.Abs(p.x-Tuho.Center.x)<2.26f && Math.Abs(p.z-Tuho.Center.z)<.71f)return true;
             foreach(V dummy in Dummies)if(Dist2(p,dummy)<.46f)return true;
             foreach(V h in Houses)
@@ -77,7 +78,9 @@ namespace GYH
         public static float CameraPitch(V origin,V behind)
         {
             // Lift the orbit as it crosses a roof or passes through a pine.
-            float pitch=0;
+            V stall=NightMarket.Stall-origin;
+            V gap=stall-behind*Movement.Clamp(V.Dot(stall,behind)/V.Dot(behind,behind),0,1);
+            float pitch=Movement.Clamp(1-Math.Max(Math.Abs(gap.x)-2.06f,Math.Abs(gap.z)-1.14f)/1.15f,0,1)*1.07f;
             foreach(V h in Houses)
             {
                 V centre=h+new V(h.x<0?-2:2,0,0);

@@ -13,7 +13,9 @@ public sealed partial class FerryGame
                     reading==LedgerStep.Shard?1-Mathf.SmoothStep(0,1,pageTime/2.2f):0;
                 return new Vector3(0,1,water);
             }
-            if(KnotMemory || Recalling || RememberWharf || RememberSupper || (Remembering && quests.AtRecollection))return new Vector3(0,1,0);
+            if(Remembering && quests.AtRecollection && !BackAtGate)
+                return new Vector3(0,.78f,memoryScene==ForgottenStep.Well && verse==1?.78f:0);
+            if(KnotMemory || Recalling || RememberWharf || RememberSupper)return new Vector3(0,1,0);
             return fight!=null && fight.LastInk && !fight.Finished?
                 new Vector3(fight.BossFilm>0?Mathf.SmoothStep(0,1,fight.FilmAge*1.8f):1,0,0):Vector3.zero;
         }

@@ -12,7 +12,7 @@ Shader "GYH/Oblivion"
             #pragma fragment frag
             #include "UnityCG.cginc"
             float4 _Rite; // windup, downward stroke, hit flash, clock
-            float _Veil;
+            float _Veil, _Fracture;
             struct App { float4 p:POSITION; float3 n:NORMAL; float4 uv:TEXCOORD0; fixed4 tint:COLOR; };
             struct Data {
                 float4 pos:SV_POSITION;
@@ -35,7 +35,14 @@ Shader "GYH/Oblivion"
                 float t=_Rite.w;
                 float part=i.uv.w;
                 float side=sign(p.x);
-                if(part==1 || part==6)
+                if(part==7 || part==8)
+                {
+                    float s=part==7?1:-1;
+                    p.xy=rotate2(p.xy-float2(0,1.6),s*.59*_Fracture)+float2(0,1.6);
+                    i.n.xy=rotate2(i.n.xy,s*.59*_Fracture);
+                    p+=float3(s*.405,.126+.04*sin(t*2+s),-.112)*_Fracture;
+                }
+                if(part==1 || part==6 || part>=7)
                 {
                     float turn=.10*sin(t*1.11)-.075*_Rite.x;
                     float tilt=.021+.041*sin(t*1.53)+.11*_Rite.x-.14*_Rite.y;
@@ -125,7 +132,7 @@ Shader "GYH/Oblivion"
                 float spec=saturate(dot(n,normalize(lamp+v)));
                 float fleck=noiseAt(floor((p.xy+.37*p.z)*452))-.5;
                 float pulse=.88+.12*sin(_Rite.w*4.5)+.67*_Rite.x+.48*_Veil;
-                float3 spirit=float3(.051,.89,.96);
+                float3 spirit=lerp(float3(.051,.89,.96),float3(1,.13,.037),_Fracture);
                 float3 cold=float3(.26,.69,.93);
                 float3 amber=float3(1,.71,.38);
                 float3 light=float3(.39,.43,.58)+diffuse*float3(.74,.59,.47)+cold*cool*.72;
@@ -195,6 +202,31 @@ Shader "GYH/Oblivion"
                     rgb+=cold*(.15+.59*_Veil+.16*_Rite.x)*rim;
                     if(i.uv.w==3 || i.uv.w==6)
                         rgb+=spirit*(.13+.39*rim)*pow(saturate(.91-p.y),3)*pulse;
+                }
+                if(i.uv.w==9)
+                {
+                    if(_Fracture<.02)discard;
+                    if(k==1)
+                    {
+                        float3 fire=float3(1,.136,.009);
+                        float scar=exp(-190*abs(abs(p.x)-.08+.012*sin(71*p.y)))*smoothstep(1.41,1.58,p.y);
+                        rgb=porcelain(p,uv.x,uv.y,float3(.15,.099,.143)*diffuse+.19*cool*cold,fire,1.6);
+                        rgb+=fire*scar*.63+rim*float3(.44,.04,.013)+pow(spec,22)*.14;
+                    }
+                    else rgb=float3(1,.32,.043)*(1.21+.22*sin(_Rite.w*5));
+                }
+                if(_Fracture>.001)
+                {
+                    if(i.uv.w==1 && k==2)
+                    {
+                        float2 face=p.xy-float2(0,1.59);
+                        float tear=exp(-90*abs(face.x+.009*sin(face.y*67)));
+                        rgb=float3(.015,.006,.019)+float3(.92,.09,.02)*(rim*.51+tear);
+                    }
+                    if(i.uv.w==7 || i.uv.w==8)
+                        rgb=lerp(rgb,rgb*float3(.59,.29,.28)+rim*float3(.74,.16,.035),_Fracture);
+                    if(k==8)rgb=lerp(rgb,float3(1,.2,.026)*pulse,_Fracture);
+                    rgb+=float3(.64,.057,.012)*_Fracture*rim;
                 }
                 return fixed4(rgb+_Rite.z*float3(.54,.39,.31),1);
             }
