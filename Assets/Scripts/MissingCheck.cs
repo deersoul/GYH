@@ -8,7 +8,7 @@ public sealed partial class FerryGame
         string key=BookKey+".Missing."+System.Guid.NewGuid().ToString("N");
         try
         {
-            EnterVale(false,true);
+            EnterVale(false,true);arrivalFade=0;
             motor.Position=MistVale.Elder+new V(0,0,1.48f);
             fight.LightLantern(true);
             RefreshHero();Interact();
@@ -47,10 +47,17 @@ public sealed partial class FerryGame
             {
                 motor.Position=Hollow.Trail[i-1];
                 AimMissing();RefreshHero();
+                if(i==3)
+                {
+                    for(int j=0;j<16;j++)fight.Tick(.05f,0,0,false,false,false);
+                    RefreshHero();
+                    if(!memories[0].gameObject.activeInHierarchy || !passingRider.root.gameObject.activeInHierarchy)
+                    {MissingError("memories");yield break;}
+                }
                 if(i==3 || i==6){yield return end;CaptureScene("missing-track"+i);}
                 motor.Position=Hollow.Trail[i];
                 fight.LightLantern(false);RefreshHero();
-                if(quests.FollowHooves(fight) || hoofPath[i-1].gameObject.activeSelf){MissingError("dark");yield break;}
+                if(quests.FollowHooves(fight) || hoofPath[i-1].gameObject.activeSelf || memories[0].gameObject.activeSelf || passingRider.root.gameObject.activeSelf){MissingError("dark");yield break;}
                 fight.LightLantern(true);
                 if(!quests.FollowHooves(fight)){MissingError("track "+i);yield break;}
                 SaveBook();
@@ -83,8 +90,8 @@ public sealed partial class FerryGame
                 if(!MissingTalk || (id<3 && resident!=id)){MissingError("visit "+id);yield break;}
                 while(MissingTalk)
                 {
-                    if((verse==0 && id!=0 && id!=2) || (verse==4 && id==3))
-                    {pageTime=1.9f;yield return end;CaptureScene("missing-"+conversation+"-"+verse);}
+                    if((verse==0 && id!=0 && id!=2) || (verse==4 && id==3) || (conversation==MissingStep.Report && verse==1))
+                    {pageTime=1.9f;SyncVale();MissingCamera();yield return end;CaptureScene("missing-"+conversation+"-"+verse);}
                     ConfirmMissing();
                 }
                 StoreBook(key,quests);quests=LoadBook(key);

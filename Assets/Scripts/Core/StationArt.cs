@@ -9,7 +9,7 @@ namespace GYH
             for(int i=0;i<64;i++)
             {
                 V a=center+Ring(i*Pi/32)*42,b=center+Ring((i+1)*Pi/32)*42;
-                Patch(a-Up*4,b-Up*4,b+Up*30,a+Up*30,0x16243a,Fabric.Shore,i/20f,0,(i+1)/20f,1);
+                Patch(a-Up*4,b-Up*4,b+Up*30,a+Up*30,0x16243a,Fabric.Shore,i/20f,.667f,(i+1)/20f,.995f);
                 material=Fabric.Granite;
                 Oval(center+Ring(i*Pi/32)*35,7,Rand(5,14),7,0x273249,8,5);
             }
@@ -53,7 +53,7 @@ namespace GYH
 
     public sealed class StationArt : Shapes
     {
-        public enum Piece { Post, Seal, Gate, Guard, Mount, Thigh, Shin, Rider, Blade, Robe, Hat, Chains, Torch, Tying, Standing }
+        public enum Piece { Post, Seal, Gate, Guard, Mount, Thigh, Shin, Rider, Blade, Robe, Hat, Chains, Torch, Tying, Standing, Commander, Leg, Bow, Mane, KnotBody }
         const int Iron=0x283144,Edge=0xb98848,Silk=0x171427,Red=0x882138;
         public StationArt(Piece kind)
         {
@@ -73,6 +73,29 @@ namespace GYH
                     Oval(Up*.23f,.118f,.222f,.121f,0x3ad5ff,12,5);
                     Tube(Up*.31f,Up*.62f+Right*.105f,.095f,.004f,0x5de7fe);break;
                 case Piece.Mount:Horse();break;
+                case Piece.Mane:HorseHead();break;
+                case Piece.Commander:Warrior(true,true);break;
+                case Piece.Leg:
+                    Tube(new V(),Up*(-.45f)+North*.073f,.169f,.128f,Silk,14);
+                    for(int n=0;n<4;n++)
+                    {
+                        V a=Up*(-.16f-.063f*n)+North*.05f;
+                        Tube(a,a-Up*.071f,.189f,.201f,n%2==0?Iron:0x3c3340,14);
+                        Tube(a-Up*.06f,a-Up*.075f,.204f,.203f,Edge,14);
+                    }
+                    Oval(new V(0,-.455f,.076f),.148f,.126f,.151f,Iron,16,8);
+                    Tube(Up*(-.46f)+North*.076f,Up*(-.858f),.124f,.084f,0x271c23,14);
+                    for(int n=0;n<3;n++)Tube(new V(0,-.59f-.08f*n,.05f-.015f*n),new V(0,-.62f-.08f*n,.046f-.015f*n),.128f,.125f,Edge,14);
+                    Oval(Up*(-.902f)+North*.063f,.126f,.096f,.221f,0x241925,16,8);
+                    break;
+                case Piece.Bow:
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        V a=new V(),b=new V(0,side*.32f,.13f),c=new V(0,side*.62f,-.061f),d=new V(0,side*.81f,-.03f);
+                        Tube(a,b,.037f,.032f,Red);Tube(b,c,.033f,.026f,Edge);Tube(c,d,.027f,.01f,Iron);
+                        Tube(d,new V(.021f,0,-.29f),.006f,.006f,0xffdfad);
+                    }
+                    break;
                 case Piece.Thigh:
                     Oval(new V(),.167f,.268f,.223f,0x252535,16,9);
                     Tube(new V(),new V(0,-.58f,-.09f),.152f,.083f,0x252536,14);
@@ -89,6 +112,7 @@ namespace GYH
                 case Piece.Rider:Warrior(true);break;
                 case Piece.Blade:Blade();break;
                 case Piece.Robe:Robe(false);break;
+                case Piece.KnotBody:Robe(true,true);break;
                 case Piece.Tying:
                 case Piece.Standing:
                     Robe(kind==Piece.Tying);
@@ -149,24 +173,25 @@ namespace GYH
         }
         void Horse()
         {
-            // A spectral warhorse. The empty gorget burns where its head should be.
-            Oval(Up*1.354f,.468f,.542f,1.22f,0x252432,26,14);
-            Oval(Up*1.32f+North*.773f,.457f,.571f,.55f,0x262333,20,12);
-            Oval(Up*1.43f-North*.718f,.495f,.513f,.57f,0x272533,20,12);
-            V baseNeck=Up*1.51f+North*.74f;
-            for(int j=0;j<6;j++)
+            Oval(Up*1.354f,.468f,.542f,1.22f,0x171827,26,14);
+            Oval(Up*1.32f+North*.773f,.457f,.571f,.55f,0x201d2a,20,12);
+            Oval(Up*1.43f-North*.718f,.495f,.513f,.57f,0x201e2a,20,12);
+            V shoulder=Up*1.43f+North*.77f;
+            Tube(shoulder,shoulder+Up*.77f+North*.41f,.423f,.236f,0x222030,26);
+            for(int i=0;i<5;i++)
             {
-                V p=baseNeck+new V(0,j*.093f,j*.069f);
-                Tube(p,p+new V(0,.128f,.09f),.44f-j*.03f,.412f-j*.03f,Iron,24);
-                Tube(p,p+new V(0,.024f,.016f),.45f-j*.03f,.449f-j*.03f,Edge,24);
+                V a=shoulder+Up*(.11f*i)+North*(.063f*i);
+                float r=.447f-.027f*i;
+                Tube(a,a+Up*.136f+North*.074f,r,r-.025f,Iron,20);
+                Tube(a,a+Up*.021f+North*.012f,r+.009f,r+.01f,Edge,20);
             }
-            material=Fabric.Flame;
-            for(int i=0;i<9;i++)
+            for(int i=0;i<19;i++)
             {
-                V p=baseNeck+Up*.573f+North*.41f+Ring(i*2.4f)*.14f;
-                Tube(p,p+Up*(.38f+.16f*Sin(i*4))+North*.09f,.098f,.004f,0xff532a,9);
+                V a=shoulder+Up*(.34f+i*.031f)+North*(i*.027f-.16f);
+                V b=a-North*(.26f+.09f*Sin(i))+Right*(.05f*Cos(i*5))+Up*.069f;
+                Tube(a,b,.056f,.073f,0x171523);
+                Tube(b,b-North*.261f-Up*(.27f+.125f*Cos(i*2)),.074f,.005f,i%4==0?0x484156:0x171626);
             }
-            material=Fabric.Plain;
             for(int i=0;i<11;i++)
             {
                 V a=Up*1.59f-North*1.19f+Right*(.074f*Sin(i));
@@ -184,9 +209,50 @@ namespace GYH
                 Oval(p+Right*(s*.041f)+Up*.17f,.016f,.033f,.036f,0xe7b666);
             }
         }
-        void Warrior(bool mounted)
+        // Profile rings from poll to muzzle, in a frame pitched down towards the bit.
+        void HorseHead()
         {
-            V seat=Up*(mounted?1.83f:.77f);
+            V axis=new V(0,-.68f,.733f), brow=new V(0,.733f,.68f);
+            float[] width={.104f,.206f,.236f,.192f,.151f,.139f,.156f,.151f,.092f,.01f};
+            float[] depth={.136f,.261f,.283f,.254f,.214f,.178f,.151f,.139f,.091f,.018f};
+            for(int k=1;k<width.Length;k++)
+            for(int i=0;i<24;i++)
+            {
+                float a=i*Pi/12,b=(i+1)*Pi/12;
+                V p=axis*((k-1)*.098f),q=axis*(k*.098f);
+                Quad(p+Right*(Cos(a)*width[k-1])+brow*(Sin(a)*depth[k-1]),
+                    p+Right*(Cos(b)*width[k-1])+brow*(Sin(b)*depth[k-1]),
+                    q+Right*(Cos(b)*width[k])+brow*(Sin(b)*depth[k]),
+                    q+Right*(Cos(a)*width[k])+brow*(Sin(a)*depth[k]),
+                    Tint(k>6?0x39323d:0x252434,.89f+.28f*Sin(a)));
+            }
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                V x=Right*sign;
+                V ear=x*.126f+Up*.094f;
+                Tube(ear,ear+Up*.26f+x*.071f-North*.067f,.074f,.008f,0x171522,13);
+                Tube(ear+North*.042f,ear+Up*.207f+x*.06f-North*.022f,.041f,.003f,0x79504c);
+                V eye=axis*.276f+x*.205f+brow*.087f;
+                Oval(eye,.033f,.052f,.082f,0x101018,12,7);
+                material=Fabric.Light;
+                Oval(eye+x*.022f,.021f,.023f,.056f,0xff5722,14,7);
+                material=Fabric.Plain;
+                Oval(axis*.721f+x*.125f+brow*.057f,.027f,.047f,.041f,0x0f0f18,12,7);
+                V cheek=axis*.206f+x*.238f;
+                V bit=axis*.665f+x*.157f-brow*.057f;
+                Tube(cheek,bit,.024f,.018f,0x93332c);
+                Tube(cheek,axis*.152f+brow*.288f,.027f,.031f,Edge);
+                Tube(bit,axis*.622f+brow*.16f,.022f,.023f,Edge);
+                Oval(cheek,.045f,.042f,.044f,Edge);
+                Oval(bit,.038f,.044f,.046f,Edge);
+                V rein=bit+x*.31f-Up*.174f-North*.665f;
+                Tube(bit,rein,.015f,.013f,Red);Tube(rein,x*.525f-North*.821f-Up*.036f,.013f,.016f,Red);
+            }
+            Tube(brow*.272f+axis*.165f,brow*.21f+axis*.463f,.062f,.008f,Edge,10);
+        }
+        void Warrior(bool mounted,bool onFoot=false)
+        {
+            V seat=Up*(onFoot?0:mounted?1.83f:.77f);
             material=Fabric.Plain;
             if(!mounted)Tube(Up*.118f,seat+Up*.24f,.4f,.27f,Silk,18);
             for(int i=0;i<7;i++)
@@ -214,10 +280,27 @@ namespace GYH
                 material=Fabric.Plain;
                 if(mounted)
                 {
-                    V knee=seat+x*.56f-Up*.35f+North*.32f;
-                    Tube(seat+x*.168f,knee,.191f,.142f,Silk);
-                    Tube(knee,knee-Up*.49f-North*.12f,.159f,.108f,Iron);
-                    Oval(knee-Up*.49f,.142f,.095f,.227f,0x18131a);
+                    if(!onFoot)
+                    {
+                        V knee=seat+x*.56f-Up*.35f+North*.32f;
+                        Tube(seat+x*.168f,knee,.191f,.142f,Silk);
+                        Tube(knee,knee-Up*.49f-North*.12f,.159f,.108f,Iron);
+                        Oval(knee-Up*.49f,.142f,.095f,.227f,0x18131a);
+                    }
+                    for(int row=0;row<5;row++)
+                    {
+                        V p=seat+x*(.143f+row*.033f)+North*(.316f-.008f*row)+Up*(.66f-.105f*row);
+                        Tube(p,p-Up*.052f+x*.033f,.021f,.012f,Edge);
+                        Oval(p,.024f,.021f,.022f,0xecc578);
+                    }
+                    Tube(seat+North*.347f+Up*.15f,seat+North*.356f+Up*.015f,.079f,.064f,Edge);
+                    for(int j=0;j<4;j++)
+                    {
+                        V p=seat+x*(.24f+j*.061f)+North*(-.17f+j*.059f);
+                        V b=p+x*.16f-Up*.54f-North*.22f;
+                        Quad(p,p+North*.078f,b+North*.122f,b,j%2==0?Red:0x4d2031);
+                        Tube(b,b+North*.122f,.013f,.013f,Edge);
+                    }
                     Tube(head+x*.19f,head+x*.45f+Up*.38f,.095f,.007f,Edge);
                 }
                 V arm=seat+x*.417f+Up*.786f,hand=seat+x*.545f+Up*.47f+North*.441f;
@@ -257,50 +340,141 @@ namespace GYH
                 Tube(u,v,.013f,.011f,0xffdf9c,6);
             }
         }
-        void Robe(bool tying)
+        void Robe(bool tying,bool separate=false)
         {
-            for(int i=0;i<56;i++)
+            material=Fabric.Silk;
+            // Rounded folds above the sash, compressed pleats around the knees.
+            for(int j=0;j<17;j++)
+            for(int i=0;i<80;i++)
             {
-                V d=Ring(i*Pi/28),e=Ring((i+1)*Pi/28);
-                V a=d*(.59f+.05f*Sin(i*5)),b=e*(.59f+.05f*Sin((i+1)*5));
-                Quad(a,b,Up*.75f+e*.174f,Up*.75f+d*.174f,i%3==0?0x222238:Silk);
-                Quad(a,b,b+Up*.018f,a+Up*.018f,Edge);
+                float a=i*Pi/40,b=(i+1)*Pi/40;
+                float v=j/17f,w=(j+1)/17f;
+                int ink=Tint(0x333350,.86f+.145f*Cos(a*12+.6f*v));
+                Quad(RobePoint(a,v),RobePoint(b,v),RobePoint(b,w),RobePoint(a,w),j==1?0x766045:ink);
             }
-            Tube(Up*.53f,Up*.971f,.197f,.236f,0x21243a,22);
-            Oval(Up*.943f,.33f,.113f,.203f,0x23263e,20,9);
-            Tube(Up*.57f,Up*.647f,.224f,.213f,0x82312c,22);
+            material=Fabric.Plain;
+            Tube(Up*.557f,Up*.638f,.242f,.237f,0x6b2634,40);
+            Tube(Up*.575f,Up*.582f,.244f,.244f,0xb38556,40);
+            Tube(Up*.627f,Up*.633f,.241f,.241f,0xb38556,40);
+            Oval(Up*.601f+North*.243f,.041f,.04f,.015f,Edge,20,8);
+            Oval(Up*.601f+North*.255f,.03f,.029f,.014f,0x307577,20,8);
+            // Flared shoulder and overlapping cloth panels around the collar.
+            material=Fabric.Silk;
+            Oval(Up*.958f,.337f,.103f,.19f,0x333552,36,14);
+            Tube(Up*1.012f,Up*1.048f,.14f,.081f,0x373956,36);
+            Tube(Up*1.044f,Up*1.05f,.084f,.08f,0xaaa79f,36);
             for(int s=-1;s<=1;s+=2)
             {
                 V x=Right*s;
-                V collar=Up*1.065f+x*.101f+North*.068f;
-                V fold=Up*.94f+North*.204f+x*.036f;
-                V foldEnd=Up*.746f+North*.231f-x*.099f;
-                Tube(collar,fold,.026f,.026f,0xbbb9ae);
-                Tube(fold,foldEnd,.026f,.025f,0xbbb9ae);
-                Tube(collar+x*.034f,fold+x*.045f,.031f,.033f,0x323145);
-                Tube(fold+x*.045f,foldEnd+x*.046f,.033f,.033f,0x323145);
-                Tube(foldEnd+x*.046f,Up*.625f+North*.211f-x*.117f,.033f,.034f,0x323145);
+                float length=s==1?.422f:.233f;
+                for(int j=0;j<24;j++)
+                {
+                    V p=CollarPoint(s,j/24f,length),q=CollarPoint(s,(j+1)/24f,length);
+                    V border=x*.051f-North*.007f;
+                    Quad(p,q,q+x*.014f,p+x*.014f,0xede3d2);
+                    Quad(p+x*.014f,q+x*.014f,q+border,p+border,0x45475e);
+                    Quad(p+border,q+border,q+border+x*.004f,p+border+x*.004f,0xc49c65);
+                }
                 V elbow=Up*.589f+x*.324f,hand=Up*.563f+x*.082f+North*.429f;
                 if(tying){elbow=Up*.691f+x*.307f+North*.274f;hand=Up*.755f+x*.082f+North*.515f;}
-                Tube(Up*.931f+x*.215f,elbow,.119f,.167f,Silk,16);
-                Tube(elbow,hand,.176f,.096f,0x25273f,16);
-                Tube(hand,hand+North*.046f,.104f,.102f,Edge,16);
-                Oval(hand+North*.097f,.059f,.042f,.079f,0xba8870,14,6);
+                V shoulder=Up*.912f+x*.218f;
+                Tube(shoulder,elbow,.126f,.155f,0x30314e,24);
+                Oval(shoulder,.121f,.123f,.139f,0x333553,24,10);
+                if(separate)continue;
+                Oval(elbow,.156f,.164f,.16f,0x282c47,20,10);
+                Tube(elbow,hand,.163f,.097f,0x31354f,24);
+                V along=(hand-elbow).Unit;
+                Tube(hand-along*.058f,hand-along*.041f,.112f,.11f,0x514357,24);
+                Tube(hand-along*.051f,hand-along*.047f,.113f,.112f,0xcc9768,24);
+                Tube(hand,hand+North*.053f,.099f,.081f,0xccc1ae,24);
+                if(!tying)
+                {
+                    material=Fabric.Metal;
+                    Tube(hand,hand+North*.037f,.105f,.104f,0x4d3e32,24);
+                    for(int j=0;j<10;j++)
+                    {
+                        V bolt=hand+North*.018f+x*(.104f*Cos(j*Pi/5))+Up*(.104f*Sin(j*Pi/5));
+                        Oval(bolt,.008f,.008f,.008f,0xc49759,7,4);
+                    }
+                }
+                material=Fabric.Skin;
+                V palm=hand+North*.093f;
+                Oval(palm,.059f,.04f,.081f,0xcc9677,18,9);
                 for(int k=0;k<4;k++)
                 {
-                    V p=hand+North*.14f+x*((k-1.5f)*.023f);
-                    Tube(p,p-Up*.031f+North*(.051f+.016f*Cos(k-1.5f)),.013f,.009f,0xc39274,7);
+                    V p=palm+North*.039f+x*((k-1.5f)*.023f);
+                    V q=p+North*(.049f+.007f*Cos(k-1.5f))-Up*.014f;
+                    V end=q-Up*.035f-North*.004f;
+                    Tube(p,q,.013f,.011f,0xd09a7e,9);
+                    Oval(q,.0115f,.0115f,.0115f,0xdca385,9,5);
+                    Tube(q,end,.011f,.009f,0xce9877,9);
+                    Oval(end,.009f,.009f,.009f,0xe2a986,8,5);
                 }
+                Tube(palm-x*.036f,palm+North*.055f-x*.052f+Up*.015f,.022f,.014f,0xcd9075,12);
+                material=Fabric.Silk;
             }
+        }
+        V CollarPoint(int s,float t,float length)
+        {
+            float down=length*t;
+            return new V(s*(.085f-down*.56f),1.076f-down,.068f+.176f*(1-(float)System.Math.Exp(-down*22))+.008f*s);
+        }
+        V RobePoint(float a,float t)
+        {
+            float bottom=Movement.Clamp(1-t*1.78f,0,1);
+            float pleat=.022f*Sin(12*a+1.53f*t)+.012f*Cos(21*a-2.12f*t);
+            float radius=.217f+.018f*t+(.335f+pleat)*bottom*bottom+pleat*(1-t);
+            return new V(Sin(a)*radius,t*1.006f,Cos(a)*radius*.91f);
         }
         void Hat()
         {
-            Tube(Up*.072f,Up*.078f,.349f,.345f,0x121322,48);
-            Tube(Up*.078f,Up*.226f,.116f,.093f,0x111221,32);
-            Tube(Up*.079f,Up*.092f,.118f,.118f,0x3d3034,32);
+            // A shallow curved brim with a raised binding and fine radial ribs.
+            for(int i=0;i<96;i++)
+            {
+                V d=Ring(i*Pi/48),e=Ring((i+1)*Pi/48);
+                V a=d*.323f+Up*.071f,b=e*.323f+Up*.071f;
+                V c=d*.12f+Up*.083f,f=e*.12f+Up*.083f;
+                Quad(c,f,b,a,i%2==0?0x171625:0x191928);
+                Quad(a,b,b+Up*.004f,a+Up*.004f,0x43323a);
+                if(i%3==0)Tube(c,a,.00094f,.0007f,0x3b3241,4);
+            }
+            Tube(Up*.081f,Up*.234f,.12f,.098f,0x151524,48);
+            Tube(Up*.228f,Up*.235f,.1f,.099f,0x312c37,48);
+            Tube(Up*.082f,Up*.103f,.122f,.12f,0x48333c,48);
+            Tube(Up*.098f,Up*.101f,.121f,.121f,0x9d7957,48);
             for(int s=-1;s<=1;s+=2)
-            for(int j=0;j<22;j++)
-                Oval(new V(s*(.144f+.014f*Sin(j*.16f)),.068f-j*.016f,.055f),.006f,.008f,.006f,j%5==0?Edge:0x291923,7,4);
+            {
+                V last=Up*.077f+Right*(s*.128f)+North*.052f;
+                for(int j=0;j<25;j++)
+                {
+                    float t=j/24f;
+                    V p=new V(s*(.126f-.023f*t+.009f*Sin(t*Pi)),.068f-j*.012f,.052f+.078f*t);
+                    Tube(last,p,.0015f,.0015f,0x241b28,5);
+                    float r=j%6==0?.0065f:.0046f;
+                    material=Fabric.Metal;
+                    Oval(p,r,r*1.17f,r,j%6==0?0xaa8057:j%3==0?0x3c584e:0x251c27,9,5);
+                    material=Fabric.Plain;
+                    last=p;
+                }
+            }
+            // A short goatee, with the roots tucked under the shaded jaw.
+            for(int j=-48;j<=48;j++)
+            {
+                float u=j/48f,h=Sin(j*7.38f);
+                float len=.017f+.013f*(1-u*u)+.003f*h;
+                V p=new V(u*.031f,-.095f+.007f*u*u,.069f-.014f*u*u);
+                for(int k=1;k<=5;k++)
+                {
+                    float t=k/5f;
+                    V q=new V(u*(.031f-.008f*t*t)+.0009f*Sin(j+t*4),-.095f+.007f*u*u-len*t,
+                        .071f-.011f*u*u+.0012f*h+.009f*Sin(t*Pi)-.017f*t*t);
+                    V w=Right*.0017f;
+                    V tip=w*(1-t*t);
+                    int dye=Tint(j%9==0?0x9a8477:0x735e57,1.14f-.38f*t);
+                    Quad(p-w,p+w,q+tip,q-tip,dye);
+                    p=q;
+                }
+            }
         }
         void Chains()
         {

@@ -20,7 +20,7 @@ public sealed partial class FerryGame
         new Speech("말순","네. 그 애가 제 손을 꽉 쥐고는 집으로 뛰라고 했어요.","덕분에 저만 돌아왔어요. 다들 서쪽 폐가로 끌려갔는데…"),
         new Speech("말순","순이네 집 앞에 제 짚신 한 짝이 벗겨졌어요.","거기서부터 말발굽 소리가 났으니 한번 가 보세요.")};
     static readonly Speech[] missingShoe={
-        new Speech("윤소하","여기 짚신이 있네. 바로 옆에 말발굽 자국도 있어.","등불을 비추니까 숲으로 쭉 이어지잖아?")};
+        new Speech("윤소하","말순 씨 짚신이야. 옆에 말발굽 자국이 있어.","잠깐, 등불을 비추니까 사람들이 보여. 저 말을 따라가고 있어!")};
     static readonly Speech[][] missingRescue={
         new[]{new Speech("분이","아까부터 발이 꼼짝도 안 돼요. 좀 도와주세요!"),
               new Speech("윤소하","발목에 검은 실이 묶여 있어요. 잠깐만요.","됐어요. 길을 따라 마을로 돌아가세요.")},
@@ -35,12 +35,17 @@ public sealed partial class FerryGame
         new Speech("순이","검은 옷 입은 아저씨가 윤소하라는 사람을 찾아오랬어요.","데려오면 다들 집에 보내 준다고…"),
         new Speech("윤소하","내가 윤소하야. 잠깐, 네 등에 뭐가 붙어 있어."),
         new Speech("윤소하","검은 부적에 내 이름이… 이건 유천역으로 가는 지도잖아."),
-        new Speech("순이","어… 저 여기 왜 있어요? 우리 오빠는요?"),
+        new Speech("순이","어… 말순 언니는요? 제가 뛰라고 했는데…"),
+        new Speech("윤소하","무사히 돌아갔어. 네가 도와줬다던데, 넌 왜 같이 안 갔어?"),
+        new Speech("순이","제가 도망가면 다들 못 돌아간댔어요.","그래서 그냥… 제가 따라가겠다고 했어요."),
+        new Speech("순이","근데 언니, 저 발이 너무 아파요. 오빠 보고 싶어요."),
         new Speech("윤소하","월령 어르신 댁에서 기다리고 있어. 같이 돌아가자.")};
     static readonly Speech[] missingReport={
-        new Speech("덕구","순이야! 너 그새 발이 다 까졌잖아.","신발 가져올 테니까 딱 거기 있어. 이번엔 오빠 손 놓지 마."),
-        new Speech("순이","오빠, 말순 언니는 집에 왔어? 다른 사람들도?"),
-        new Speech("덕구","응. 다들 돌아왔어. 너만 오면 돼."),
+        new Speech("덕구","순이야! 아이고, 발 좀 봐. 이리 와 봐.","여기, 네 신발. 오빠가 가져왔어."),
+        new Speech("순이","이거 다 젖었잖아. 오빠, 밤새 이걸 들고 나 찾으러 다녔어?"),
+        new Speech("덕구","그냥 널 먼저 잡았어야 했는데… 미안하다, 순이야."),
+        new Speech("순이","오빠, 나 좀 업어 줘. 집에 가고 싶어."),
+        new Speech("덕구","그래. 신발은 내일 신자. 오빠가 말려 놓을게."),
         new Speech("윤소하","어르신, 순이 등에 이 부적이 붙어 있었어요.","그 사람이 절 찾으려고 사람들을 데려갔대요."),
         new Speech("월령","이건 유천역으로 가던 옛길이구나.","여기 이 표식 좀 보렴. 북쪽 숲에 서 있던 장승 셋이야.")};
     static readonly Speech[] missingDone={new Speech("월령","사람들이 다 돌아와서 정말 다행이다. 고맙구나, 소하야.","지도는 내가 좀 더 살펴보마.")};
@@ -86,7 +91,7 @@ public sealed partial class FerryGame
     {
         V dir=quests.MissingTarget(motor.Position)-motor.Position;
         motor.Yaw=motor.Facing=Mathf.Atan2(dir.x,dir.z);
-        if(quests.Missing==MissingStep.Trail)motor.Pitch=.54f;
+        if(quests.Missing==MissingStep.Trail)motor.Pitch=.358f;
     }
     void ConfirmMissing()
     {

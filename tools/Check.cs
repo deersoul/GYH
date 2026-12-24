@@ -1,6 +1,18 @@
 using System;
 using GYH;
 
+namespace GYH
+{
+    // Exercise actual damage thresholds without depending on cooldowns or a particular build.
+    public sealed partial class Encounter
+    {
+        internal void TestGeneralHit(int damage)
+        {
+            if(!Damage(0,damage,.1f,HitKind.Charm))throw new Exception("general hit rejected");
+        }
+    }
+}
+
 static class Check
 {
     static void Require(bool ok,string message)
@@ -878,15 +890,43 @@ static class Check
             q.Record(f);
             Require(f.Health<=0 && q.Station==StationStep.Duel && f.Swings>0 && f.Charges>0,"duel defeat");
             f=Encounter.RoadFight(q,0,true);
+            foreach(float x in new[]{-4.25f,-2.125f,0,2.125f,4.25f})
+            {
+                var probe=Encounter.RoadFight(q,0,true);
+                while(probe.BossFilm>0)probe.Tick(dt,0,0,false,false,false);
+                probe.TestGeneralHit(Encounter.GeneralHp*2);
+                Require(probe.Dismounted && probe.Mobs[0].Hp==Encounter.GeneralHp/2,"phase cannot be skipped");
+                while(probe.BossFilm>0)probe.Tick(dt,0,0,false,false,false);
+                probe.TestGeneralHit(Encounter.GeneralHp*2);
+                Require(probe.Columns && probe.Mobs[0].Hp==1,"ghost charge starts");
+                int before=probe.Health;
+                probe.Player.Position=Yucheon.Ring+new V(x,0,0);
+                for(int i=0;i<rate*4 && probe.Columns;i++)probe.Tick(dt,0,0,false,false,false);
+                bool gap=Math.Abs(x)==2.125f;
+                Require(probe.Cavalry==1 && before-probe.Health==(gap?0:82),"ghost lane "+x+" at "+rate);
+            }
+            int landings=0;bool cut=false;
+            Require(f.Mounted && f.BossFilm>0,"horse entry");
             for(int i=0;i<rate*85 && !f.Finished;i++)
             {
+                if(f.Dismounted && f.BossFilm>0)
+                {
+                    if(!cut)landings++;
+                    cut=true;
+                    int health=f.Health;
+                    float clock=f.Time;
+                    f.Tick(dt,1,0,false,true,true,true,true);
+                    Require(f.Mobs[0].Hp==Encounter.GeneralHp/2 && f.Health==health && f.Time==clock,"safe landing");
+                    continue;
+                }
+                cut=false;
                 if(f.Veiled)f.LightLantern(true);
                 float warn=f.Mobs[0].Warning;
                 bool dodge=warn>0 && warn<.23f && f.Player.Cooldown<=0;
                 f.Tick(dt,dodge && f.Charging?1:0,0,false,dodge,true,true,true);
             }
             q.Record(f);
-            Require(q.Station==StationStep.Father && q.TotalXp==8360 && f.Shrouds>0 && f.Summons>0,
+            Require(q.Station==StationStep.Father && q.TotalXp==8360 && landings==1 && f.Dismounted && f.Cavalry>0 && f.Shrouds>0 && f.Summons>0,
                 "boss "+rate+" hp "+f.Health+" boss "+f.Mobs[0].Hp+" shrouds "+f.Shrouds+" guards "+f.Summons);
             f=Encounter.RoadFight(q,0,false);
             f.Player.Position=Yucheon.Father+new V(0,0,2);
@@ -894,7 +934,7 @@ static class Check
             Require(q.AdvanceStation(f,StationStep.Father) && !q.AdvanceStation(f,StationStep.Father) &&
                 q.TotalXp==9560 && q.Coins==coins+3 && q.Potions==pots+7,"one reunion");
         }
-        Console.WriteLine("PASS: seals, guards, reload, charge, sweep, defeat, retry, veil, summons, reunion and single reward at six rates");
+        Console.WriteLine("PASS: seals, guards, reload, charge, sweep, defeat, retry, veil, summons, dismount, three cavalry lanes, two gaps, reunion and single reward at six rates");
     }
     static void CheckMissing()
     {

@@ -38,7 +38,7 @@ Shader "GYH/LanternBloom"
             half lum=dot(lit,half3(.299,.587,.114));
             half red=saturate((lit.r-max(lit.g,lit.b))*3);
             lit=lerp(lit,lum*half3(.93,.97,1.07),_LedgerGrade.x*(1-red)*.96);
-            half3 paper=lerp(lit,lum*half3(1.25,1.01,.74)+half3(.115,.062,.025),.76);
+            half3 paper=lerp(lit,lum*half3(1.25,1.01,.74)+half3(.115,.062,.025),.76-.51*smoothstep(.11,.45,lit.r-lit.g));
             half3 river=lum*half3(.37,.85,1.13)+half3(.012,.066,.09);
             return half4(lerp(lit,lerp(paper,river,_LedgerGrade.z)*(1-.94*dot(q,q)),_LedgerGrade.y),1);
         }

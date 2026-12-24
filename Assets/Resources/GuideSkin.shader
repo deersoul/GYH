@@ -15,7 +15,7 @@ Shader "GYH/GuideSkin"
             sampler2D _Portrait;
             float3 _Lantern, _HeadOrigin, _Front, _Up;
             float3 _Collar, _CollarUp, _CollarFront;
-            float _Resident, _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _Child, _Elder;
+            float _Father, _Resident, _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _Child, _Elder;
             float2 _Gaze;
             // Three batches of 32 tapered fibres with 28 contact planes each.
             float4 _Locks0[896], _Locks1[896], _Locks2[896];
@@ -102,6 +102,20 @@ Shader "GYH/GuideSkin"
                         m.x*=1+(_Resident==1?.085:.153)*jaw;
                         m.y+=eye*(-.24*m.y+.044*(a-34))-jaw*3.2;
                         m.z+=tip*3.1+3.4*front*exp(-sq(m.x/11)-sq((m.y+21)/22));
+                    }
+                    if(_Father>.01)
+                    {
+                        // Lengthen the lower face, sink the sockets and build a supraorbital ridge.
+                        float orbit=front*exp(-sq((a-33)/23)-sq(m.y/11));
+                        float arch=front*exp(-sq((a-31)/26)-sq((m.y-16)/9));
+                        float cheek=front*exp(-sq((a-45)/21)-sq((m.y+22)/14));
+                        m.z+=4.9*arch-4.6*orbit+2.5*cheek+2.8*alar;
+                        m.z+=front*(3.3*exp(-sq(a/12)-sq((m.y+24)/25))
+                              -4.1*exp(-sq((a-46)/19)-sq((m.y+51)/22)));
+                        m.x+=sign(m.x)*(1.8*cheek-.105*(a-34)*eye);
+                        m.x*=1+.096*lip+.085*alar;
+                        m.y-=jaw*4.2+.074*eye*m.y;
+                        m.z+=jaw*4.2*exp(-sq(a/24)-sq((m.y+104)/18));
                     }
                     if(_Child>.5)
                     {
@@ -197,6 +211,12 @@ Shader "GYH/GuideSkin"
                 if(_Hostess<.5){browY+=1.9+2.4*t-1.66*sin(3.08*t);w*=.75;}
                 if(_Child>1.5){browY=17+4*t+2*sin(3.08*t);w*=1.48;}
                 if(male){browY=15+4*t+2.6*sin(3.08*t);w*=1.47;}
+                if(_Father>.01)
+                {
+                    browY=15.7+4.1*sin(2.86*t)-2.2*t;
+                    float hairs=sin(3.64*x-1.31*y+.016*x*y);
+                    w*=.91+.081*hairs;
+                }
                 float brow=1-smoothstep(-.24,.48,abs(y-browY)-w);
                 skin=lerp(skin,float3(.21,.126,.11),front*brow*smoothstep(0,.29,w));
                 // Small triangular nose shadow and a single stroke for the lips.
@@ -264,7 +284,7 @@ Shader "GYH/GuideSkin"
                     float beard=smoothstep(67,102,-y+.34*x)*(1-smoothstep(103,136,-y))*front;
                     float stubble=frac(sin(dot(floor(local.xy*2),float2(12.13,78.3)))*4257.82);
                     skin-=beard*(.024+.036*stubble);
-                    if(_Resident==4)
+                    if(_Resident==4 && _Father<.01)
                     {
                         float moustache=exp(-sq((y+60+.018*x*x)/4.6)-sq((x-12)/11));
                         skin=lerp(skin,float3(.139,.084,.069),.74*moustache*front);
@@ -273,12 +293,54 @@ Shader "GYH/GuideSkin"
                 float excess=max(0,skin.r-(_Hostess<.5?.784:.765));
                 return skin*(1-excess*excess/((.058+excess)*max(.01,skin.r)));
             }
+            // UV anchored hair and creases stay put through jaw and eyelid animation.
+            float3 fatherSkin(float3 baseColor,float2 uv,float3 local,float3 n,float3 view)
+            {
+                float x=abs(uv.x-.5)*200, y=(uv.y-.602)*197;
+                float front=smoothstep(17,61,local.z);
+                float age=_Father;
+                float2 cell=floor(uv*392);
+                float grain=frac(52.982*frac(dot(cell,float2(.06711,.005837))))-.5;
+                float bag=y+13-.008*sq(x-34);
+                float socket=exp(-sq((x-34)/20)-sq((y+6)/13));
+                float crease=exp(-sq(bag/1.35)-sq((x-35)/15));
+                float fan=exp(-sq((x-54)/10))*(exp(-sq((y+4+.24*(x-54))/1.2))+.8*exp(-sq((y+7+.52*(x-54))/1.35)));
+                float fold=exp(-sq((x-21+.46*(y+55))/2.1)-sq((y+57)/17));
+                float brow=exp(-sq((x-5-.22*(y-19))/1.86)-sq((y-22)/10));
+                float plane=exp(-sq((x-47)/19)-sq((y+46)/24));
+                float forehead=exp(-sq((y-34-.002*x*x)/1.1)-sq(x/36));
+                float3 c=baseColor*float3(.94,.918,.92)+.019*grain;
+                c-=front*(float3(.092,.067,.044)*socket+float3(.083,.079,.061)*plane
+                   +age*float3(.105,.098,.081)*(.63*crease+.65*fan+.94*fold+.65*brow+.56*forehead));
+                c+=front*.054*exp(-sq((bag+1.9)/1.3)-sq((x-35)/12));
+                float nostril=exp(-sq((x-8.4)/3.3)-sq((y+44+.11*x)/1.62));
+                c-=front*(.162*nostril+.056*exp(-sq((x-10)/5)-sq((y+29)/14)));
+                float whisker=y+58+.012*x*x;
+                float hair=.5+.5*sin(4*whisker+.23*x+grain*1.4);
+                float upper=exp(-sq(whisker/5.28)-sq((x-14)/14))*smoothstep(.2,5,x);
+                float edge=86-.46*x+5*exp(-sq((x-14)/12));
+                float chin=smoothstep(edge-5,edge+12,-y)*(1-smoothstep(110,133,-y));
+                float tuft=exp(-sq((y+82)/5)-sq(x/9));
+                float stubble=saturate(.73*chin+.51*tuft+.94*upper)*front;
+                c=lerp(c,float3(.115,.082,.079)+.051*hair+.04*grain,
+                    saturate(stubble*(.65+.3*age+.36*grain+.28*hair)));
+                float3 key=normalize(_Front+.57*_Up-.94*cross(_Up,_Front));
+                float ndl=dot(key,n);
+                float shade=.72+.33*smoothstep(-.48,.88,ndl);
+                shade*=1-.27*smoothstep(0,68,y);
+                c=c*shade+float3(.052,.066,.098)*(1-saturate(ndl));
+                float spec=pow(saturate(dot(normalize(view+key),n)),32);
+                c+=.064*spec*front+.073*pow(1-saturate(abs(dot(view,n))),3);
+                return saturate(c);
+            }
             float3 paintedEye(float2 uv,float3 local,float3 view,int kind)
             {
                 float3 white=lerp(float3(.819,.731,.652),float3(.495,.342,.282),smoothstep(-4,6,local.y));
                 if(_Hostess<.5)white+=float3(.028,.059,.078);
+                if(_Father>.01)white*=.82;
                 if(kind==1) return white;
                 float2 q=(uv-.5)*(_Hostess<.5?2.09:2.27);
+                if(_Father>.01)q*=1.1;
                 q.x*=sign(local.x);
                 q.y+=.057;
                 float r=length(q);
@@ -320,6 +382,7 @@ Shader "GYH/GuideSkin"
                     if(kind==0)
                     {
                         float3 skin=paintedSkin(uv,local,rim,sky,warm);
+                        if(_Father>.01)return float4(fatherSkin(skin,uv,local,n,view),1);
                         if(_Elder>.5)
                         {
                             float crease=exp(-sq((local.y+11-.18*abs(ax-31))/1.5))*exp(-sq((ax-36)/16));
@@ -474,6 +537,12 @@ Shader "GYH/GuideSkin"
                     if(kind==10) hair+=float3(.033,.024,.016)*ridge;
                 }
                 else if(kind==10) discard;
+                if(_Father>.01)
+                {
+                    float silver=smoothstep(63,89,ax)*(1-smoothstep(19,71,local.y));
+                    float comb=sin(1.58*local.x+.61*local.y-.006*local.z*local.z);
+                    hair+=smoothstep(.46,1,_Father)*silver*float3(.29,.286,.29)*(.51+.35*comb);
+                }
                 if(_Elder>.5)hair=hair*1.52+float3(.514,.524,.53)*(.83+.31*sky);
                 return float4(hair,1);
             }

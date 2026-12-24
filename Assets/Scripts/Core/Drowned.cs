@@ -82,7 +82,7 @@ namespace GYH
         public bool Lives(int id){return Roaming?id>=0 && id<Mobs.Length && !(Trial && Sealed && (id==0 || !PageInReach)) && Mobs[id].Hp>0 && Mobs[id].Temperament==Temper.Chase:Training?id>=0 && id<Targets.Length:id<0?Spirit>0:Mobs[id].Hp>0;}
         public V Ground(int id){return id<0?Ghost:Training?Riverbank.Dummies[id]:Mobs[id].Position;}
         public V AimPoint(int id){if(EchoFight)return (SourceLit?VoiceRoot:Ground(id))+new V(0,SourceLit?1.38f:1.58f,0);
-            return Ground(id)+new V(0,Trial?(id==0?1.94f:1.26f):Training?1.15f:InkJudge || DreamLord?1.79f:Sentencer?1.87f:Jailers?1.14f:Oblivion?1.5f:Gatekeeper?1.66f:General && id==0?1.9f:id<0?1.28f:.87f,0);}
+            return Ground(id)+new V(0,Trial?(id==0?1.94f:1.26f):Training?1.15f:InkJudge || DreamLord?1.79f:Sentencer?1.87f:Jailers?1.14f:Oblivion?1.5f:Gatekeeper?1.66f:General && id==0?(Dismounted?1.43f:2.31f):id<0?1.28f:.87f,0);}
         int Nearest()
         {
             V d=Ghost-Player.Position;
@@ -155,6 +155,7 @@ namespace GYH
                 m.Flash=Math.Max(flash,m.Flash);
                 int before=m.Hp;
                 m.Hp=Math.Max(0,before-amount);
+                if(General && id==0)CrossGeneralThreshold(m);
                 bool hearing=Trial && id==0 && Judgments<2 && m.Hp<=(Judgments==0?WardenHp*68/100:LastInkHp);
                 if(hearing)m.Hp=Math.Max(1,m.Hp);
                 bool quench=EchoFight && !ShrineDark && m.Hp<=SilenceHp;

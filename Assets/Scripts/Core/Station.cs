@@ -107,8 +107,64 @@ namespace GYH
         public float Gallop,Darkness;
         public V DashFrom,DashTo;
         public int Charges,Swings,Summons,Shrouds;
-        bool trampled,secondCharge,nextRush=true;
-        public float RoadDelay {get{return Frenzy?.84f:1.16f;}}
+        bool trampled,nextRush=true;
+        public const float GeneralIntro=3.35f,DismountCut=2.72f,ChargeSeconds=.64f,ColumnSeconds=1.22f;
+        public const float ColumnWidth=1.04f;
+        public bool Dismounted {get;private set;}
+        public bool Mounted {get{return General && !Dismounted;}}
+        public bool Volley {get;private set;}
+        public bool Columns {get;private set;}
+        public int Flights, Cavalry;
+        public float RideTime {get{return Time+FilmAge+(Dismounted?GeneralIntro:0);}}
+        public float ColumnTime {get{return Columns && Gallop>0?1-Gallop/ColumnSeconds:0;}}
+        public V Lane(int i){return DashFrom+new V(i*4.25f,0,0);}
+        public float BladeRange {get{return Dismounted?3.28f:3.66f;}}
+        public float AttackRadius {get{return Volley?1.78f:BladeRange;}}
+        public V JumpAxis;
+        public V LandingStart;
+        int lastVolley;
+        bool fullCharge;
+        void CrossGeneralThreshold(Drowned m)
+        {
+            if(!Dismounted && m.Hp<=GeneralHp/2)
+            {
+                m.Hp=GeneralHp/2;
+                LandingStart=m.Position;
+                V toCentre=Yucheon.Ring-m.Position;
+                JumpAxis=toCentre.Length>.1f?toCentre.Unit:new V(1,0,0);
+                m.Position=Yucheon.Bound(LandingStart+JumpAxis*1.72f,6.85f);
+                Dismounted=true;
+                BossFilm=DismountCut;
+                Charging=Volley=false;
+                Darkness=Gallop=m.Warning=m.Splash=m.Flash=0;
+                m.Ready=.68f;
+                BurnsLeft=0;
+                for(int i=0;i<Charms.Length;i++)Charms[i].Live=false;
+                queuedCharm=false;
+            }
+            // Even a very strong counter cannot skip the first ghost charge.
+            if(Dismounted && !fullCharge && m.Hp<=GeneralHp/5)
+            {
+                if(!Columns)
+                {
+                    m.Splash=m.Warning=m.Ready=Darkness=0;
+                    StartColumns(m);
+                }
+                m.Hp=Math.Max(1,m.Hp);
+            }
+        }
+        void StartColumns(Drowned m)
+        {
+            Charging=Columns=true;
+            Volley=false;
+            trampled=false;
+            float x=Movement.Clamp(Player.Position.x,-5.8f,5.8f);
+            DashFrom=Yucheon.Ring+new V(x,0,-10);
+            DashTo=DashFrom+new V(0,0,20);
+            m.Strike=DashTo;
+            m.Warning=RoadDelay;
+        }
+        public float RoadDelay {get{return Columns?1.31f:Volley?1.04f:Frenzy?.84f:Dismounted?.96f:1.16f;}}
         public static Encounter RoadFight(FerryQuests q,int hp,bool boss)
         {
             var f=ValeFight(q.TotalXp,boss?Yucheon.Ring+new V(0,0,5.5f):Yucheon.Exit-new V(0,0,3),hp,false);
@@ -126,6 +182,7 @@ namespace GYH
             }
             if(boss)
             {
+                f.BossFilm=GeneralIntro;
                 f.Wake(0,Yucheon.Ring+new V(0,0,-4),GeneralHp);
                 f.Pursuers=1;
             }
@@ -201,20 +258,46 @@ namespace GYH
             if(Gallop>0)
             {
                 Gallop=Cool(Gallop,dt);
-                m.Position=DashFrom+(DashTo-DashFrom)*(1-Gallop/.52f);
-                if(!trampled && (Player.Position-m.Position).Length<1.46f){trampled=true;ReceiveStrike(62);}
-                if(Gallop==0){m.Ready=secondCharge?.19f:.64f;m.Splash=.19f;}
+                if(Columns)
+                {
+                    // Match the three visible riders exactly. The general stays on foot.
+                    for(int lane=-1;lane<=1 && !trampled;lane++)
+                    {
+                        V d=Player.Position-(Lane(lane)+(DashTo-DashFrom)*ColumnTime);
+                        if(Math.Abs(d.x)<=ColumnWidth && Math.Abs(d.z)<.92f)
+                        {trampled=true;ReceiveStrike(68);}
+                    }
+                    if(Gallop==0)
+                    {
+                        fullCharge=true;
+                        Cavalry++;
+                        Columns=Charging=false;
+                        m.Ready=.76f;
+                    }
+                }
+                else
+                {
+                    m.Position=DashFrom+(DashTo-DashFrom)*(1-Gallop/ChargeSeconds);
+                    if(!trampled && (Player.Position-m.Position).Length<1.46f){trampled=true;ReceiveStrike(62);}
+                    if(Gallop==0){m.Ready=.59f;m.Splash=.19f;}
+                }
                 return;
             }
             if(m.Warning>0)
             {
                 m.Warning=Cool(m.Warning,dt);
                 if(m.Warning>0)return;
-                if(Charging){Charges++;Gallop=.52f;trampled=false;}
+                if(Charging){if(!Columns)Charges++;Gallop=Columns?ColumnSeconds:ChargeSeconds;trampled=false;}
+                else if(Volley)
+                {
+                    Flights++;
+                    if((Player.Position-m.Strike).Length<AttackRadius)ReceiveStrike(41);
+                    m.Splash=.29f;m.Ready=.62f;
+                }
                 else
                 {
                     Swings++;
-                    if((Player.Position-m.Position).Length<3.66f)ReceiveStrike(55);
+                    if((Player.Position-m.Position).Length<BladeRange)ReceiveStrike(Dismounted?61:55);
                     m.Splash=.35f;m.Ready=.63f;
                 }
                 return;
@@ -228,22 +311,31 @@ namespace GYH
             }
             m.Ready=Cool(m.Ready,dt);
             if(m.Ready>0)return;
-            if(!secondCharge && Shrouds<2 && m.Hp<=GeneralHp*(Shrouds==0?.68f:.30f))
+            if(Shrouds<2 && m.Hp<=GeneralHp*(Shrouds==0?.68f:.30f))
             {
                 Shrouds++;LightLantern(false);Darkness=4;return;
             }
-            if(!secondCharge && Summons<2 && m.Hp<=GeneralHp*(Summons==0?.81f:.46f) && Alive==1)
+            if(Summons<2 && m.Hp<=GeneralHp*(Summons==0?.81f:.46f) && Alive==1)
             {
                 Summons++;
                 for(int i=1;i<3;i++)Wake(i,Yucheon.Bound(Player.Position+new V(i==1?-2:2,0,-1.6f),6.7f),RetainerHp);
                 m.Ready=1.53f;return;
             }
             V delta=Player.Position-m.Position;
-            Charging=secondCharge || nextRush;
+            Volley=false;
+            if(Dismounted && m.Hp<=GeneralHp/5 && Swings>=Cavalry*3+1)
+            {
+                StartColumns(m);return;
+            }
+            Charging=Mounted && nextRush;
+            if(Mounted && Charges>lastVolley && delta.Length>3 && !Charging)
+            {
+                Volley=true;lastVolley=Charges;
+                m.Strike=Player.Position;m.Warning=RoadDelay;return;
+            }
             if(Charging)
             {
                 nextRush=false;
-                secondCharge=Frenzy && !secondCharge;
                 DashFrom=m.Position;
                 V axis=delta.Length>.1f?delta.Unit:(Yucheon.Ring-m.Position).Unit;
                 if(axis.Length<.1f)axis=new V(0,0,1);
@@ -253,7 +345,10 @@ namespace GYH
                 DashTo=DashFrom+axis*Math.Min(length,delta.Length+3.5f);
                 m.Strike=DashTo;
             }
-            else if(delta.Length>2.85f){m.Position+=delta.Unit*(3.85f*dt);return;}
+            else if(delta.Length>(Dismounted?2.04f:2.85f))
+            {
+                m.Position+=delta.Unit*((Frenzy?5.43f:4.32f)*dt);return;
+            }
             else {m.Strike=m.Position;nextRush=true;}
             m.Warning=RoadDelay;
         }

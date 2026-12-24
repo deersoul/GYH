@@ -548,6 +548,17 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH hero font ready "+HeroName);
         score.timeSamples=score.clip.samples-score.clip.frequency/3;
         Scene(true);
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhStation")>=0)
+        {
+            quests=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,TotalXp=5650,Potions=47,
+                Flood=FloodStep.Complete,Shrine=ShrineStep.Complete,WestLit=true,EastLit=true,Echo=EchoStep.Complete,
+                Paper=PaperStep.Complete,Send=SendStep.Complete,Ledger=LedgerStep.Complete};
+            arrivalFade=0;
+            yield return CheckMissingScene(end);
+            yield return CheckStationScene(end);
+            Application.Quit();yield break;
+        }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhLedger")>=0)
         {
             quests=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
@@ -1604,7 +1615,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ink.SetVector("_Expression",new Vector4(guide.Focus,guide.Smile,guide.Wince,guide.Gaze));
         cam.transform.position=World(motor.Eye);
         var aim=World(motor.Target);
-        if((fight.Gatekeeper || fight.Sentencer || fight.InkJudge || fight.DreamLord) && !portrait && !fight.Finished)
+        if((fight.General || fight.Gatekeeper || fight.Sentencer || fight.InkJudge || fight.DreamLord) && !portrait && !fight.Finished)
         {
             // The staff and the face must clear the warning banner at casting distance.
             float distance=(World(fight.Mobs[0].Position)-World(motor.Position)).magnitude;
@@ -1614,7 +1625,7 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.fieldOfView=portrait?25:fight.Nets || fight.Surge?53:47;
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
-        if(fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial)
+        if(fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial || fight.General)
         {
             bool visible=fight.BossFilm<=0;
             if(traveler.activeSelf!=visible)traveler.SetActive(visible);
@@ -1627,13 +1638,14 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncSend();
         SyncSpiritPair();
         SyncCourt();SyncFishing();SyncWitness();SyncAnswer();SyncMoon();SyncDream();SyncSeolhwa();
-        if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver);
+        if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver,
+            fogPath && valeRoot && valeRoot.activeSelf && page==Page.Play);
         if(CalmWater)
         {
             feedback.AfterStorm(fight,riverCalm);
             return;
         }
-        if(fight.BossFilm>0){if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
+        if(fight.BossFilm>0){if(fight.General)GeneralShot();else if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
         if(SnowTalk){SnowCamera();return;}
         if(DreamTalk){DreamCamera();return;}
         if(MoonTalk){MoonCamera();return;}
@@ -1764,7 +1776,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ReleaseTackle();
         Destroy(censerBody);Destroy(censerMist);
         Destroy(censerMetal);Destroy(censerAir);
-        Destroy(terrainInk);
+        Destroy(terrainInk);Destroy(riderShade);Destroy(peopleShade);
         Destroy(mealInk);Destroy(steamInk);
         foreach(var prop in hillMeshes)Destroy(prop);
         ReleaseEcho();

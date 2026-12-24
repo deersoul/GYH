@@ -112,6 +112,16 @@ sealed class GuideHead : MonoBehaviour
         child.transform.localScale=boy?new Vector3(1.36f,1.16f,1.23f):new Vector3(1.27f,1.12f,1.19f);
         return child;
     }
+    // Same orbital topology and expression keys in all of his scenes.
+    public GuideHead Father(Transform parent,bool past)
+    {
+        var face=Villager(parent,3);
+        face.name=past?"열두 해 전의 아버지":"소하의 아버지";
+        face.material.SetFloat("_Father",past?.46f:1);
+        face.transform.localScale=new Vector3(1.195f,1.302f,1.235f);
+        face.transform.localPosition=new Vector3(0,1.223f,.015f);
+        return face;
+    }
     public GuideHead Villager(Transform parent,int id)
     {
         var face=Child(parent,false);

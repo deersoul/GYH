@@ -2,13 +2,14 @@ namespace GYH
 {
     public sealed class HollowArt : Shapes
     {
-        public enum Piece { Trail, Shoe, Knot, Map, Stones, Hairpiece }
+        public enum Piece { Trail, Shoe, Knot, Map, Stones, Hairpiece, Memory }
         public HollowArt(Piece piece,int id=0)
         {
             switch(piece)
             {
                 case Piece.Trail:Hooves(id);break;
                 case Piece.Shoe:Sandal();break;
+                case Piece.Memory:Silhouette();break;
                 case Piece.Hairpiece:Hairpiece(id);break;
                 case Piece.Stones:Marker();break;
                 case Piece.Map:Talisman();break;
@@ -22,6 +23,23 @@ namespace GYH
                         Tube(p+a*.44f+Up*(a.x*.135f),p+b*.44f+Up*(b.x*.135f),.018f,.018f,i==3?0xe44331:0x211426,4);
                     }
                     break;
+            }
+        }
+        void Silhouette()
+        {
+            Tube(Up*.07f,Up*1.03f,.373f,.155f,0xffffff,18);
+            Tube(Up*.91f,Up*1.29f,.145f,.181f,0xffffff,16);
+            Oval(Up*1.264f,.221f,.115f,.157f,0xffffff,16,7);
+            Tube(Up*1.3f,Up*1.491f,.075f,.068f,0xffffff,10);
+            Oval(Up*1.56f+North*.041f,.136f,.183f,.157f,0xffffff,16,9);
+            Oval(Up*1.515f-North*.085f,.096f,.104f,.08f,0xffffff,12,7);
+            for(int s=-1;s<=1;s+=2)
+            {
+                V a=Up*1.276f+Right*(.17f*s),b=Up*.986f+Right*(.248f*s)+North*(.067f*s);
+                V c=b-Up*.277f+North*.114f;
+                Tube(a,b,.091f,.084f,0xffffff,10);
+                Tube(b,c,.084f,.136f,0xffffff,10);
+                Oval(c-Up*.059f,.04f,.099f,.046f,0xffffff,10,5);
             }
         }
         void Hooves(int section)

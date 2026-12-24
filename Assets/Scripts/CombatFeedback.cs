@@ -22,7 +22,7 @@ sealed partial class CombatFeedback : MonoBehaviour
     readonly AudioClip[] sounds=new AudioClip[(int)Cue.Count];
     enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Perfect,Counter,Resonance,Mother0,Mother1,Mother2,Mother3,Mother4,Count}
     bool hadTide,hadRage;
-    int ambushes,judgments,tears;
+    int ambushes,judgments,tears,rides,slashes,arrows,chargeLine;
     int perfect,bells,cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
     const float SlowSeconds=.26f;
     float slowLeft,pause,shock,rollStart,impactTime;
@@ -120,10 +120,17 @@ sealed partial class CombatFeedback : MonoBehaviour
             level=f.StartingLevel;
             perfect=0;
             hadTide=hadRage=false;
-            ambushes=judgments=tears=0;
+            ambushes=judgments=tears=rides=slashes=arrows=chargeLine=0;
             slowLeft=pause=shock=0;
             rollStart=-10;
             echoAt=-10;
+        }
+        if(f.General)
+        {
+            if(rides!=f.Charges){rides=f.Charges;Play(Cue.Roll,.83f);}
+            if(slashes!=f.Swings){slashes=f.Swings;Play(Cue.Oar,.91f);}
+            if(arrows!=f.Flights){arrows=f.Flights;Play(Cue.Strike,.6f);}
+            if(f.Columns && chargeLine==f.Cavalry){chargeLine++;Play(Cue.Resonance,.85f);}
         }
         if(f.Hero.Level>level){level=f.Hero.Level;Play(Cue.LevelUp);}
         if(f.Casts!=cast) Play(Cue.Throw,.78f);
@@ -304,7 +311,8 @@ sealed partial class CombatFeedback : MonoBehaviour
             {
                 float u=m.Warning>0?1-m.Warning/(f.Gatekeeper?f.StaffTime:commander?f.RoadDelay:f.WindupTime):1;
                 Vector3 mark=P(m.Strike)+up*.091f;
-                float size=(f.Gatekeeper?f.StaffRadius:commander?3.66f:f.StrikeRadius)/.84f;
+                float size=(f.Gatekeeper?f.StaffRadius:commander?f.AttackRadius:f.StrikeRadius)/.84f;
+                if(commander && f.Columns)continue;
                 if(commander && f.Charging)
                 {
                     Vector3 start=P(f.DashFrom)+up*.084f,end=P(f.DashTo)+up*.084f;
@@ -781,7 +789,7 @@ sealed partial class CombatFeedback : MonoBehaviour
         headEcho.enabled=age<.23f && g.Sculpted;
         if(age<.23f)echoInk.SetFloat("_Strength",(f.PerfectAge<.55f?.49f:.24f)*(1-age/.23f));
     }
-    public void Sync(Encounter f,Guide g,GuideHead head,bool inspecting,bool sailing=false)
+    public void Sync(Encounter f,Guide g,GuideHead head,bool inspecting,bool sailing=false,bool trail=false)
     {
         Events(f);
         right=cam.transform.right;
@@ -792,6 +800,8 @@ sealed partial class CombatFeedback : MonoBehaviour
         if(f.Tiger && !f.Finished)TigerMist(f);
         if(f.Surge && !f.Finished)RiverWeather(f);
         if(f.Trial && !f.Finished)WardenEffects(f);
+        if(f.General && !f.Finished)GeneralEffects(f);
+        if(trail)ValleyHaze(P(f.Player.Position)+forward*4+Vector3.up*1.4f,f.Time,f.Pursuers>0?.55f:1.57f);
         if(f.EchoFight && !f.Finished)SoundFronts(f);
         else if(!inspecting && f.BossFilm<=0) DrownedEffects(f);
         if(f.BossFilm<=0)

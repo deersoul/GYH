@@ -514,6 +514,7 @@ public sealed partial class FerryGame
         {
             if(esc || Pressed(sendClose))Open(Page.Play);
             else if(f || enter || Input.GetKeyDown(KeyCode.Space) || Pressed(sendNext))ConfirmMissing();
+            else {SyncVale();MissingCamera();}
             return true;
         }
         if(LedgerTalk){LedgerInput(esc,f || enter);return true;}

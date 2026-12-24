@@ -40,7 +40,7 @@ public sealed partial class FerryGame
     AudioSource goodbye;
     void MixGoodbye(ref float field,float dt)
     {
-        bool family=SendTalk && (sceneStep==SendStep.Dock || sceneStep==SendStep.Mother);
+        bool family=Reunion || SendTalk && (sceneStep==SendStep.Dock || sceneStep==SendStep.Mother);
         bool hush=SendTalk && sceneStep>=SendStep.Seal;
         if(family && !goodbye)
         {
@@ -52,7 +52,7 @@ public sealed partial class FerryGame
         if(!goodbye)return;
         if(family && !goodbye.isPlaying)goodbye.Play();
         goodbye.mute=score.mute;
-        float vol=family?(Departing && LastLine?.13f:Departing?.54f:.39f):0;
+        float vol=Reunion?(KnotMemory?.31f:verse==10?.16f:.44f):family?(Departing && LastLine?.13f:Departing?.54f:.39f):0;
         goodbye.volume=Mathf.MoveTowards(goodbye.volume,vol,dt*(hush?1.6f:.51f));
         if(!family && goodbye.volume==0 && goodbye.isPlaying)goodbye.Stop();
     }

@@ -20,21 +20,27 @@ public sealed partial class FerryGame
         new Speech("윤소하","순이한테 저를 찾아오라고 한 게 당신이었어?","마을 사람들은 이제 그만 건드려. 날 살려 준 분은 어디 계셔?"),
         new Speech("흑마장군","저 문 너머에 있다. 네 이름을 명부에 다시 적으면 풀려날 테지."),
         new Speech("윤소하","그분한테 직접 물어볼 거야. 비켜.")};
+    const int FirstKnot=5,SecondKnot=7,BackToStation=9,Recognise=10,ReachChain=15;
+    bool KnotMemory=>Reunion && verse>=FirstKnot && verse<BackToStation;
     static readonly Speech[] reunionLines={
-        new Speech("윤소하","안개가 걷히고 있어. 저기가 유천역이구나.","저기요! 제 말 들리세요?"),
-        new Speech("검은 도포의 사내","…많이 컸구나."),
-        new Speech("검은 도포의 사내","마지막으로 봤을 때는 내 허리에도 채 닿지 않았는데."),
-        new Speech("윤소하","그 목소리… 그날 물속에서 제 손을 잡아 주신 분이죠?","왜 저를 살려 주셨어요?"),
-        new Speech("검은 도포의 사내","소하야. 잠깐 뒤돌아 보렴.","또 댕기가 풀리려고 하는구나."),
-        new Speech("윤소하","어릴 때도 그랬어요. 제가 하도 뛰어다녀서…","아침마다 아버지가 매듭을 두 번씩 묶어 주셨어요."),
-        new Speech("검은 도포의 사내","그래도 저녁이면 한쪽이 풀려 있었지.","소하야. 이제 이 아비를 알아보겠느냐?"),
-        new Speech("윤소하","…아버지?"),
-        new Speech("소하의 아버지","그래, 나다. 한 번만 더 이렇게 불러 주는 걸 듣고 싶었어."),
-        new Speech("윤소하","아버지… 전 얼굴도 잊고 살았어요.","그런데 아버지는 여기서 줄곧 혼자…"),
-        new Speech("소하의 아버지","아니다. 네가 잘 살아 줘서 고맙구나.","아비가 딸을 살렸는데, 네가 왜 미안해하니."),
-        new Speech("윤소하","잠깐만 기다리세요. 제가 이 사슬을 풀어 볼게요.","왜 이래… 등불을 비춰도 안 풀리잖아."),
-        new Speech("소하의 아버지","이 사슬의 다른 끝은 저승에 있단다. 이 문을 넘어가면 네가 돌아오기 힘들어."),
-        new Speech("윤소하","그날 제 손을 잡고 그러셨잖아요. 등불만은 놓지 말라고.","저 아직 갖고 있어요. 이번엔 제가 아버지 손을 잡을게요.")};
+        new Speech("윤소하","안개가 걷히고 있어. 저 문 뒤에…","저기요! 제 말 들리세요?"),
+        new Speech("검은 도포의 사내","소하야."),
+        new Speech("윤소하","그날 강에서 들은 목소리… 제 손을 잡아 주신 분이죠?","왜 저를 살려 주셨어요?"),
+        new Speech("검은 도포의 사내","가만있어 보렴. 뒤에… 댕기가 또 풀렸구나."),
+        new Speech("윤소하","또… 라고요?"),
+        new Speech("어린 소하","아버지, 다 됐어요? 애들이 밖에서 기다려요!"),
+        new Speech("아버지","하나. 자, 한 번만 더.","우리 소하는 뛰어다니느라 한 번으론 안 되지."),
+        new Speech("어린 소하","두 번 묶어도 저녁이면 풀리던데요?"),
+        new Speech("아버지","그럼 풀린 채로 와. 아버지가 다시 묶어 줄게.","자, 다 됐다. 다녀오렴."),
+        new Speech("검은 도포의 사내","이리 오렴. 다시 묶어…","…참, 이 손으론 안 되겠구나."),
+        new Speech("윤소하","……아버지?"),
+        new Speech("소하의 아버지","그래, 소하야. 아버지 여기 있다."),
+        new Speech("윤소하","저, 그날 저녁에도 댕기가 풀렸어요.","혼자 묶는 법을 배웠는데… 오늘은 왜 이렇게 안 되지."),
+        new Speech("소하의 아버지","혼자서 다 했구나. 아침마다 머리도 빗고, 밥도 챙겨 먹고…","아버지가 옆에 있어 주지 못해서 미안하다."),
+        new Speech("윤소하","아니에요. 저 잘 컸어요. 보세요.","이제 아버지보다 조금밖에 안 작잖아요."),
+        new Speech("윤소하","잠깐만요. 이 사슬부터 풀어 볼게요.","왜 이러지? 등불을 비춰도 끝이 안 보여요."),
+        new Speech("소하의 아버지","다른 끝은 저승에 있단다. 소하야, 저 문은 넘지 마라.","한번 건너가면 돌아오지 못할 수도 있어."),
+        new Speech("윤소하","그날 아버지가 제 손을 잡아 주셨잖아요.","이번엔 제가 잡을게요. 돌아와서 꼭 다시 묶어 주세요.")};
 
     bool NearRoadExit=>motor.Road && !fight.General && !fight.Finished && fight.Pursuers==0 &&
         (motor.Position-Yucheon.Exit).Length<2.45f;
@@ -136,8 +142,14 @@ public sealed partial class FerryGame
         if(Reunion && verse==0)
             s.Box(new Rect(-1500,-900,4280,2520),new Color(.44f,.56f,.66f,.97f*Mathf.Clamp01(1-pageTime/1.64f)));
         var p=stationLines[verse];
-        s.Round(new Rect(403,20,474,50),12,inkBlue);
-        s.Text(640,45,22,FerryQuests.StationTitle+"    "+(verse+1)+" / "+stationLines.Length,amber,true,true);
+        if(KnotMemory)MemoryHeading(s,"소하네 집  ·  아침");
+        else if(!Reunion)
+        {
+            s.Round(new Rect(403,20,474,50),12,inkBlue);
+            s.Text(640,45,22,FerryQuests.StationTitle+"    "+(verse+1)+" / "+stationLines.Length,amber,true,true);
+        }
+        if(Reunion && (verse==FirstKnot || verse==BackToStation))
+            s.Box(new Rect(-1600,-900,4500,2700),new Color(.93f,.78f,.57f,.81f*(1-Ease(0,.64f,pageTime))));
         s.Round(new Rect(87,438,1106,230),22,inkBlue);
         s.Text(126,474,23,p.who,amber,false,true);
         s.Text(126,514,23,p.a,paper);
@@ -182,7 +194,7 @@ public sealed partial class FerryGame
         {
             if(fight.Veiled)s.Box(new Rect(-1500,-900,4280,2520),new Color(.018f,.01f,.062f,.69f));
             tip=fight.Veiled?"암흑 장막   "+fight.Darkness.ToString("0.0")+"초":
-                fight.Frenzy?"격노":null;
+                fight.Columns?"망령 기병대":fight.Volley && fight.Mobs[0].Warning>0?"기마 사격":fight.Frenzy?"격노":fight.Dismounted?"대월도":"흑마 돌격";
         }
         else
         {

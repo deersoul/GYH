@@ -23,8 +23,7 @@ public sealed partial class FerryGame
         if(father && !memoryFather)
         {
             memoryFather=TempleObject("회상 속 아버지",new StationArt(StationArt.Piece.Robe),namesRoot.transform);
-            pastFace=hostHead.Villager(memoryFather,3);
-            pastFace.transform.localPosition=new Vector3(0,1.223f,.015f);
+            pastFace=hostHead.Father(memoryFather,true);
             TempleObject("아버지의 갓",new StationArt(StationArt.Piece.Hat),pastFace.transform);
         }
         if(memoryFather)memoryFather.gameObject.SetActive(father);

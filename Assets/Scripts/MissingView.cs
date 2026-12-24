@@ -65,6 +65,7 @@ public sealed partial class FerryGame
             BuildMissing();
         }
         var step=quests.Missing;
+        TraceMissing(lit,field);
         bool visible=quests.MissingOpen && !LedgerTalk;
         strawShoe.gameObject.SetActive(visible && lit && step==MissingStep.Shoe);
         for(int i=0;i<hoofPath.Length;i++)
@@ -91,7 +92,9 @@ public sealed partial class FerryGame
             body.gameObject.SetActive(show);
             if(!show)continue;
             body.position=World(p);
-            body.rotation=MissingTalk && conversation==MissingStep.Report && verse<3?Quaternion.Euler(0,i==0?-39:i==5?38:0,0):Quaternion.identity;
+            if(MissingTalk && conversation==MissingStep.Report && i==0)
+                body.position+=Vector3.left*.37f*(verse==0?Ease(0,.98f,pageTime):1);
+            body.rotation=MissingTalk && conversation==MissingStep.Report && verse<5?Quaternion.Euler(0,i==0?-39:i==5?38:0,0):Quaternion.identity;
             if(!MissingTalk && (motor.Position-p).Length<4.3f && (motor.Position-p).Length>.3f)
                 body.rotation=Quaternion.LookRotation(player-body.position);
         }
@@ -123,10 +126,15 @@ public sealed partial class FerryGame
                 conversation==MissingStep.Sister || who=="순이"?5:0;
             var body=townsfolk[i];
             target=body.position+Vector3.up*(body.localScale.y*1.422f);
-            if(conversation==MissingStep.Report && verse<3)
+            if(conversation==MissingStep.Report && verse<5)
             {
                 target=(townsfolk[0].position+townsfolk[5].position)*.5f+Vector3.up*1.348f;
                 offset=new Vector3(-.17f,.2f,2.86f);
+                if(verse==1)
+                {
+                    target=returnShoes[0].position+new Vector3(.109f,-.018f,0);
+                    offset=new Vector3(.35f,.61f,1.03f);
+                }
             }
         }
         cam.transform.position=target+offset;
