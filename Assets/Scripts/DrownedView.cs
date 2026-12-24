@@ -151,10 +151,11 @@ sealed class DrownedView : MonoBehaviour
         for(int i=0;i<actors.Length;i++)
         {
             var m=i<f.Mobs.Length?f.Mobs[i]:null;
-            bool active=!hidden && !(f.Surge && i==0) && m!=null && (m.Hp>0 || m.DeathAge<.42f);
+            bool active=!hidden && !(f.Surge && i==0) && m!=null && (!f.Roaming || (m.Position-f.Player.Position).Length<32) && (m.Hp>0 || m.DeathAge<.42f);
             var obj=actors[i];
             if(active!=obj.activeSelf)obj.SetActive(active);
             if(!active){pursuit[i]=0;continue;}
+            obj.transform.localScale=Vector3.one*(i>=12?1.26f:i>=4?1.12f:1);
             V d=(m.Warning>0?m.Strike:f.Player.Position)-m.Position;
             if(f.Roaming && m.Temperament==Encounter.Temper.Return)d=f.FieldHomes[i]-m.Position;
             float recoil=Mathf.Sin(Mathf.PI*Mathf.Clamp01(m.Flash/.20f));

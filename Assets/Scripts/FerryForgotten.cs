@@ -79,8 +79,12 @@ public sealed partial class FerryGame
     {
         var line=MemoryLines[verse];
         bool last=verse==MemoryLines.Length-1;
-        s.Round(new Rect(395,20,490,50),12,inkBlue);
-        s.Text(640,45,22,(quests.AtRecollection?"열두 해 전":"제3장")+"   ·   잊혀진 아이     "+(verse+1)+" / "+MemoryLines.Length,amber,true,true);
+        if(quests.AtRecollection)MemoryHeading(s,"이름 없는 마을");
+        else
+        {
+            s.Round(new Rect(395,20,490,50),12,inkBlue);
+            s.Text(640,45,22,"제3장   ·   잊혀진 아이     "+(verse+1)+" / "+MemoryLines.Length,amber,true,true);
+        }
         s.Round(new Rect(87,438,1106,230),22,inkBlue);
         s.Text(126,474,23,line.who,amber,false,true);
         s.Text(126,514,23,line.a,paper);

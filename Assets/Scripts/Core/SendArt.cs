@@ -57,8 +57,8 @@ namespace GYH
                     for(int i=0;i<112;i++)
                     {
                         V p=Ring(i*Pi/56),q=Ring((i+1)*Pi/56);
-                        material=Fabric.Plain;
-                        Tri(Up*.008f,p*5.55f,q*5.55f,i%2==0?0x174458:0x19485e);
+                        material=Fabric.Water;
+                        Tri(Up*.034f,p*5.55f+Up*.034f,q*5.55f+Up*.034f,0x174458);
                         material=Fabric.Light;
                         Tube(p*5.42f+Up*.04f,q*5.42f+Up*.04f,.027f,.027f,Ice,5);
                         if(i%7==0)Tube(p*5.48f,p*5.48f+Up*.46f,.057f,.001f,Teal);
@@ -77,6 +77,18 @@ namespace GYH
                     break;
                 case Piece.Seal:
                     Box(new V(),.42f,.98f,.018f,0x0a101f);
+                    Box(new V(0,0,-.012f),.418f,.975f,.005f,0xdec696);
+                    for(int j=0;j<3;j++)
+                    {
+                        V tip=new V(.18f,.33f-.026f*j,.023f);
+                        for(int k=1;k<=23;k++)
+                        {
+                            float u=k/23f;
+                            V next=new V(.18f+.28f*u+.029f*Sin(11*u+j*.42f),.33f+.33f*u-.026f*j-.14f*Sin(Pi*u),.027f+.02f*Sin(12*u));
+                            Tube(tip,next,.009f,.008f,j==1?0xff7044:0xc42122,6);
+                            tip=next;
+                        }
+                    }
                     for(int i=-1;i<=1;i+=2)
                     {
                         Box(new V(.188f*i,0,.012f),.01f,.944f,.006f,Gilt);

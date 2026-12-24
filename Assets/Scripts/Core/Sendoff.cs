@@ -53,7 +53,21 @@ namespace GYH
     public sealed partial class Encounter
     {
         public const int SurgeHp=535, SurgeXp=240;
-        public const float JetWidth=.89f, EddyRadius=2.28f, SurgeDelay=1.26f;
+        public const float JetWidth=2.32f, EddyRadius=2.28f, SurgeIntro=3.16f, Cloudburst=2.34f;
+        public const int StormHp=SurgeHp*3/10;
+        public bool Storm {get;private set;}
+        public float SurgeDelay {get{return Mist?(Storm?1.32f:1.72f):Storm?.91f:1.19f;}}
+        public float WaveSpeed {get{return Storm?8.6f:6.85f;}}
+        public float WaveTravel {get;private set;}
+        public float WaveWidth {get{return Storm?3.21f:JetWidth;}}
+        public V FrontOrigin {get;private set;}
+        public bool Travelling {get;private set;}
+        public bool Ambushing {get;private set;}
+        public int Dives {get;private set;}
+        public float BasinClock {get{return Time+FilmAge+(Storm?SurgeIntro:0);}}
+        bool frontHit;
+        V diveFrom;
+        int pattern;
         public static readonly V Basin=new V(-13,0,35);
         public bool Surge {get{return Player.BasinFight;}}
         public bool Jet {get;private set;}
@@ -65,18 +79,42 @@ namespace GYH
             var f=new Encounter(false,xp,false,false,false,true);
             f.Player.BasinFight=f.Player.Willow=f.Player.OpenField=true;
             f.Player.Position=Basin-new V(0,0,2.5f);
+            f.BossFilm=SurgeIntro;
             f.Player.Zoom=6.6f;
             f.Player.Pitch=.46f;
             if(hp>0)f.Health=Math.Min(hp,f.Health);
             f.LightLantern(true);
             return f;
         }
-        public bool InSurge(V p)
+        void BreakLevee()
         {
-            V gap=p-(Jet?Mobs[0].Position:Mobs[0].Strike);
-            if(!Jet)return V.Dot(gap,gap)<=EddyRadius*EddyRadius;
+            Storm=true;
+            BossFilm=Cloudburst;
+            Mist=Travelling=Ambushing=Jet=false;
+            pattern=1;
+            queuedCharm=false;
+            for(int j=0;j<Charms.Length;j++)Charms[j].Live=false;
+            for(int i=0;i<Mobs.Length;i++)
+            {
+                var m=Mobs[i];
+                m.Warning=m.Splash=m.Flash=0;
+                m.Ready=i==0?.25f:1.43f;
+            }
+            Mobs[0].Position=Basin+new V(0,0,1.38f);
+        }
+        // The leading edge and the renderer share an origin, direction and clock.
+        void AdvanceFront(float dt)
+        {
+            V gap=Player.Position-FrontOrigin;
+            WaveTravel+=WaveSpeed*dt;
             float along=V.Dot(Current,gap);
-            return along>=0 && along<=11 && Math.Abs(gap.x*Current.z-gap.z*Current.x)<=JetWidth;
+            if(!frontHit && along>=-.1f && along<=WaveTravel+.12f && along>=WaveTravel-.31f &&
+                Math.Abs(gap.x*Current.z-gap.z*Current.x)<=WaveWidth)
+            {
+                frontHit=true;
+                ReceiveStrike(Storm?63:55);
+            }
+            if(WaveTravel>=11)Travelling=false;
         }
         static int HardHit(int damage){return damage+(damage+2)/5;}
         void ReceiveStrike(int damage)
@@ -105,17 +143,30 @@ namespace GYH
                 if(m.Hp==0){m.DeathAge+=dt;continue;}
                 m.Flash=Cool(m.Flash,dt);
                 m.Splash=Cool(m.Splash,dt);
-                if(i==0 && Mist && !LanternLit)continue;
+                if(i==0 && Travelling){AdvanceFront(dt);continue;}
                 if(m.Warning>0)
                 {
                     m.Warning=Cool(m.Warning,dt);
+                    if(i==0 && Mist)
+                    {
+                        float u=Math.Min(1,(1-m.Warning/SurgeDelay)*1.23f);
+                        m.Position=diveFrom+(m.Strike-diveFrom)*(u*u*(3-2*u));
+                    }
                     if(m.Warning>0)continue;
                     m.Splash=.26f;
                     if(i==0)
                     {
                         Waves++;
-                        m.Ready=.79f;
-                        if(InSurge(Player.Position))ReceiveStrike(Jet?58:52);
+                        m.Ready=Storm?.44f:.68f;
+                        Mist=false;
+                        if(Jet)
+                        {
+                            Travelling=true;
+                            frontHit=false;
+                            WaveTravel=0;
+                        }
+                        else if((Player.Position-m.Strike).Length<=EddyRadius)
+                            ReceiveStrike(Ambushing?59:50);
                     }
                     else
                     {
@@ -129,16 +180,18 @@ namespace GYH
                 if(i==0)
                 {
                     if(m.Ready>0)continue;
-                    if(Mist){Mist=false;}
-                    else if(Waves%3==2)
+                    int move=pattern++%3;
+                    Jet=move==1;
+                    Ambushing=move==2;
+                    if(Ambushing)
                     {
+                        Dives++;
                         Mist=true;
+                        diveFrom=m.Position;
                         LightLantern(false);
-                        m.Ready=.55f;
-                        continue;
                     }
-                    Jet=Waves%2!=0;
                     Current=d.Length<.01f?new V(0,0,-1):d.Unit;
+                    FrontOrigin=m.Position;
                     m.Strike=Player.Position;
                     m.Warning=SurgeDelay;
                     OarBeats++;

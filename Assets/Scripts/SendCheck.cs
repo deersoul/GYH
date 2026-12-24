@@ -19,9 +19,9 @@ public sealed partial class FerryGame
                     {
                         fight.Tick(1f/30,0,0,false,false,false);
                         if(fight.Mist && !fight.LanternLit)ToggleLantern();
-                        if(i==42 || i==113)
+                        if(i==42 || i==139 || i==190)
                         {
-                            RefreshHero();yield return end;CaptureScene(i==42?"surge":"surge-jet");
+                            RefreshHero();yield return end;CaptureScene(i==42?"surge-intro":i==139?"surge":"surge-jet");
                         }
                     }
                     if(fight.State!=ActionState.Fallen){Debug.LogError("GYH surge defeat");Application.Quit(93);yield break;}
@@ -43,14 +43,14 @@ public sealed partial class FerryGame
                 int count=Lines.Length;
                 for(int k=0;k<count;k++)
                 {
-                    pageTime=Departing?2.33f:1.35f;
+                    pageTime=phase==SendStep.Seal && k==2?2.74f:Departing?2.94f:1.35f;
                     SyncSend();SendCamera();
                     yield return end;
                     if(phase==SendStep.Dock && (k==1 || k==9 || k==13 || k==17 || k==18))CaptureScene("family-"+k);
-                    if(phase==SendStep.Seal && k==1)CaptureScene("seal");
+                    if(phase==SendStep.Seal && k==2)CaptureScene("seal");
                     if(phase==SendStep.Dock && k==17)
                     {
-                        pageTime=3.95f;SyncSend();SendCamera();yield return end;CaptureScene("family-away");
+                        pageTime=5.46f;SyncSend();SendCamera();yield return end;CaptureScene("family-away");
                     }
                     if(phase==SendStep.Mother || phase==SendStep.Coat)CaptureScene("send-"+phase);
                     Confirm();
@@ -76,7 +76,7 @@ public sealed partial class FerryGame
             if(quests.TotalXp!=4420 || quests.Potions!=41 || quests.Send!=SendStep.Complete || quests.AdvanceSend(fight,SendStep.Seal))
             {Debug.LogError("GYH send payout");Application.Quit(97);yield break;}
             Confirm();motor.Position=WillowBank.Landing;Interact();FinishSailing();
-            noticeTime=0;
+            arrivalFade=noticeTime=0;
             motor.Position=new V(25.6f,0,-36);
             motor.Yaw=motor.Facing=Mathf.PI*.5f;
             for(int i=0;i<77;i++)fight.Tick(1f/30,0,1,false,false,false);
@@ -87,6 +87,11 @@ public sealed partial class FerryGame
             {Debug.LogError("GYH field return");Application.Quit(99);yield break;}
             for(int i=0;i<165;i++)fight.Tick(1f/30,0,i<55?1:0,false,false,true,i==58,false);
             if(fight.FieldKills==0 || fight.Finished){Debug.LogError("GYH field hunt");Application.Quit(100);yield break;}
+            motor.Position=new V(90,0,-60.6f);
+            motor.Yaw=motor.Facing=Mathf.PI*.79f;
+            for(int i=0;i<9;i++)fight.Tick(1f/30,0,0,false,false,false);
+            RefreshHero();yield return end;CaptureScene("deep-field");
+            if(fight.Mobs[14].Temperament!=Encounter.Temper.Chase){Debug.LogError("GYH outer field");Application.Quit(100);yield break;}
             Debug.Log("GYH field: walk, aggro, leash, home and field kill passed");
             Debug.Log("GYH send: three memories, defeat, retry, mist, children, farewell, seal and payout passed");
         }

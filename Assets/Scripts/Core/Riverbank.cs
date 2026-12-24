@@ -40,7 +40,7 @@ namespace GYH
         {
             float r=Movement.Radius;
             if(x>Edge-r)
-                return x<=67 && (x>=34?z>=-50 && z<=-22:Math.Abs(z+36)<=2.1f);
+                return x<=109 && (x>=34?z>=-80 && z<=-22:Math.Abs(z+36)<=2.1f);
             if(Math.Abs(x)>Edge-r || z<South+r || z>Movement.Depth-r)return false;
             if(Math.Abs(x)<3.46f-r)return true;
             if(z>=-Movement.Depth+r)return Math.Abs(x)<=Movement.Width-r;

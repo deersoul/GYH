@@ -31,7 +31,7 @@ Shader "GYH/River"
             }
             float3 _Hero, _Lantern, _Ghost, _Face;
             float4 _ShadeFocus;
-            float _Clock, _Tuck, _Sight, _Beacon;
+            float _Clock, _Tuck, _Sight, _Beacon, _ShrineDusk;
             float4 _Skiff; // xz centre, signed speed, reserved
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; float3 smoothN:TEXCOORD1; };
             struct Data { float4 pos:SV_POSITION; float4 tint:COLOR; float3 world:TEXCOORD0; float3 uv:TEXCOORD1; float4 screen:TEXCOORD2; float3 smoothN:TEXCOORD3; };
@@ -228,6 +228,14 @@ Shader "GYH/River"
                 float3 rgb=i.tint.rgb;
                 float2 uv=i.uv.xy;
                 int kind=(int)round(i.uv.z);
+                // The shrine and the four road lanterns are baked into the same mesh.
+                if(_ShrineDusk>0 && p.z>96 && p.z<123 && abs(unity_ObjectToWorld._m23)<.01)
+                {
+                    float off=smoothstep(.03,.62,_ShrineDusk+.13*(p.x<0?1:-1));
+                    if(kind==7 || kind==3 || kind==49)
+                        return float4(lerp(rgb,float3(.031,.065,.109)+.032*abs(n.y),off),1);
+                    rgb*=lerp(float3(1,1,1),float3(.32,.43,.7),off);
+                }
                 // Fade nearby leaves and suspended offerings without cutting through roof geometry.
                 if(p.z< -339 && _Hero.z< -339 && _MirrorPass<.5 && p.y>.095 &&
                    abs(unity_ObjectToWorld._m23)<.01 && i.tint.a>.95)

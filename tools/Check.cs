@@ -985,15 +985,29 @@ static class Check
             V at=MistVale.Court+new V(0,0,3.2f);
             for(int attempt=0;attempt<2;attempt++)
             {
-                var b=Encounter.ValeFight(q.TotalXp,at,0,true);
+                var b=Encounter.ValeFight(q.TotalXp,at,0,true,(attempt+rate)%3);
+                int lastBook=-1,checkedBooks=0;
                 int before=q.TotalXp;
                 bool clone=false;
                 for(int j=0;j<rate*70 && !b.Finished;j++)
                 {
-                    if(b.Veiled){clone=true;b.LightLantern(true);}
+                    if(b.Sealed && b.BossFilm<=0 && checkedBooks<b.Judgments)
+                    {
+                        Require(!b.LanternLit && !b.Lives(0) && !b.Lives(1) && b.Earned==0,"no hidden book hit or early payout");
+                        Require(b.BoundPage!=lastBook && b.LastInk==(checkedBooks==1),"new book, ink phase");
+                        lastBook=b.BoundPage;checkedBooks++;
+                        var origin=b.Player.Position;
+                        b.Player.Position=Encounter.Pages[(b.BoundPage+1)%3];
+                        b.LightLantern(true);
+                        b.Tick(dt,0,0,false,false,true,true,true);
+                        Require(!b.Lives(1) && b.Mobs[1].Hp==Encounter.SealHp,"decoy protected");
+                        b.Player.Position=origin;
+                    }
+                    if(b.Veiled && b.BossFilm<=0){clone|=!b.Sealed;b.LightLantern(true);}
+                    V seek=b.PageSeen && !b.PageInReach?(b.Mobs[1].Position-b.Player.Position).Unit.Turn(-b.Player.Yaw):new V();
                     bool dodge=b.Mobs[0].Warning>0 && b.Mobs[0].Warning<.23f;
                     bool cast=attempt>0 || !b.Sealed;
-                    b.Tick(dt,0,0,false,dodge,cast,cast && j%rate==0,cast && j%rate==1);
+                    b.Tick(dt,seek.x,seek.z,false,dodge,cast,cast && j%rate==0,cast && j%rate==1);
                 }
                 q.Record(b);
                 if(attempt==0)Require(b.Health==0 && b.Judgments==1 && q.Ledger==LedgerStep.Trial && before==q.TotalXp,"seal timeout");
@@ -1019,9 +1033,34 @@ static class Check
     }
     static void CheckSendAndField()
     {
-        foreach(int rate in new[]{24,30,45,60,90,120})
+        foreach(int rate in new[]{20,24,30,45,60,90,120,144})
         {
             float dt=1f/rate;
+            for(int extra=0;extra<2;extra++)
+            {
+                var tide=Encounter.Whirlpool(3580,0);
+                tide.Tick(dt,0,0,false,false,true,true);
+                Require(tide.Time==0 && tide.LotusCasts==0,"surge intro freezes inputs");
+                tide.EndBossCut();
+                tide.Mobs[0].Hp=Encounter.StormHp+tide.Hero.LotusPower+extra;
+                tide.Tick(dt,0,0,false,false,false,true);
+                Require(tide.Storm==(extra==0) && (tide.BossFilm>0)==tide.Storm,"30 percent threshold");
+            }
+            var still=Encounter.Whirlpool(3580,0);
+            still.EndBossCut();
+            for(int j=0;j<rate*6 && !still.Travelling;j++)still.Tick(dt,0,0,false,false,false);
+            int safe=still.Health;
+            Require(still.Travelling && safe>0,"wave begins at the spirit");
+            still.Tick(.19f,0,0,false,false,false);
+            Require(still.Health==safe,"no damage ahead of the wave");
+            still.Tick(.64f,0,0,false,false,false);
+            Require(still.Health==safe-still.LastHurt && still.Health>0,"only one hit on crossing");
+            for(int j=0;j<rate*4 && !still.Mist;j++)still.Tick(dt,0,0,false,false,false);
+            Require(still.Mist && !still.LanternLit,"dive extinguishes lantern");
+            still.Tick(.44f,0,0,false,false,true,true,true);
+            Require(still.Casts+still.LotusCasts+still.BrandCasts==0,"blind casts blocked");
+            still.Tick(1.6f,0,0,false,false,false);
+            Require(still.State==ActionState.Fallen && !still.Mist,"ambush resolves even without light");
             var q=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,
                 Hunt=QuestStage.Complete,Guest=QuestStage.Complete,Lights=CrossingStep.Complete,
                 TotalXp=3580,Potions=36,Across=true,Flood=FloodStep.Complete,Shrine=ShrineStep.Complete,Echo=EchoStep.Complete};
@@ -1096,14 +1135,24 @@ static class Check
             Require(f.FieldKills==2 && f.Earned==50 && !f.Finished,"repeatable hunt");
             f.Player.Position=Encounter.Gate;
             for(int j=0;j<rate*26;j++)f.Tick(dt,0,0,false,false,false);
-            Require(f.Alive==4 && f.Earned==50 && f.Pursuers==0,"respawn safe");
+            Require(f.Alive==Encounter.Lairs.Length && f.Earned==50 && f.Pursuers==0,"respawn safe");
             f.Player.Position=Encounter.Lairs[0];
             f.Tick(dt,0,0,false,false,false);
             f.Player.Position=new V(40,0,-49);
             f.Tick(dt,0,0,false,false,false);
             Require(f.Pursuers==0 && f.BannerTarget==Encounter.NoEnemy,"tether range and quiet field HUD");
+            foreach(V home in Encounter.Lairs)Require(Riverbank.OnGround(home.x,home.z),"field reachable");
+            Require(!Riverbank.OnGround(110,-60) && !Riverbank.OnGround(65,-81),"field edge");
+            f=new Encounter(false,4420,true);
+            f.Player.Position=Encounter.Lairs[14];
+            for(int j=0;j<rate*12 && f.FieldKills<1 && !f.Finished;j++)
+                f.Tick(dt,0,0,false,false,true,j==1,j==2);
+            Require(f.FieldKills>=1 && f.Earned>=65 && f.MaximumHp(14)==178,"deep field XP "+f.Earned+" "+f.FieldKills+" hp="+f.Health);
+            f.Player.Position=new V(86,0,-24);
+            for(int j=0;j<rate*27;j++)f.Tick(dt,0,0,false,false,false);
+            Require(f.Pursuers==0 && f.Mobs[14].Hp==178,"deep field reset");
         }
-        Console.WriteLine("PASS: sendoff path, fog, family, one reward, attack growth, field aggro, leash, return, respawn at six rates");
+        Console.WriteLine("PASS: sendoff path, storm, wave crossing, dive, family, one reward, attack growth, field aggro, leash, return, respawn at eight rates");
     }
     static void CheckPaper()
     {
@@ -1148,6 +1197,36 @@ static class Check
     }
     static void CheckEcho()
     {
+        for(int extra=0;extra<2;extra++)
+        {
+            var trial=Encounter.EchoCourt(0,0);
+            trial.Mobs[0].Hp=Encounter.SilenceHp+trial.Hero.LotusPower+extra;
+            trial.Tick(.2f,0,0,false,false,true,true);
+            Require(trial.BossFilm>0 && trial.Time==0 && trial.LotusCasts==0,"echo opening freezes combat");
+            trial.EndBossCut();
+            trial.Tick(.01f,0,0,false,false,false,true);
+            Require(trial.Mobs[0].Hp==170+extra && trial.ShrineDark==(extra==0),"exact 40 percent");
+            if(extra==1)continue;
+            Require(!trial.LanternLit && trial.BossFilm==Encounter.LampsOut,"lantern quenched");
+            trial.EndBossCut();
+            trial.Tick(.5f,0,0,false,false,false);
+            Require(trial.EchoShield && !trial.SourceLit,"no blind reveal");
+            trial.Tick(.3f,0,0,false,false,true,false,true);
+            Require(trial.Casts+trial.BrandCasts==0,"no blind auto-aim");
+            trial.LightLantern(true);
+            Require(trial.SourceLit && (trial.AimPoint(0)-trial.VoiceRoot).Length<1.4f,"lantern retargets");
+            trial.Tick(.6f,0,0,false,false,true);
+            Require(trial.SealsBroken==1 && trial.Stunned>0 && !trial.Calling,"break voice with talisman");
+            trial.Tick(1,0,0,false,false,false);
+            Require(!trial.Calling && trial.Waves==0 && trial.BossFilm==0,"only one blackout");
+        }
+        var missed=Encounter.EchoCourt(2450,0);
+        missed.EndBossCut();
+        for(int j=0;j<120 && !missed.Calling;j++)missed.Tick(.05f,0,0,false,false,false);
+        Require(missed.Calling && missed.Waves==2 && missed.Health>0,"opening two rings");
+        for(int j=0;j<600 && missed.Waves<5;j++)missed.Tick(.02f,0,0,false,missed.NextSound<.13f,false);
+        Require(missed.Waves==5 && missed.SealsBroken==0,"missed seal adds a wave");
+        Console.WriteLine("Echo intro, 40 percent, hidden root, break and missed chorus passed");
         foreach(int rate in new[]{24,30,45,60,90,120})
         {
             float dt=1f/rate;
@@ -1184,12 +1263,20 @@ static class Check
             q.Record(lose);
             Require(lose.State==ActionState.Fallen && q.Echo==EchoStep.Battle && q.TotalXp==2450,"loss and retry");
             var win=q.StartEcho(f);
+            Require(win.BossFilm>0,"echo intro");
+            win.EndBossCut();
             for(int i=0;i<rate*4 && win.Waves<1;i++)win.Tick(dt,0,0,false,false,false);
+            Require(win.Health==win.Hero.MaxHealth && win.NextSound>0,"sound travels before damage");
             V first=win.Mobs[0].Strike;
             int hp=win.Health;
-            for(int i=0;i<rate*2 && win.Waves<2;i++)win.Tick(dt,1,0,false,i==0,false);
+            for(int i=0;i<rate*2 && win.Waves<2;i++)win.Tick(dt,1,0,false,win.NextSound<.12f,false);
             Require(win.Waves==2 && hp==win.Health && (win.Mobs[0].Strike-first).Length<.001f,"repeat at first mark");
-            for(int i=0;i<rate*30 && !win.Finished;i++)win.Tick(dt,0,0,false,win.Mobs[0].Warning>0 && win.Mobs[0].Warning<.23f,true,false,i%rate==0);
+            for(int i=0;i<rate*42 && !win.Finished;i++)
+            {
+                if(win.Calling && win.VoiceLeft<win.VoiceSpan-.75f)win.LightLantern(true);
+                win.Tick(dt,0,0,false,win.NextSound<.13f,true,false,i%rate==0);
+            }
+            Require(win.ShrineDark && win.SealsBroken>=2 && win.PerfectDodges>0,"echo source and blackout");
             q.Record(win);
             Require(q.Echo==EchoStep.Farewell && q.TotalXp==2630 && q.StartEcho(f)==null,"one kill");
             f=new Encounter(false,q.TotalXp,true);

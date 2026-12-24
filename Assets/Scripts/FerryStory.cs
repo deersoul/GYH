@@ -202,6 +202,8 @@ public sealed partial class FerryGame
     }
     void Open(Page next)
     {
+        if(LedgerTalk && next!=page && memoryVoice)memoryVoice.Stop();
+        if(page==Page.Echo && next!=page && feedback)feedback.QuietMother();
         mapOpen=false;
         page=next; pageTime=0;
         ink.SetFloat("_Fishing",AtFishery?1:0);
@@ -1073,7 +1075,13 @@ public sealed partial class FerryGame
     internal void DrawStory(StoryCanvas s)
     {
         labelCount=0;
-        if(fight.BossFilm>0){BossTitle(s);return;}
+        if(CalmWater)
+        {
+            float fade=Mathf.SmoothStep(0,1,(riverCalm-1.82f)/.41f);
+            s.Box(new Rect(-2000,-1000,5300,3000),new Color(.026f,.081f,.115f,fade));
+            return;
+        }
+        if(fight.BossFilm>0){BossTitle(s);EchoWords(s);return;}
         if(mapOpen){DrawAtlas(s);return;}
         if(motor.Vale && fight.Finished)
         {
@@ -1117,6 +1125,7 @@ public sealed partial class FerryGame
             ChartIcon(s);
         }
         if(page==Page.Play && !village && !fight.Finished)EnemyBanner(s,CombatStatus());
+        if(page==Page.Play)EchoWords(s);
         if(DrawRiver(s))return;
         if(WithSoul || InspectingItem){SpiritTalk(s);return;}
         if(page!=Page.Play){TalkArt(s);return;}
@@ -1127,7 +1136,7 @@ public sealed partial class FerryGame
             if(!EnemyBanner(s,fight.Pursuers>1?fight.Pursuers+"마리 추격 중":null))
             {
                 s.Round(new Rect(432,26,416,48),13,inkBlue);
-                s.Text(640,50,19,"갈대벌   ·   물귀 서식지",jade,true);
+                s.Text(640,50,19,motor.Position.x>83?"깊은 갈대벌   ·   늪 물귀 서식지":"갈대벌   ·   물귀 서식지",jade,true);
             }
         }
         else if(village)

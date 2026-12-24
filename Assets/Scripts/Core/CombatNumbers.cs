@@ -17,7 +17,7 @@ namespace GYH
         {
             LastImpact=value;
             if(value<=0)return;
-            V p=Ground(target);
+            V p=SourceLit && kind!=HitKind.Burn?VoiceRoot:Ground(target);
             if(Tiger)p.y+=TigerLeap*1.28f;
             Impacts[ImpactCount++%Impacts.Length]=new ImpactNumber{
                 At=Time, Target=target, Amount=value, Origin=p, Kind=kind

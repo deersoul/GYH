@@ -11,10 +11,10 @@ public sealed partial class FerryGame
         fight.Pursuers==0 && (motor.Position-(motor.Vale?MistVale.Exit:MistVale.Gate)).Length<2.52f;
     static readonly Speech[][] ledgerLines={
         new[]{
-            new Speech(HeroName,"주모님, 이런 부적 보신 적 있으세요?","옛 나루터에서 돌아온 배에 들어 있었어요."),
-            new Speech("주모","소하야, 이걸 어디서…","잠깐, 뒷장을 좀 보자꾸나."),
-            new Speech(HeroName,"제 이름이 적혀 있어요. 그 아래엔 ‘죽은 자의 명부’라고요."),
-            new Speech("주모","저승사자가 사람을 데리러 올 때 들고 다니는 명부란다.","여기, 종이 옆에 실밥이 남았지? 책에서 뜯어낸 거야."),
+            new Speech(HeroName,"주모님, 이 종이 좀 봐 주세요.","옛 나루터에서 돌아온 배에 붉은 실로 매여 있었어요."),
+            new Speech("주모","이 붉은 실… 소하야, 혹시 여기에 글씨가 보였니?","잠깐, 네 등불로 한 번 비춰 보렴."),
+            new Speech(HeroName,"여기, 제 이름 밑에 ‘죽은 자의 명부’라고 적혀 있어요."),
+            new Speech("주모","저승사자가 사람을 데리러 올 때 들고 다니는 책이야.","이 붉은 실로 장마다 꿰매지. 거기서 한 장을 떼어 냈구나."),
             new Speech(HeroName,"그런데 저는 살아 있잖아요. 주모님, 왜 손을 떠세요?"),
             new Speech("주모","그날도 네 손이 이렇게 차가웠는데…","아니다. 솔재 숲을 지나 안개골로 가 보렴."),
             new Speech("주모","등불을 켜면 월령 어른 댁으로 가는 길이 보여.","그분께 이 종이를 보여 드리겠니?")},
@@ -24,28 +24,34 @@ public sealed partial class FerryGame
             new Speech("월령","그럴 테지. 네가 자다가도 물에 빠졌다며 울었거든.","내가 잠시 잊게 해 준다는 게… 벌써 열두 해가 흘렀구나."),
             new Speech("월령","등불을 좀 가까이 대 보렴. 이름 아래, 저기."),
             new Speech(HeroName,"일곱 살… 익사?","제가 여기서 죽었다고요?"),
+            new Speech("월령","이름에 먹을 덧칠한 자국이 있구나. 누군가 네 이름을 지웠어.","그런데 등불을 대니 글씨가 다시 올라오네."),
+            new Speech(HeroName,"주모님이 말씀하신 붉은 실도 보여요.","어? 실 끝이 서낭당 쪽으로 이어져 있어요."),
+            new Speech("월령","명부지기가 널 찾고 있구나. 놈은 가짜 명부로 사람 눈을 속여.","등불에 붉은 실이 보이는 게 진짜란다. 잊지 마라."),
             new Speech("월령","그날을 직접 보고 싶으냐? 네 물건 세 가지가 여기 남아 있다.","동쪽 폐가에서 붉은 댕기부터 찾아보렴."),
             new Speech("월령","강가의 무덤귀가 가져간 버선도 찾아야 해.","마지막으로 서낭당에서 깨진 등불 조각을 챙겨 오너라.")},
         new[]{
-            new Speech(HeroName,"붉은 댕기에 매듭이 두 개네. 어릴 때 자꾸 풀려서…"),
-            new Speech("어린 소하","나 잡아 봐라! 저기 나룻배까지 먼저 가는 사람이 이기는 거야!"),
-            new Speech(HeroName,"그래. 내가 강가로 달려갔어. 누가 뒤에서 날 불렀는데…")},
+            new Speech(HeroName,"매듭이 두 개네. 내가 자꾸 댕기를 풀고 다녀서 누가 매일 아침…"),
+            new Speech("어린 소하","잠깐만요! 저도 같이 가요!"),
+            new Speech(HeroName,"강가에 누가 서 있었어. 내가 그 사람을 따라 뛰어갔어.")},
         new[]{
             new Speech(HeroName,"작은 버선 한 짝이야. 발뒤꿈치에 모래가 잔뜩 들었어."),
-            new Speech("다급한 목소리","소하야! 더 가면 안 돼!","누가 좀 도와주세요! 아이가 물에 빠졌어요!"),
-            new Speech(HeroName,"발밑이 갑자기 꺼졌어. 물속에서 저 목소리가 들렸어.")},
+            new Speech("물속에서 들려오는 목소리","나 여기 있다. 이리 좀 보거라."),
+            new Speech(HeroName,"발밑이 푹 꺼졌어. 숨을 못 쉬겠는데…","이상하게 저 목소리만 또렷하게 들렸어.")},
         new[]{
             new Speech(HeroName,"깨진 등불 조각이네. 내 등불에 난 금이랑 딱 맞아."),
             new Speech("낯선 사내","소하야, 눈 떠. 이 손을 잡아.","무슨 일이 있어도 등불을 놓치면 안 된다."),
-            new Speech(HeroName,"검은 도포를 입은 사람이 내 손을 잡았어.","잠깐, 왜 불이 다 꺼졌지?"),
-            new Speech("명부지기","윤소하. 죽은 자가 어찌 산 자의 땅을 걷고 있느냐."),
-            new Speech(HeroName,"당신은 그날 무슨 일이 있었는지 알고 있어?"),
-            new Speech("명부지기","네게 허락된 시간은 이미 끝났다.")},
-        new[]{new Speech(HeroName,"내 시간이 끝났다고?","그럼 그날 날 살려 준 사람은 누구야?")},
+            new Speech(HeroName,"검은 도포를 입은 사람이 내 손을 잡았어.","그런데… 종이에 있던 붉은 실이 왜 내 손목에…?"),
+            new Speech("명부지기","윤소하. 열두 해나 걸렸구나. 네 이름을 도로 적을 때가 됐다."),
+            new Speech(HeroName,"내 이름을 지운 게 그 사내였어? 그래서 날 데려가지 못한 거야?"),
+            new Speech("명부지기","마지막 획을 긋는 순간, 네 숨도 끊어진다."),
+            new Speech(HeroName,"등불에 붉은 실이 보이는 책… 가까이 가서 그 명부를 찢어야 해!")},
+        new[]{new Speech(HeroName,"이번엔 내 이름을 다 쓰게 두지 않겠어.","붉은 실이 이어진 명부부터 찾아야 해.")},
         new[]{
-            new Speech("월령","다 기억이 났니?","그날 강에서 건져 낸 넌 이미 숨이 멎어 있었어."),
+            new Speech("월령","실이 끊기고 나니 네 손에 온기가 돌아왔구나."),
+            new Speech(HeroName,"그때 제 손을 잡아 준 사람이 있었어요. 어르신도 보셨어요?"),
+            new Speech("월령","그래. 그 사내가 널 강에서 건져 냈을 땐 이미 숨이 멎어 있었어."),
             new Speech(HeroName,"그럼… 지금 여기 있는 저는 뭔데요?"),
-            new Speech("월령","저승사자가 하나 왔어. 널 데려가려는 줄 알았지.","그런데 붓을 들더니 명부에서 네 이름을 지워 버리더구나."),
+            new Speech("월령","그 사내는 저승사자였어. 널 데려가려는 줄 알았지.","그런데 붓을 들더니 명부에서 네 이름을 지워 버리더구나."),
             new Speech("월령","그 사내가 네 손에 등불을 쥐여 주자 네가 물을 토했어.","그제야 널 안고 한참을 울었단다."),
             new Speech(HeroName,"이 등불이요? 열두 해 동안 제가 들고 다닌 이걸…","그분은 왜 저를 살려 주셨을까요?"),
             new Speech("월령","나도 몰라. 등불을 두고 유천역으로 가는 뒷모습만 봤어."),
@@ -62,9 +68,9 @@ public sealed partial class FerryGame
         if(quests.StationOpen)return StationGoal();
         if(quests.MissingOpen)return MissingGoal();
         if(quests.Across)return OldPier.BeyondBank(motor.Position)?"물길을 따라 버들마을로 돌아가기":"선착장에서 배 타고 주막으로";
-        if(LedgerOffer)return "주모에게 검은 부적 보여주기";
+        if(LedgerOffer)return "주모에게 찢어진 종이 보여주기";
         if(!motor.Vale)return "솔재 숲 끝에서 안개골로 이동";
-        if(fight.Trial)return "서낭당의 명부지기 처치";
+        if(fight.Trial)return fight.Sealed?(fight.PageSeen?"붉은 실로 묶인 명부 파괴":"등불로 진짜 명부 찾기"):"서낭당의 명부지기 처치";
         if(!fight.LanternLit)return "등불을 켜고 숨은 길 찾기";
         switch(quests.Ledger)
         {
@@ -84,7 +90,7 @@ public sealed partial class FerryGame
         village=true;
         inspectKeeper=portrait=false;
         V at=trial?MistVale.Court+new V(0,0,3.2f):MistVale.Exit-new V(0,0,3);
-        fight=Encounter.ValeFight(quests.TotalXp,at,retry?0:fight.Health,trial);
+        fight=Encounter.ValeFight(quests.TotalXp,at,retry?0:fight.Health,trial,trial?UnityEngine.Random.Range(0,3):0);
         fight.LightLantern(!trial && lit);
         quests.RestoreLost(fight);
         noticeTime=0;
@@ -112,7 +118,28 @@ public sealed partial class FerryGame
     void ConfirmLedger()
     {
         if(!LedgerTalk)return;
-        if(verse+1<LedgerLines.Length){verse++;pageTime=0;Follow();return;}
+        if(verse+1<LedgerLines.Length)
+        {
+            verse++;pageTime=0;Follow();
+            if(memoryVoice)memoryVoice.Stop();
+            if(Flashback && reading==LedgerStep.Stocking)
+            {
+                if(!memoryVoice)
+                {
+                    memoryVoice=new GameObject("물속의 목소리").AddComponent<AudioSource>();
+                    memoryVoice.transform.SetParent(transform,false);
+                    memoryVoice.playOnAwake=false;
+                    memoryVoice.loop=false;
+                    memoryVoice.clip=Resources.Load<AudioClip>("FatherCall1");
+                    memoryVoice.volume=.62f;
+                    memoryVoice.pitch=.92f;
+                    memoryVoice.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=1360;
+                }
+                memoryVoice.mute=feedback.Muted;
+                memoryVoice.PlayDelayed(.71f);
+            }
+            return;
+        }
         if(reading==LedgerStep.Complete){Open(Page.Play);return;}
         if(reading==LedgerStep.Trial){EnterVale(true);return;}
         QuestStage before=quests.LedgerStage;
@@ -127,17 +154,37 @@ public sealed partial class FerryGame
     void LedgerInput(bool close,bool next)
     {
         if(close || Pressed(sendClose)){Open(reading==LedgerStep.Offer?Page.Menu:Page.Play);return;}
-        if(next || Pressed(sendNext) || Input.GetKeyDown(KeyCode.Space))ConfirmLedger();
+        if((next || Pressed(sendNext) || Input.GetKeyDown(KeyCode.Space)) && (!Flashback || pageTime>.72f))ConfirmLedger();
         else {SyncVale();LedgerCamera();}
+    }
+    AudioSource memoryVoice;
+    // Recurring memory heading stays visible even when the water changes the colour grade.
+    void MemoryHeading(StoryCanvas s,string place)
+    {
+        var brown=new Color(.091f,.055f,.037f,.91f);
+        Color line=new Color(.87f,.675f,.404f,.82f);
+        s.Round(new Rect(440,17,400,85),12,brown);
+        s.Box(new Rect(464,20,352,1),line);
+        s.Box(new Rect(464,98,352,1),line);
+        s.Text(640,47,28,"회상  ·  열두 해 전",new Color(1,.846f,.563f),true,true);
+        s.Text(640,80,18,place,paper,true);
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            s.Box(new Rect(640+sign*151-26,79,52,1),line);
+            s.Box(new Rect(640+sign*123-2,77,5,5),line);
+        }
     }
     void DrawLedger(StoryCanvas s)
     {
         var p=LedgerLines[verse];
         bool done=reading==LedgerStep.Complete;
-        if(Flashback)s.Box(new Rect(-1500,-900,4280,2520),new Color(.09f,.27f,.33f,.18f));
-        s.Round(new Rect(399,20,482,53),12,inkBlue);
-        s.Text(640,46,23,done?"죽은 자의 명부   ·   의뢰 완료":Flashback?"열두 해 전     유천역 강가":
-            "죽은 자의 명부    "+(verse+1)+" / "+LedgerLines.Length,amber,true,true);
+        if(Flashback)MemoryHeading(s,"유천역 강가");
+        else
+        {
+            s.Round(new Rect(399,20,482,53),12,inkBlue);
+            s.Text(640,46,23,done?"죽은 자의 명부   ·   의뢰 완료":
+                "죽은 자의 명부    "+(verse+1)+" / "+LedgerLines.Length,amber,true,true);
+        }
         if(reading==LedgerStep.Elder && verse==4)
         {
             s.Round(new Rect(380,93,520,316),12,brass);
@@ -189,10 +236,20 @@ public sealed partial class FerryGame
         if(fight.Trial)
         {
             var boss=fight.Mobs[0];
-            tip=fight.Sealed?"사망 선고   "+fight.Sentence.ToString("0.0")+"초   ·   봉인 부적  "+fight.Mobs[1].Hp:
+            tip=fight.Sealed?"사망 선고   "+fight.Sentence.ToString("0.0")+"초"+(fight.PageInReach?"   ·   명부  "+fight.Mobs[1].Hp+" / "+Encounter.SealHp:""):
                 fight.Veiled?"분신 출현":null;
             if(fight.Mirage>0 && !fight.Veiled)Mark(s,boss.Position,3.62f,"본체",jade);
-            if(fight.Sealed)Mark(s,fight.Mobs[1].Position,2.34f,"봉인 부적",amber);
+            if(fight.Sealed)
+            {
+                float u=1-fight.Sentence/fight.SentenceLength;
+                s.Box(new Rect(502,138,276,4),inkBlue);
+                s.Box(new Rect(502,138,276*(1-u),4),new Color(.98f,.21f,.12f));
+                s.Round(new Rect(48,248,68,146),5,new Color(.12f,.016f,.028f,.86f));
+                s.Box(new Rect(53,252,58,2),brass);
+                s.Box(new Rect(53,388,58,2),brass);
+                BrushName(s,u*1.33f,82,258,.65f);
+                if(fight.PageSeen)Mark(s,fight.Mobs[1].Position,2.34f,"진짜 명부",amber);
+            }
         }
         else
         {

@@ -3,7 +3,7 @@ using GYH;
 
 public sealed partial class FerryGame
 {
-    readonly Mesh[] hillMeshes=new Mesh[8];
+    readonly Mesh[] hillMeshes=new Mesh[(int)ShrineProps.Piece.SanR+1];
     readonly GameObject[] lamps=new GameObject[2],children=new GameObject[2];
     readonly GuideHead[] childFaces=new GuideHead[2];
     readonly Transform[,] feet=new Transform[2,2];
@@ -63,8 +63,8 @@ public sealed partial class FerryGame
         bool lit=active && fight.LanternLit && (page==Page.Play || ShrineTalk);
         DisplayHill(prints,lit && (quests.Shrine==ShrineStep.Trail || quests.Shrine==ShrineStep.Lamps));
         DisplayHill(folded,lit && quests.Shrine==ShrineStep.Trail && fight.Reveals(Hill.Boat));
-        DisplayHill(lamps[0],active && quests.WestLit);
-        DisplayHill(lamps[1],active && quests.EastLit);
+        DisplayHill(lamps[0],active && quests.WestLit && !(fight.ShrineDark && fight.FilmAge>=.36f));
+        DisplayHill(lamps[1],active && quests.EastLit && !(fight.ShrineDark && fight.FilmAge>=.8f));
         bool show=active && village && quests.Shrine>=ShrineStep.Children;
         motor.ChildrenHome=show && !Carrying && quests.Shrine>=ShrineStep.Report && descent<=0;
         if(show && !children[0])SetupChildren();
@@ -92,8 +92,8 @@ public sealed partial class FerryGame
             {
                 if(AtFamily)
                 {
-                    p=familyOrigin+new Vector3(side*(SendTalk && line>=13?.198f:.33f),.038f,.62f);
-                    yaw=180+side*12;
+                    p=ChildOnPier(i);
+                    yaw=180+side*(22+32*SiblingLook);
                 }
                 else
                 {
@@ -113,7 +113,9 @@ public sealed partial class FerryGame
             children[i].transform.SetPositionAndRotation(p,Quaternion.Euler(0,yaw,step*3));
             childFaces[i].PoseChild(t,SendTalk?Lines[line].who==(i==1?SanName:SisterName):
                 PaperTalk?i==1 && paperTarget==PaperPoint.San:i==(sanTalking?1:0) && ShrineTalk && shrineTarget==ShrinePoint.Children,
-                AtFamily && SendTalk?Mathf.SmoothStep(0,1,(line-1)*.35f):0);
+                AtFamily && SendTalk?Mathf.SmoothStep(0,1,(line-1)*.35f):0,
+                AtFamily && SendTalk?(Quaternion?)PierGaze(i,t):null);
+            PosePierSleeves(i,t);
             for(int k=0;k<2;k++)
             {
                 float sign=k==0?-1:1;

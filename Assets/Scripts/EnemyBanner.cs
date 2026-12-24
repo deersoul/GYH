@@ -113,6 +113,10 @@ public sealed partial class FerryGame
 
     string CombatStatus()
     {
+        if(fight.Calling)return fight.SourceLit?"목소리의 근원":"엄마의 목소리";
+        if(fight.Stunned>0)return "봉인  ·  무방비";
+        if(fight.Surge && fight.Mist)return fight.LanternLit?"물살귀  ·  수면 아래":"잠수";
+        if(fight.Surge && fight.Storm)return "범람";
         if(fight.Tiger && fight.Enraged)return "광폭화";
         if(fight.Hurt>0)return "피격   −"+fight.LastHurt;
         if(fight.Dodge>0)return "회피 성공";

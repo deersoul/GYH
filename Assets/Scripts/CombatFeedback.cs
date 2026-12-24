@@ -4,7 +4,7 @@ using GYH;
 
 // One transient mesh for all lights, seals, streaks, foam and dust. The
 // simulation owns damage and cooldowns. Rendering only reads those events.
-sealed class CombatFeedback : MonoBehaviour
+sealed partial class CombatFeedback : MonoBehaviour
 {
     const int Capacity=960;
     readonly Vector3[] points=new Vector3[Capacity*4], uv=new Vector3[Capacity*4];
@@ -20,15 +20,15 @@ sealed class CombatFeedback : MonoBehaviour
     Camera cam;
     AudioSource audioBus;
     readonly AudioClip[] sounds=new AudioClip[(int)Cue.Count];
-    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Perfect,Counter,Count}
+    enum Cue {Step,Throw,Strike,Roll,Oar,Wave,Hurt,Lotus,Brand,Ember,LevelUp,TigerCall,TigerSnarl,TigerPounce,QuestAccept,QuestComplete,TempleBell,Perfect,Counter,Resonance,Mother0,Mother1,Mother2,Mother3,Mother4,Count}
     bool hadTide,hadRage;
-    int ambushes;
+    int ambushes,judgments,tears;
     int perfect,bells,cast,hit,roll,beat,wave,lotus,brand,burn,hp,foot,level,calls;
     const float SlowSeconds=.26f;
     float slowLeft,pause,shock,rollStart,impactTime;
     Vector3 dustOrigin;
     Encounter previous;
-    public bool Muted { get {return audioBus.mute;} set {audioBus.mute=value;} }
+    public bool Muted { get {return audioBus.mute;} set {audioBus.mute=value;if(mother)mother.mute=value;} }
     public void Setup(Camera main,bool silent)
     {
         cam=main;
@@ -110,6 +110,8 @@ sealed class CombatFeedback : MonoBehaviour
     static float Frac(float f){return f-Mathf.Floor(f);}
     void Events(Encounter f)
     {
+        EchoCues(f,f!=previous);
+        if(f!=previous && f.Surge)Play(Cue.Wave,.86f);
         if(f!=previous)
         {
             previous=f;
@@ -118,7 +120,7 @@ sealed class CombatFeedback : MonoBehaviour
             level=f.StartingLevel;
             perfect=0;
             hadTide=hadRage=false;
-            ambushes=0;
+            ambushes=judgments=tears=0;
             slowLeft=pause=shock=0;
             rollStart=-10;
             echoAt=-10;
@@ -153,9 +155,13 @@ sealed class CombatFeedback : MonoBehaviour
         if(f.Bells!=bells){Play(Cue.TempleBell,.95f);bells=f.Bells;}
         if(ambushes!=f.Ambushes){ambushes=f.Ambushes;Play(Cue.Roll,.45f);}
         if(f.Enraged && !hadRage){hadRage=true;Play(Cue.TigerSnarl);Play(Cue.TigerPounce,.59f);}
-        if(f.Calls!=calls){Play(Cue.TigerCall,.75f);calls=f.Calls;}
-        if(f.HighTide && !hadTide){hadTide=true;Play(Cue.TempleBell,.78f);Play(Cue.Wave,.8f);}
+        if(f.Calls!=calls){Play(f.Trial?Cue.Resonance:Cue.TigerCall,.75f);calls=f.Calls;}
+        if(f.Trial && judgments!=f.Judgments){judgments=f.Judgments;Play(Cue.TempleBell,.84f);}
+        if(f.Trial && tears!=f.BrokenSeals){tears=f.BrokenSeals;Play(Cue.Counter,.68f);Impact(.049f,.039f);}
+        if((f.HighTide || f.Storm) && !hadTide){hadTide=true;Play(Cue.TempleBell,.78f);Play(Cue.Wave,.8f);}
         if(f.Waves!=wave && f.KeeperDuel && !f.CastingSurf){Play(Cue.Throw);Play(Cue.Oar,.84f);Impact(0,.031f);}
+        else if(f.Waves!=wave && f.Trial)Play(f.Chains?Cue.Oar:Cue.Throw,.81f);
+        else if(f.Waves!=wave && f.EchoFight)Play(Cue.Resonance,.84f);
         else if(f.Waves!=wave){ Play(f.Tiger?Cue.TigerPounce:Cue.Wave,f.PerfectAge<.15f?.44f:1); Impact(0,.023f); }
         if(f.OarBeats!=beat)Play(f.Tiger?Cue.TigerSnarl:Cue.Oar,.85f);
         if(f.Health<hp){Play(Cue.Hurt); Impact(.043f,.058f);}
@@ -242,33 +248,11 @@ sealed class CombatFeedback : MonoBehaviour
         for(int i=0;i<f.Mobs.Length;i++)
         {
             var m=f.Mobs[i];
+            if(f.Trial && i==1 || f.Roaming && (m.Position-f.Player.Position).Length>21)continue;
             if(f.Veiled || (f.Player.Vale && !f.Player.Temple && !f.Player.Road && !f.Player.WolhaVillage && !f.Player.Garden && !f.Trial && i==0 && m.Temperament==Encounter.Temper.Watch))continue;
             if(f.Surge && i==0)
             {
-                Vector3 basePoint=P(m.Position)+up*.135f;
-                if(f.Mist && !f.LanternLit)
-                {
-                    for(int j=0;j<24;j++)Glow(basePoint+Ring(f.Time+j*1.17f)*1.12f+up*(j*.115f),1.07f,pool,.32f);
-                }
-                if(m.Warning<=0 && m.Splash<=0)continue;
-                float progress=1-m.Warning/Encounter.SurgeDelay;
-                if(f.Jet)
-                {
-                    Vector3 dir=P(f.Current),across=Vector3.Cross(up,dir);
-                    Quad(basePoint+dir*5.5f,across*Encounter.JetWidth,dir*5.5f,m.Splash>0?pool:fire,.29f,5);
-                    for(int s=-1;s<=1;s+=2)
-                        Quad(basePoint+dir*5.5f+across*(s*Encounter.JetWidth),across*.042f,dir*5.5f,fire,.94f,5);
-                    for(int j=0;j<15;j++)Glow(basePoint+dir*(11*progress)+across*((j-7)*.12f),.18f,gold,.78f);
-                    if(m.Splash>0)for(int j=0;j<25;j++)Glow(basePoint+dir*(j*.44f)+up*.42f,.88f,pool,.9f);
-                }
-                else
-                {
-                    Vector3 pivot=P(m.Strike)+up*.108f;
-                    FloorRing(pivot,Encounter.EddyRadius/.84f,0,fire,.96f);
-                    FloorRing(pivot,progress*Encounter.EddyRadius/.84f,0,gold,.84f);
-                    for(int j=0;j<38;j++)
-                        Glow(pivot+Ring(j*.45f-f.Time*6)*(j*.057f)+up*m.Splash*3,.164f,pool,.81f);
-                }
+                RiverAttack(f);
                 continue;
             }
             Vector3 origin=P(m.Position);
@@ -339,12 +323,6 @@ sealed class CombatFeedback : MonoBehaviour
                     for(int j=-1;j<=1;j+=2)
                         Quad(start+axis*6.3f+side*(j*1.12f),axis*6.7f,side*.047f,fire,.94f,5);
                     for(int j=0;j<26*u;j++)Glow(start+axis*(j*.5f),.2f,gold,.82f);
-                }
-                else if(f.EchoFight)
-                {
-                    CryRing(mark,size,fire,.79f);
-                    CryRing(mark,size*u,gold,.68f);
-                    CryRing(mark,size*(.5f+.5f*u),f.Repeating?pool:fire,.54f);
                 }
                 else
                 {
@@ -618,7 +596,8 @@ sealed class CombatFeedback : MonoBehaviour
         }
         if(!f.TigerHidden && f.HitAge<.46f)
         {
-            Vector3 chest=Contact(f,f.HitTarget);
+            bool seal=f.EchoFight && f.Stunned>0 && Mathf.Abs(f.SealAge-f.HitAge)<.005f;
+            Vector3 chest=seal?P(f.VoiceRoot)+up*1.38f:Contact(f,f.HitTarget);
             float a=f.HitAge;
             float flare=Mathf.Clamp01(1-a*4.8f);
             float scale=f.CounterHit?1.34f:1;
@@ -811,7 +790,10 @@ sealed class CombatFeedback : MonoBehaviour
         count=0;
         if(f.KeeperDuel && f.Spirit>0 && !inspecting)KeeperEffects(f);
         if(f.Tiger && !f.Finished)TigerMist(f);
-        if(!inspecting && f.BossFilm<=0) DrownedEffects(f);
+        if(f.Surge && !f.Finished)RiverWeather(f);
+        if(f.Trial && !f.Finished)WardenEffects(f);
+        if(f.EchoFight && !f.Finished)SoundFronts(f);
+        else if(!inspecting && f.BossFilm<=0) DrownedEffects(f);
         if(f.BossFilm<=0)
         {
             Seals(f,g,sailing);
@@ -819,6 +801,10 @@ sealed class CombatFeedback : MonoBehaviour
             RollEcho(f,g,head);
         }
         else if(silhouette)bodyEcho.enabled=headEcho.enabled=false;
+        UploadLights();
+    }
+    void UploadLights()
+    {
         if(count==0)
         {
             if(mesh.vertexCount>0)mesh.Clear();

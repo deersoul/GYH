@@ -141,6 +141,7 @@ public sealed partial class FerryGame : MonoBehaviour
         float target=AnswerFamily?(answerScene==AnswerStep.Father?.45f:.18f):WitnessTalk?(RememberWharf?.18f:.36f):ReadingVerdict && quests.Verdict==VerdictStep.Scroll?(verse<6?.14f:.45f):OnRiver?.115f:Reunion?(verse<3?.19f:.53f):SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
         MixLullaby(ref target);
         MixBoss(ref target,Time.unscaledDeltaTime);
+        MixGoodbye(ref target,Time.unscaledDeltaTime);
         score.volume=Mathf.MoveTowards(score.volume,target,Time.unscaledDeltaTime*.29f);
     }
     void Awake()
@@ -165,7 +166,7 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.backgroundColor=new Color32(7,21,40,255);
         cam.allowMSAA=true;
         QualitySettings.antiAliasing=4;
-        cam.gameObject.AddComponent<LanternBloom>();
+        cam.gameObject.AddComponent<LanternBloom>().game=this;
         cam.fieldOfView=47;
         cam.farClipPlane=150;
         cam.nearClipPlane=.4f;
@@ -185,7 +186,7 @@ public sealed partial class FerryGame : MonoBehaviour
         var silk=Resources.Load<Texture2D>("GuideSilk");
         ink.SetTexture("_Silks",silk);
         drowned=gameObject.AddComponent<DrownedView>();
-        drowned.Setup(fight.Mobs.Length);
+        drowned.Setup(Encounter.Lairs.Length);
         keeper=Ferryman.Create(transform,silk);
         mirror=new GameObject("Wet deck reflection").AddComponent<Camera>();
         mirror.enabled=false;
@@ -264,7 +265,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(page==Page.Finale || page==Page.Intro && opening!=Opening.FadeIn)return;
         if(hostHead)
         {
-            float dt=smokeTest?1f/24:Time.deltaTime;
+            float dt=smokeTest?(feedback.CaptureFrame>=0?1f/30:1f/24):Time.deltaTime;
             float time=smokeTest?previewClock:Time.time;
             if(smokeTest)previewClock+=dt;
             AnimateSpirits(time,dt);
@@ -547,6 +548,33 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH hero font ready "+HeroName);
         score.timeSamples=score.clip.samples-score.clip.frequency/3;
         Scene(true);
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhLedger")>=0)
+        {
+            quests=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
+                Guest=QuestStage.Complete,Lights=CrossingStep.Complete,TotalXp=4420,Potions=41,
+                Flood=FloodStep.Complete,Shrine=ShrineStep.Complete,WestLit=true,EastLit=true,Echo=EchoStep.Complete,
+                Paper=PaperStep.Complete,Send=SendStep.Complete};
+            Scene(true);
+            motor.Position=new V(89,0,-60);
+            motor.Yaw=motor.Facing=Mathf.PI*.79f;
+            for(int i=0;i<9;i++)fight.Tick(1f/30,0,0,false,false,false);
+            arrivalFade=noticeTime=0;RefreshHero();yield return end;CaptureScene("deep-field");
+            motor.Position=new V(67,0,-49);
+            motor.Yaw=motor.Facing=Mathf.PI*.6f;
+            RefreshHero();yield return end;CaptureScene("mid-field");
+            yield return CheckLedgerScene(end);
+            Application.Quit();yield break;
+        }
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhRiverReel")>=0)
+        {
+            yield return CheckRiverReel(end);
+            Application.Quit();yield break;
+        }
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhEchoReel")>=0)
+        {
+            yield return CheckEchoReel(end);
+            Application.Quit();yield break;
+        }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhTigerReel")>=0)
         {
             yield return CheckTiger(end);
@@ -1290,7 +1318,7 @@ public sealed partial class FerryGame : MonoBehaviour
     const MeshUpdateFlags StreamFlags=MeshUpdateFlags.DontRecalculateBounds |
         MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds;
     // Vertex positions use world space even when the actor is far from the ferry.
-    internal static readonly Bounds FieldBounds=new Bounds(new Vector3(18,2,-222),new Vector3(110,36,748));
+    internal static readonly Bounds FieldBounds=new Bounds(new Vector3(40,2,-222),new Vector3(168,36,748));
     // Identity indices and bounds only change when the active portrait changes.
     void ConfigureBody(Mesh mesh,int count)
     {
@@ -1367,6 +1395,13 @@ public sealed partial class FerryGame : MonoBehaviour
         {
             feedback.Muted=!feedback.Muted;
             PlayerPrefs.SetInt("GYH.EffectsOff",feedback.Muted?1:0);
+        }
+        if(CalmWater)
+        {
+            riverCalm+=Mathf.Min(.1f,Time.unscaledDeltaTime);
+            if(riverCalm>=2.24f){EndSurge();return;}
+            Follow();
+            return;
         }
         if(fight.BossFilm>0)
         {
@@ -1491,12 +1526,20 @@ public sealed partial class FerryGame : MonoBehaviour
             fight.TrackTiger(dt);
         if((fight.DreamLord || fight.InkJudge || fight.Sentencer || fight.Trial || fight.General || fight.Oblivion && fight.Pursuers>0 || fight.Gatekeeper && fight.SoulBell<=0) && !fight.Finished && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
         {
-            V dir=fight.Mobs[fight.Sealed?1:0].Position-motor.Position;
+            V dir=(fight.Sealed?(fight.PageSeen?fight.Mobs[1].Position:MistVale.Court):fight.Mobs[0].Position)-motor.Position;
             if(dir.Length>1)motor.Yaw=Mathf.MoveTowardsAngle(motor.Yaw*Mathf.Rad2Deg,Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg,130*dt)*Mathf.Deg2Rad;
         }
         if(fight.Surge || fight.EchoFight)
         {
-            if(fight.Surge?EndSurge():EndEchoIfNeeded())return;
+            if(CalmWater)
+            {
+                SaveBook();
+                riverCalm=0;
+                OnApplicationFocus(true);
+                RefreshHero();
+                return;
+            }
+            if(fight.EchoFight && EndEchoIfNeeded())return;
             if(!fight.Finished && !motor.Rolling && !mouseLook && cameraId<0 && Mathf.Abs(orbit)<.0001f)
             {
                 V d=fight.Mobs[0].Position-motor.Position;
@@ -1543,6 +1586,7 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncSight();
         SyncFlood();
         SyncShrine();
+        ink.SetFloat("_ShrineDusk",fight.ShrineDark?Mathf.Clamp01(fight.FilmAge*.91f):0);
         ink.SetFloat("_Sight",fight.LanternLit?1:0);
         ink.SetVector("_Lantern",World(guide.Lantern));
         ink.SetVector("_Face",World(guide.Face));
@@ -1570,7 +1614,7 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.fieldOfView=portrait?25:fight.Nets || fight.Surge?53:47;
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
-        if(fight.KeeperDuel || fight.Tiger)
+        if(fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial)
         {
             bool visible=fight.BossFilm<=0;
             if(traveler.activeSelf!=visible)traveler.SetActive(visible);
@@ -1584,7 +1628,12 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncSpiritPair();
         SyncCourt();SyncFishing();SyncWitness();SyncAnswer();SyncMoon();SyncDream();SyncSeolhwa();
         if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver);
-        if(fight.BossFilm>0){if(fight.Tiger)TigerShot();else KeeperShot();return;}
+        if(CalmWater)
+        {
+            feedback.AfterStorm(fight,riverCalm);
+            return;
+        }
+        if(fight.BossFilm>0){if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
         if(SnowTalk){SnowCamera();return;}
         if(DreamTalk){DreamCamera();return;}
         if(MoonTalk){MoonCamera();return;}
@@ -1641,7 +1690,7 @@ public sealed partial class FerryGame : MonoBehaviour
     }
     void OnGUI()
     {
-        if(fight.BossFilm>0 || mapOpen || Event.current.type!=EventType.Repaint || page!=Page.Play || ResultOpen || (motor.Vale && fight.Finished)) return;
+        if(CalmWater || fight.BossFilm>0 || mapOpen || Event.current.type!=EventType.Repaint || page!=Page.Play || ResultOpen || (motor.Vale && fight.Finished)) return;
         float r=Radius;
         Color gold=new Color(1,.82f,.5f,.92f),blue=new Color(.03f,.075f,.135f,.78f);
         if(label==null) label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,font=korean};

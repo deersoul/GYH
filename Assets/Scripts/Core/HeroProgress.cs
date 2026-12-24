@@ -56,6 +56,7 @@ namespace GYH
             if(Player.Road){GrantExperience(85);return;}
             if(Trial){if(id==0)GrantExperience(WardenXp);return;}
             if(Player.Vale){GrantExperience(id>=Hollow.First?70:id==3?85:55);return;}
+            if(Roaming && !Player.Willow && id>=4){GrantExperience(id>=12?65:40);return;}
             if(Surge){if(id==0)GrantExperience(SurgeXp);return;}
             GrantExperience(EchoFight?EchoKillXp:Nets?CrabXp:Tiger?HeroProgress.TigerXp:id<0?HeroProgress.KeeperXp:HeroProgress.DrownedXp);
         }

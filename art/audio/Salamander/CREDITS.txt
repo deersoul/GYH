@@ -3,7 +3,7 @@
   https://github.com/sfzinstruments/SalamanderGrandPiano
   Tone.js 배포본  https://github.com/Tonejs/audio/tree/master/salamander
   Creative Commons Attribution 3.0  https://creativecommons.org/licenses/by/3.0/
-  〈강에 두고 온 말〉, 〈월하의 자장가〉와 나루지기 전용곡 〈물길을 거스르는 자〉, 장산범 전용곡 〈솔재 숲의 메아리〉에 그랜드피아노 단음 녹음을 사용했습니다.
+  〈강에 두고 온 말〉, 〈월하의 자장가〉와 나루지기 전용곡 〈물길을 거스르는 자〉, 장산범 전용곡 〈솔재 숲의 메아리〉, 메아리귀 전용곡 〈닫힌 문 너머〉, 물살귀 전용곡 〈거꾸로 흐르는 강〉과 이별 장면의 〈꼬마 사공〉에 그랜드피아노 단음 녹음을 사용했습니다.
   음높이, 음량, 음색과 페달 여운을 조절하고 잔향을 더해 다른 악기와 섞었습니다.
 
 해금 음원 출처
@@ -16,3 +16,5 @@
   정악 Haegeum_JA_009_(3_4th_bpm97)
   https://www.kogl.or.kr/recommend/recommendDivView.do?division=audio&recommendIdx=52307
   세 연주에서 일부 음을 발췌해 음높이와 길이, 음색을 조절하고 피아노와 함께 새 선율로 편곡했습니다.
+
+명부지기 전용곡 「붉은 실」 (WardenInk, WardenNight)에도 위 피아노와 국립국악원 해금 음원 52287, 52288을 사용했습니다.

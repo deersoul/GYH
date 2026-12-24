@@ -47,6 +47,7 @@ public sealed partial class FerryGame
             CaptureScene("echo-reveal");
             Confirm();
             if(!fight.EchoFight){Debug.LogError("GYH echo spawn");Application.Quit(68);yield break;}
+            fight.EndBossCut();
             for(int i=0;i<20;i++)fight.Tick(1f/30,0,-1,false,i==0,false);
             if(EndEchoIfNeeded()){Debug.LogError("GYH echo roll exit");Application.Quit(74);yield break;}
             motor.Position=Hill.Ground(0,68.6f);
@@ -61,12 +62,24 @@ public sealed partial class FerryGame
             {Debug.LogError("GYH echo retry");Application.Quit(70);yield break;}
             RefreshHero();yield return end;
             CaptureScene("echo-idle");
+            fight.EndBossCut();
             for(int i=0;i<43;i++)fight.Tick(1f/30,0,0,false,false,false);
             RefreshHero();
             yield return end;
             CaptureScene("echo-battle");
-            for(int i=0;i<900 && !fight.Finished;i++)
-                fight.Tick(1f/30,0,0,false,fight.Mobs[0].Warning>0 && fight.Mobs[0].Warning<.23f,true,i%30==0,i%30==0);
+            bool sawDark=false;
+            for(int i=0;i<1350 && !fight.Finished;i++)
+            {
+                if(fight.Calling && fight.VoiceLeft<fight.VoiceSpan-.85f)fight.LightLantern(true);
+                fight.Tick(1f/30,0,0,false,fight.NextSound<.125f,true,i%30==0,i%30==0);
+                if(fight.ShrineDark && !sawDark && fight.BossFilm<=0)
+                {
+                    RefreshHero();yield return end;CaptureScene("echo-dark");
+                    if(lamps[0].activeSelf || lamps[1].activeSelf)throw new System.Exception("Stone lamps still on");
+                    sawDark=true;
+                }
+            }
+            if(!sawDark || fight.SealsBroken<1)throw new System.Exception("Missed echo phase");
             if(!EndEchoIfNeeded() || quests.Echo!=EchoStep.Farewell || quests.TotalXp!=2630)
             {Debug.LogError("GYH echo victory");Application.Quit(71);yield break;}
             motor.Position=Hill.Ground(0,76.4f);
@@ -129,6 +142,12 @@ public sealed partial class FerryGame
         if(echoTarget!=EchoPoint.Darae && !fight.LanternLit){ToggleLantern();RefreshHero();return;}
         Open(Page.Echo);
         if(echoTarget!=EchoPoint.Darae)SoundEcho(echoTarget==EchoPoint.West);
+        if(quests.Echo==EchoStep.Listen)
+        {
+            if(echoTarget==EchoPoint.West)feedback.MotherLine(0,-.42f);
+            if(echoTarget==EchoPoint.East)feedback.MotherLine(3,.42f);
+        }
+        if(quests.Echo==EchoStep.Farewell && echoTarget==EchoPoint.Chime)feedback.MotherLine(4,0);
     }
     void ConfirmEcho()
     {
@@ -221,9 +240,10 @@ public sealed partial class FerryGame
         }
         if(quests.Echo==EchoStep.Battle)
         {
-            a="석등을 봉인하니 메아리귀가 모습을 드러냈어.";
-            b="아직도 아이들 엄마 목소리를 흉내 내고 있어.";
-            c="이제 그만해. 애들이 듣고 있잖아.";
+            a="잠깐… 아이들 엄마의 혼이 강물에 갇혀 있어!";
+            b="메아리귀가 그 목소리를 흉내 내서";
+            c="아이들을 사당 밖으로 꾀어내려던 거였구나!";
+            s.Text(626,469,18,"등불을 비추면 목소리의 근원이 드러나요.",jade);
             action="메아리귀와 전투";
             return;
         }

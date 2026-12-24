@@ -5,6 +5,7 @@ Shader "GYH/LanternBloom"
     {
         Cull Off ZWrite Off ZTest Always
         CGINCLUDE
+        float3 _LedgerGrade;
         #include "UnityCG.cginc"
         sampler2D _MainTex,_Near,_Far;
         float4 _MainTex_TexelSize;
@@ -33,7 +34,13 @@ Shader "GYH/LanternBloom"
             float3 glow=tex2D(_Near,uv).rgb*.28+tex2D(_Far,uv).rgb*.62;
             float2 q=uv-.5;
             float v=1-.49*dot(q,q);
-            return half4((rgb+glow*(1-rgb*.55))*v,1);
+            half3 lit=(rgb+glow*(1-rgb*.55))*v;
+            half lum=dot(lit,half3(.299,.587,.114));
+            half red=saturate((lit.r-max(lit.g,lit.b))*3);
+            lit=lerp(lit,lum*half3(.93,.97,1.07),_LedgerGrade.x*(1-red)*.96);
+            half3 paper=lerp(lit,lum*half3(1.25,1.01,.74)+half3(.115,.062,.025),.76);
+            half3 river=lum*half3(.37,.85,1.13)+half3(.012,.066,.09);
+            return half4(lerp(lit,lerp(paper,river,_LedgerGrade.z)*(1-.94*dot(q,q)),_LedgerGrade.y),1);
         }
         ENDCG
         Pass

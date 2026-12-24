@@ -8,6 +8,8 @@ public sealed partial class FerryGame
     readonly Transform[] props=new Transform[14],copies=new Transform[2];
     InnkeeperBody elderBody;
     GuideHead elderFace,youngFace;
+    Transform inkBrush;
+    readonly Transform[] volumes=new Transform[3];
     readonly Transform[] youngFeet=new Transform[2];
 
     Transform ValeObject(string title,Shapes shape)
@@ -40,6 +42,11 @@ public sealed partial class FerryGame
             youngFeet[k].SetParent(props[12],false);
         }
         props[4]=SpiritFigure(valeRoot.transform,Apparition.Judge,out judgeInk);
+        inkBrush=ValeObject("판관의 붓",new ValeProp(14));
+        inkBrush.SetParent(props[4],false);
+        inkBrush.localPosition=new Vector3(.53f,1.068f,.49f);
+        volumes[0]=props[5];
+        for(int i=1;i<3;i++)volumes[i]=Instantiate(props[5],valeRoot.transform);
         for(int i=0;i<2;i++)copies[i]=Instantiate(props[4],valeRoot.transform);
         elderBody=InnkeeperBody.Create(valeRoot.transform,World(MistVale.Elder));
         elderBody.transform.rotation=Quaternion.identity;
@@ -75,7 +82,7 @@ public sealed partial class FerryGame
         bool lit=fight.LanternLit && !fight.Trial && !WardenAppears;
         bool field=!fight.Trial && !LedgerTalk && !MissingTalk && !StationTalk && !TempleTalk;
         Vector3 hero=World(motor.Position);
-        float t=fight.Time;
+        float t=fight.Trial?fight.InkTime:fight.Time;
         elderBody.gameObject.SetActive(lit);
         elderFace.gameObject.SetActive(lit);
         props[6].gameObject.SetActive(lit && (quests.TempleOpen && quests.Temple==TempleStep.Offer || quests.StationOpen && quests.Station==StationStep.Offer || !quests.MissingOpen || quests.Missing==MissingStep.Offer || quests.Missing==MissingStep.Report));
@@ -103,16 +110,25 @@ public sealed partial class FerryGame
             props[10].position=Vector3.Lerp(World(m.Position)+Vector3.up*1.8f,World(m.Strike),u)+Vector3.up*(7*u*(1-u));
         }
         props[4].gameObject.SetActive(fight.Trial || WardenAppears);
-        props[5].gameObject.SetActive(fight.Sealed);
-        if(fight.Sealed)FaceVale(props[5],World(fight.Mobs[1].Position),hero,1);
+        for(int i=0;i<volumes.Length;i++)
+        {
+            var book=volumes[i];
+            book.gameObject.SetActive(fight.Sealed);
+            if(!fight.Sealed)continue;
+            float hit=i==fight.BoundPage?fight.Mobs[1].Flash:0;
+            FaceVale(book,World(Encounter.Pages[i])+Vector3.up*(.092f*Mathf.Sin(3*t+i)),hero,1+hit*.39f);
+            book.Rotate(-11-65*hit,9*Mathf.Sin(2*t+i),5*Mathf.Cos(t*2+i));
+        }
         if(fight.Trial || WardenAppears)
         {
             Vector3 center=World(WardenAppears?MistVale.Shrine:fight.Mobs[0].Position);
             Vector3 viewer=WardenAppears?center+Vector3.forward:hero;
-            float rise=WardenAppears && verse==2?Mathf.Clamp01(pageTime):1;
+            float rise=WardenAppears && verse==2?Mathf.Clamp01(pageTime):fight.Trial && !fight.LastInk && fight.BossFilm>0?Mathf.SmoothStep(0,1,fight.FilmAge/.89f):1;
             FaceVale(props[4],center+Vector3.up*(.13f*Mathf.Sin(t*2)+.21f-3.6f*(1-rise)),viewer,1.54f);
             var mob=fight.Trial?fight.Mobs[0]:null;
             float wind=mob!=null && mob.Warning>0?1-mob.Warning/fight.WindupTime:0;
+            float swipe=mob==null?0:Mathf.Sin(Mathf.PI*mob.Splash/.26f);
+            inkBrush.localRotation=Quaternion.Euler(16-49*wind+67*swipe,0,-23+wind*53-68*swipe+(fight.Sealed?49*Mathf.Sin(t*4):0));
             RitualPose(judgeInk,wind,mob==null?0:mob.Splash/.26f,mob==null?0:mob.Flash,fight.Sealed?1:0);
         }
         for(int j=0;j<2;j++)
@@ -126,19 +142,29 @@ public sealed partial class FerryGame
         props[13].gameObject.SetActive(Flashback && reading==LedgerStep.Shard);
         if(Flashback)
         {
-            float u=Mathf.SmoothStep(0,1,pageTime/2.8f);
-            bool falling=reading!=LedgerStep.Ribbon;
-            Vector3 bank=new Vector3(17,.075f,-174);
-            Vector3 child=bank+new Vector3(falling?1.25f:-1.53f+1.01f*u,falling?-.17f-u*.71f:.055f*Mathf.Abs(Mathf.Sin(pageTime*8)),0);
-            float step=falling?0:Mathf.Sin(10*pageTime);
-            props[12].SetPositionAndRotation(child,Quaternion.Euler(falling?-43*u:0,falling?-58:49,falling?14:step*4));
-            youngFace.PoseChild(pageTime,!falling,falling?1:0);
+            bool rescue=reading==LedgerStep.Shard,run=reading==LedgerStep.Ribbon;
+            float plunge=Mathf.SmoothStep(0,1,pageTime/1.55f);
+            float lift=rescue?Mathf.SmoothStep(0,1,(pageTime-1.08f)/1.45f):0;
+            float depth=run?0:rescue?1-lift*.81f:plunge;
+            float stride=run?Mathf.Sin(10*pageTime):0;
+            float travel=run?Mathf.SmoothStep(0,1,pageTime/2.56f):1;
+            Vector3 bank=new Vector3(17,.055f,-174);
+            Vector3 child=bank+new Vector3(-1.52f+travel*1.22f+1.43f*depth,
+                -.55f*depth+.054f*Mathf.Abs(stride)+.024f*Mathf.Sin(4*pageTime),0);
+            Transform girl=props[12];
+            girl.SetPositionAndRotation(child,Quaternion.Euler(-26*depth,run?67:Mathf.Lerp(67,-61,rescue?1:plunge),stride*4+depth*6));
+            youngFace.PoseChild(pageTime,run,depth);
             for(int i=0;i<2;i++)
             {
                 float side=i==0?-1:1;
-                youngFeet[i].localPosition=new Vector3(.078f*side,.056f*Mathf.Max(0,step*side),.16f*step*side);
+                youngFeet[i].localPosition=new Vector3(.078f*side,.056f*Mathf.Max(0,stride*side),.16f*stride*side);
             }
-            props[13].position=bank+new Vector3(.39f,.82f-.57f*u,0);
+            if(rescue)
+            {
+                float reach=Mathf.SmoothStep(0,1,pageTime/1.08f);
+                Vector3 palm=girl.TransformPoint(new Vector3(0,.66f,.23f));
+                props[13].position=palm-new Vector3(.23f,.262f,0)+new Vector3(-.64f,.94f,0)*(1-reach);
+            }
         }
     }
     void LedgerCamera()
@@ -147,9 +173,11 @@ public sealed partial class FerryGame
         Vector3 focus,offset;
         if(Flashback)
         {
-            focus=props[12].position+Vector3.up*.47f;
-            if(reading==LedgerStep.Shard)focus+=new Vector3(-.52f,.41f,0);
-            offset=new Vector3(-.51f,1.13f,4.12f);
+            float u=Mathf.SmoothStep(0,1,pageTime/2.55f);
+            bool rescue=reading==LedgerStep.Shard;
+            focus=props[12].position+Vector3.up*(rescue?.612f:.458f);
+            if(rescue)focus+=Vector3.left*.26f;
+            offset=new Vector3(-.74f+.89f*u,.85f+.19f*u,(rescue?3.52f:4.48f)-u*.66f);
         }
         else if(WardenAppears)
         {
@@ -168,6 +196,8 @@ public sealed partial class FerryGame
         }
         cam.transform.position=focus+offset;
         cam.transform.LookAt(focus);cam.fieldOfView=35;
+        if(Flashback && feedback)feedback.MemoryRiver(props[12].position,props[12].TransformPoint(new Vector3(0,.66f,.23f)),
+            pageTime,reading==LedgerStep.Stocking,reading==LedgerStep.Shard);
     }
     bool EndTrial()
     {

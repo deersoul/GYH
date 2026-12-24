@@ -6,6 +6,7 @@ public sealed class LanternBloom : MonoBehaviour
 {
     Material glow;
     internal StoryCanvas story;
+    internal FerryGame game;
     void Awake()
     {
         var shader=Resources.Load<Shader>("LanternBloom");
@@ -27,6 +28,7 @@ public sealed class LanternBloom : MonoBehaviour
         Graphics.Blit(wide,far,glow,1);
         glow.SetTexture("_Near",near);
         glow.SetTexture("_Far",far);
+        if(game)glow.SetVector("_LedgerGrade",game.LedgerGrade);
         Graphics.Blit(src,dst,glow,2);
         if(story)story.Paint(src,dst);
         RenderTexture.ReleaseTemporary(small);

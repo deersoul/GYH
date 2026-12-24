@@ -90,7 +90,7 @@ public sealed partial class FerryGame
             echoes[0]=EchoPiece(EchoArt.Part.Ripple);
             echoes[1]=Instantiate(echoes[0],transform);
         }
-        float t=fight.Time+(EchoTalk?pageTime:0);
+        float t=fight.EchoFight?fight.EchoClock:fight.Time+(EchoTalk?pageTime:0);
         DisplayHill(windBell.gameObject,lit && village && quests.Echo>=EchoStep.Chime && quests.Echo<=EchoStep.Farewell);
         windBell.rotation=Quaternion.Euler(0,180+Mathf.Sin(2*t)*14,Mathf.Sin(4*t)*6);
         for(int i=0;i<2;i++)
@@ -114,6 +114,8 @@ public sealed partial class FerryGame
         if(!mantle)return;
         var m=fight.EchoFight?fight.Mobs[0]:null;
         float wind=m!=null && m.Warning>0?1-m.Warning/fight.WindupTime:0;
+        if(fight.Calling)wind=.78f+.2f*Mathf.Sin(t*6);
+        if(fight.EchoFight && fight.BossFilm>0)wind=Mathf.Sin(Mathf.PI*fight.FilmAge/fight.BossCutLength);
         DisplayHill(mantle.gameObject,boss);
         foreach(var voice in afterVoices)DisplayHill(voice.gameObject,boss && wind>.04f);
         if(!boss)return;
@@ -122,6 +124,12 @@ public sealed partial class FerryGame
         d.y=0;
         Quaternion facing=d.sqrMagnitude>.001f?Quaternion.LookRotation(d):Quaternion.identity;
         Vector3 center=pos+Vector3.up*(.094f+.05f*Mathf.Sin(t*2.3f)+wind*.11f);
+        if(fight.Stunned>0)
+        {
+            float bend=Mathf.Clamp01(fight.Stunned*3);
+            center-=Vector3.up*(.38f*bend);
+            facing*=Quaternion.Euler(24*bend,0,0);
+        }
         mantle.SetPositionAndRotation(center,facing);
         RitualPose(echoGhostInk,wind,m==null?0:m.Splash/.23f,m==null?0:m.Flash);
         if(wind<=.04f)return;

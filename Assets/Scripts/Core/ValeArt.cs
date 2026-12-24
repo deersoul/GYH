@@ -118,14 +118,29 @@ namespace GYH
             if(id==13)
             {
                 material=Fabric.Plain;
-                Tube(Up*1.51f-Right*.8f,Up*.51f,.397f,.217f,0x121220,18);
-                Tube(Up*.7f-Right*.17f,Up*.39f+Right*.12f,.089f,.101f,0xd5baa4,10);
-                Oval(Up*.36f+Right*.159f,.111f,.12f,.063f,0xd5baa4);
-                for(int k=-2;k<=2;k++)
+                V cuff=Up*.46f+Right*.057f,axis=(Up-Right*.81f).Unit;
+                Tube(cuff+axis*2.05f,cuff,.283f,.153f,0x121220,24);
+                for(int i=0;i<3;i++)
                 {
-                    V p=Up*.34f+Right*.177f+North*(k*.036f);
-                    Tube(p,p+Right*(.09f+.043f*k)-Up*(.175f-.02f*k*k),.029f,.014f,0xd5baa4,6);
+                    V edge=cuff+axis*(.012f+i*.023f);
+                    Tube(edge,edge+axis*.012f,.159f,.16f,i==1?0x604d39:0xaf8b54,24);
                 }
+                material=Fabric.Skin;
+                const int skin=0xe0b299;
+                V palm=Up*.337f+Right*.153f;
+                Tube(cuff+axis*.034f,palm,.057f,.062f,skin,16);
+                Oval(palm,.074f,.071f,.064f,skin,18,11);
+                for(int k=0;k<4;k++)
+                {
+                    V p=palm+new V(.048f,-.026f,(k-1.5f)*.029f);
+                    V bend=p+Right*(.062f-.005f*k)-Up*(.041f+.008f*k);
+                    V tip=bend-Right*.007f-Up*(.045f-.004f*k);
+                    Tube(p,bend,.019f,.015f,skin,10);
+                    Oval(bend,.016f,.016f,.016f,skin,10,6);
+                    Tube(bend,tip,.015f,.012f,skin,10);
+                    Oval(tip,.012f,.013f,.012f,skin,10,6);
+                }
+                Tube(palm+North*.035f,palm+North*.06f+Right*.038f-Up*.077f,.029f,.018f,skin,12);
                 return;
             }
             if(id==6)
@@ -140,13 +155,43 @@ namespace GYH
                 }
                 return;
             }
+            if(id==14)
+            {
+                // Brush balanced about the grip, with a tapered, ink-soaked tip.
+                material=Fabric.Wood;
+                Tube(Up*(-.49f),Up*1.16f,.04f,.034f,0x50211b,12);
+                material=Fabric.Plain;
+                foreach(float y in new[]{-.48f,-.36f,.18f,1.06f,1.14f})
+                    Tube(Up*y,Up*(y+.042f),.048f,.048f,0xd4a45e,12);
+                Tube(Up*(-.47f),Up*(-.64f),.066f,.089f,0x251920,12);
+                Tube(Up*(-.64f),Up*(-.81f),.089f,.107f,0xcaa57a,12);
+                Tube(Up*(-.81f),Up*(-1.17f)+Right*.058f,.107f,.004f,0x19111c,12);
+                return;
+            }
             if(id==5)
             {
-                material=Fabric.Light;
-                Box(Up*1.25f,.63f,1.52f,.068f,0xffab46);
-                material=Fabric.Ribbon;
-                for(int i=0;i<9;i++)Box(Up*(.65f+i*.149f)+North*.046f,i%2==0?.41f:.25f,.048f,.023f,0x761d21);
-                Box(Up*1.22f+North*.05f,.048f,1.2f,.023f,0x841b14);
+                V c=Up*1.23f;
+                material=Fabric.Plain;
+                Box(c,.79f,1.14f,.137f,0xe0c18c);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Box(c+North*(k*.081f),.84f,1.19f,.034f,0x192233);
+                    material=Fabric.Light;
+                    Box(c+Up*(k*.55f)+North*.105f,.78f,.015f,.009f,0xe8a650);
+                    Box(c+Right*(k*.382f)+North*.105f,.015f,1.11f,.009f,0xc28e4c);
+                    material=Fabric.Plain;
+                }
+                Box(c+Right*.193f+Up*.119f+North*.109f,.186f,.749f,.018f,0xffe0a5);
+                for(int i=0;i<12;i++)
+                    Box(c+Right*(.19f+.016f*Sin(i))+Up*(.412f-i*.051f)+North*.121f,i%2==0?.077f:.117f,.017f,.01f,0x331b1b);
+                Box(c+Right*.19f-Up*.362f+North*.112f,.131f,.13f,.018f,0xbd211a);
+                for(int i=0;i<6;i++)
+                {
+                    V a=c-Right*.302f+Up*(i*.197f-.495f)+North*.118f;
+                    Tube(a,a-Right*.13f,.013f,.013f,0xffca77,6);
+                    Tube(a-Right*.13f,a-Right*.13f-North*.22f,.013f,.013f,0xffca77,6);
+                    if(i<5)Tube(a,a+Up*.197f,.012f,.012f,0xeab76b,6);
+                }
                 return;
             }
             if(id>=7 && id!=9)

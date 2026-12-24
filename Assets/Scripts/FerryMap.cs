@@ -34,14 +34,14 @@ public sealed partial class FerryGame
     }
     static V XZ(float x,float z)=>new V(x,0,z);
     static readonly Chart[] Charts={
-        new Chart("나루터와 솔재 숲",13,-44,4.46f,new[]{
+        new Chart("나루터와 솔재 숲",39,-44,4.46f,new[]{
             new MapSite("나루터",FerryQuests.Pier),new MapSite("투호장",Tuho.Center),
             new MapSite("주막",FerryQuests.Inn),new MapSite("수련장",Riverbank.PracticeSpot),
             new MapSite("갈대벌",Encounter.Lairs[1]),new MapSite("솔재마을",FerryQuests.Yeoni),
-            new MapSite("안개골 입구",MistVale.Gate),new MapSite("낚시터",Angling.Spot)},
+            new MapSite("안개골 입구",MistVale.Gate),new MapSite("낚시터",Angling.Spot),new MapSite("깊은 갈대벌",Encounter.Lairs[14])},
             new[]{XZ(0,9),XZ(0,-17),XZ(-2,-28),XZ(0,-40),FerryQuests.Pass,XZ(1,-62),XZ(0,-74),MistVale.Gate},
             new[]{Tuho.Center,FerryQuests.Arrival,XZ(-1,-21),Riverbank.PracticeSpot},
-            new[]{XZ(-18,-33),XZ(-2,-36),Encounter.Gate,XZ(38,-36),XZ(58,-40)},
+            new[]{XZ(-18,-33),XZ(-2,-36),Encounter.Gate,XZ(38,-36),XZ(58,-40),XZ(73,-52),XZ(98,-69)},
             new[]{XZ(-12,-65),XZ(0,-63),FerryQuests.Yeoni}),
         new Chart("버들마을",0,68,5.38f,new[]{
             new MapSite("산속 사당",Hill.Door),new MapSite("산길",Hill.Boat),

@@ -353,7 +353,8 @@ sealed partial class InnkeeperBody : MonoBehaviour
     public float Lean {get;private set;}
     public float Voice {get;private set;}
     float gesture,bow,attention;
-    public void Pose(float t,float elapsed,bool talking,bool detail,bool thanks,float dt,bool near)
+    public void Pose(float t,float elapsed,bool talking,bool detail,bool thanks,float dt,bool near,
+        float kneel=0,int reaching=-1,V3 touch=default(V3),float blend=0)
     {
         float breath=Sin(t*1.73f)+.22f*Sin(t*3.46f-.63f);
         float shift=Sin(t*.79f+.51f*Sin(t*.44f));
@@ -367,9 +368,9 @@ sealed partial class InnkeeperBody : MonoBehaviour
         float syllable=(.53f+.35f*Sin(18*elapsed)+.12f*Sin(29*elapsed))*(.74f+.26f*Sin(5.57f*elapsed));
         Voice=Lerp(Voice,speak*syllable,1-Exp(-32*dt));
         float sway=shift*(1-.65f*attention);
-        bones[hips].localPosition=pivots[hips]+X*(.014f*sway-.014f*gesture)+Y*(.003f*breath-.012f*bow)-Z*(.026f*bow);
+        bones[hips].localPosition=pivots[hips]+X*(.014f*sway-.014f*gesture)+Y*(.003f*breath-.012f*bow-.451f*kneel)-Z*(.026f*bow);
         bones[hips].localRotation=Quaternion.Euler(0,1.7f*sway,-.9f*sway);
-        Lean=1+.67f*breath+7*bow+gesture*2.3f;
+        Lean=1+.67f*breath+7*bow+gesture*2.3f+6*kneel;
         bones[chest].localRotation=Quaternion.Euler(Lean,-6*gesture+1.6f*Sin(.82f*t),1.9f*sway);
         for(int i=0;i<2;i++)
         {
@@ -386,7 +387,24 @@ sealed partial class InnkeeperBody : MonoBehaviour
                 bones[knuckles[k]].localRotation=Quaternion.AngleAxis(relax+motion,curlAxes[k]);
             }
         }
+        if(reaching>=0 && blend>0)TouchHead(reaching,touch,blend);
         if(!trousers)Simulate(t,dt,near);
+    }
+    // Solve in world space before cloth integration so the cuff stays on the wrist.
+    void TouchHead(int i,V3 target,float blend)
+    {
+        var a=bones[upper[i]];var b=bones[lower[i]];var c=bones[hand[i]];
+        float l=(a.position-b.position).magnitude,r=(b.position-c.position).magnitude;
+        V3 dir=(target-a.position).normalized;
+        float d=Clamp((target-a.position).magnitude,.08f,l+r-.006f);
+        V3 pole=V3.ProjectOnPlane(transform.right*(i==0?-1:1)-transform.up,dir).normalized;
+        float along=(l*l-r*r+d*d)/(2*d);
+        V3 elbow=dir*along+pole*Sqrt(Max(0,l*l-along*along));
+        var upperStart=a.rotation;
+        a.rotation=Quaternion.FromToRotation(b.position-a.position,elbow)*a.rotation;
+        b.rotation=Quaternion.Slerp(b.rotation,Quaternion.FromToRotation(c.position-b.position,a.position+dir*d-b.position)*b.rotation,blend);
+        a.rotation=Quaternion.Slerp(upperStart,a.rotation,blend);
+        c.rotation=Quaternion.Slerp(c.rotation,transform.rotation*Quaternion.Euler(5,i==1?59:-59,0),blend);
     }
     void OnDestroy(){ Destroy(fringeMesh);Destroy(material);Destroy(mesh); }
 }

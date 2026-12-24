@@ -5,7 +5,10 @@ namespace GYH
     public sealed partial class Encounter
     {
         public static readonly V Gate=new V(30,0,-36);
-        public static readonly V[] Lairs={new V(40,0,-36),new V(44,0,-32),new V(54,0,-42),new V(58,0,-38)};
+        public static readonly V[] Lairs={new V(40,0,-36),new V(44,0,-32),new V(54,0,-42),new V(58,0,-38),
+            new V(45,0,-59),new V(49,0,-62),new V(62,0,-68),new V(59,0,-72),
+            new V(72,0,-31),new V(75,0,-35),new V(73,0,-52),new V(78,0,-54),
+            new V(94,0,-43),new V(98,0,-40),new V(92,0,-66),new V(97,0,-69)};
         public const float Sight=6.5f, Leash=12, Respawn=25;
         public const int WildHp=58;
         public bool Roaming {get;private set;}
@@ -18,7 +21,7 @@ namespace GYH
         }
         public static readonly V[] Causeway={new V(-1.48f,0,65),new V(1.73f,0,73),new V(-1.17f,0,82)};
         public V[] FieldHomes {get{return Player.Willow?Causeway:Lairs;}}
-        int FieldHealth {get{return Player.Willow?124:WildHp;}}
+        int FieldHealth(int id){return Player.Willow?124:id>=12?178:id>=4?102:WildHp;}
         Drowned[] pack,bankPack,willowPack;
         static readonly Drowned[] emptyPack=new Drowned[0];
         void FieldBoundary(float fieldElapsed)
@@ -40,7 +43,7 @@ namespace GYH
             State=inside?ActionState.Skirmish:ActionState.Waiting;
             if(!inside)
             {
-                foreach(var m in pack)if(m.Hp>0){ResetSpirit(m);m.Hp=FieldHealth;}
+                for(int i=0;i<pack.Length;i++)if(pack[i].Hp>0){ResetSpirit(pack[i]);pack[i].Hp=FieldHealth(i);}
                 Mobs=emptyPack;
                 return;
             }
@@ -48,7 +51,7 @@ namespace GYH
             {
                 pack=new Drowned[FieldHomes.Length];
                 if(Player.Willow)willowPack=pack;else bankPack=pack;
-                for(int i=0;i<pack.Length;i++)pack[i]=new Drowned(FieldHomes[i].x,FieldHomes[i].z,.45f){Hp=FieldHealth};
+                for(int i=0;i<pack.Length;i++)pack[i]=new Drowned(FieldHomes[i].x,FieldHomes[i].z,.45f){Hp=FieldHealth(i)};
             }
             Mobs=pack;
             for(int i=0;i<pack.Length;i++)
@@ -78,7 +81,7 @@ namespace GYH
                     m.DeathAge+=dt;
                     if(m.DeathAge>=Respawn && (Player.Position-home).Length>Sight)
                     {
-                        ResetSpirit(m);m.Hp=FieldHealth;m.DeathAge=0;m.Position=home;Alive++;
+                        ResetSpirit(m);m.Hp=FieldHealth(i);m.DeathAge=0;m.Position=home;Alive++;
                     }
                     continue;
                 }
@@ -100,7 +103,7 @@ namespace GYH
                 if(m.Temperament==Temper.Return)
                 {
                     V toHome=home-m.Position;
-                    if(toHome.Length<dt*4.1f){m.Position=home;ResetSpirit(m);m.Hp=FieldHealth;}
+                    if(toHome.Length<dt*4.1f){m.Position=home;ResetSpirit(m);m.Hp=FieldHealth(i);}
                     else m.Position+=toHome.Unit*(dt*4.1f);
                     continue;
                 }
@@ -112,7 +115,7 @@ namespace GYH
                     if(m.Warning==0)
                     {
                         m.Splash=.26f;m.Ready=1.04f;
-                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(Player.Willow?23:13);
+                        if((Player.Position-m.Strike).Length<=Drowned.Reach)ReceiveStrike(Player.Willow?23:i>=12?32:i>=4?21:13);
                     }
                     continue;
                 }
@@ -135,22 +138,33 @@ namespace GYH
         void EastMeadow()
         {
             // The main bank mesh ends at x=36. Keep the gate flush with it.
-            for(int i=0;i<66;i++)
+            for(int i=0;i<75;i++)
             {
-                float x=36+i*.5f;
-                Meadow(new V(x,0,-20),new V(x+.5f,0,-20),North*(-52));
+                float x=36+i;
+                Meadow(new V(x,0,-20),new V(x+1,0,-20),North*(-82));
             }
-            for(int i=0;i<74;i++)
+            for(int i=0;i<112;i++)
             {
-                V p=i<18?new V(69,0,-20-i*1.86f):new V(32+(i-18)/2*1.35f,0,i%2==0?-20:-52);
+                V p=i<32?new V(111,0,-20-i*2):new V(32+(i-32)/2*2,0,i%2==0?-20:-82);
                 material=Fabric.Granite;
                 Oval(p-Up*.73f,2.1f,Rand(1.51f,2.56f),2.1f,0x55596a,7,4);
                 if(i%3==0)PineTree(p,Rand(5.7f,10.5f));
             }
-            for(int i=0;i<850;i++)
+            for(int i=0;i<2800;i++)
             {
-                V p=new V(Rand(31,68),0,Rand(-50,-22));
-                if(Math.Abs(p.z+36+Sin(p.x*.28f)*1.5f)>1.53f)Grass(p,i);
+                V p=new V(Rand(35,110),0,Rand(-81,-21));
+                if(Math.Abs(p.z+36+Sin(p.x*.28f)*1.5f+Math.Max(0,p.x-51)*.69f)>1.53f)Grass(p,i);
+            }
+            // Small waystones mark the road between packs, with a clear run down its centre.
+            for(int j=0;j<9;j++)
+            {
+                float x=58+j*5.7f;
+                V cairn=new V(x,0,-36-Sin(x*.28f)*1.5f-(x-51)*.69f+(j%2==0?3:-3));
+                material=Fabric.Granite;
+                for(int k=0;k<4;k++)
+                    Oval(cairn+Up*(.09f+.23f*k)+Right*Rand(-.067f,.067f),.57f-k*.093f,.165f,.39f-k*.051f,0x746c66,8,4);
+                Lamp(cairn+Up*1.18f,.57f);
+                for(int k=0;k<24;k++)Grass(cairn+new V(Rand(-1,1),0,Rand(-1,1)),k);
             }
             for(int i=-1;i<=1;i+=2)
             {

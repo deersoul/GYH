@@ -218,8 +218,12 @@ public sealed partial class FerryGame
         var line=DreamLines[verse];
         bool last=verse==DreamLines.Length-1;
         if(Meeting && last)s.Box(new Rect(-1500,-900,4280,2520),new Color(.008f,.019f,.041f,Mathf.SmoothStep(0,1,pageTime/1.68f)));
-        s.Round(new Rect(356,21,568,46),14,inkBlue);
-        s.Text(640,44,21,Recalling?"열두 해 전   ·   "+DreamGarden.Objects[(int)dreamScene-1]:"제4장   ·   어머니의 자장가",amber,true,true);
+        if(Recalling)MemoryHeading(s,"월하마을 옛집  ·  "+DreamGarden.Objects[(int)dreamScene-1]);
+        else
+        {
+            s.Round(new Rect(356,21,568,46),14,inkBlue);
+            s.Text(640,44,21,"제4장   ·   어머니의 자장가",amber,true,true);
+        }
         s.Round(new Rect(87,438,1106,230),22,inkBlue);
         s.Text(126,474,23,line.who,amber,false,true);
         s.Text(126,514,23,line.a,paper);s.Text(126,550,23,line.b,paper);

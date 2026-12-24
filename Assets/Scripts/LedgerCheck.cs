@@ -8,7 +8,7 @@ public sealed partial class FerryGame
         string testKey=BookKey+".Ledger."+System.Guid.NewGuid().ToString("N");
         try
         {
-            Scene(true);
+            Scene(true);arrivalFade=noticeTime=0;
             motor.Position=FerryQuests.Inn+new V(1.4f,0,-1.23f);
             RefreshHero();Interact();
             if(!LedgerTalk || !LedgerOffer){Debug.LogError("GYH ledger legacy");Application.Quit(111);yield break;}
@@ -82,7 +82,7 @@ public sealed partial class FerryGame
                 if(!LedgerTalk || reading!=(LedgerStep)part){Debug.LogError("GYH ledger dialog "+part+" "+quests.Ledger+" "+fight.Pursuers);Application.Quit(114);yield break;}
                 while(LedgerTalk)
                 {
-                    pageTime=1.7f;
+                    pageTime=Flashback && part==4?2.27f:1.7f;
                     SyncVale();LedgerCamera();yield return end;
                     if(verse==0 || Flashback || part==1 && verse==4 || part==4 && verse==3)
                         CaptureScene("ledger-"+part+"-"+verse);
@@ -93,17 +93,29 @@ public sealed partial class FerryGame
             if(!fight.Trial){Debug.LogError("GYH no trial");Application.Quit(115);yield break;}
             for(int k=0;k<750 && !fight.Finished;k++)fight.Tick(.05f,0,0,false,false,false);
             if(fight.Health>0 || quests.Ledger!=LedgerStep.Trial){Debug.LogError("GYH death");Application.Quit(116);yield break;}
-            EnterVale(true,true);
-            bool mirage=false,sealSeen=false,chainSeen=false;
+            EnterVale(true,true);arrivalFade=noticeTime=0;
+            bool mirage=false,sealSeen=false,chainSeen=false,litSeen=false,darkSeen=false;
             for(int j=0;j<2400 && !fight.Finished;j++)
             {
-                if(fight.Veiled)
+                if(fight.Veiled && fight.BossFilm<=0)
                 {
-                    RefreshHero();yield return end;CaptureScene("ledger-mirage");
-                    ToggleLantern();mirage=true;
+                    RefreshHero();yield return end;CaptureScene(fight.Sealed?"ledger-hidden":"ledger-mirage");
+                    mirage|=!fight.Sealed;ToggleLantern();
+                }
+                if(fight.PageSeen && fight.BossFilm<=0 && fight.Sentence<fight.SentenceLength-.38f &&
+                    (fight.LastInk?!darkSeen:!litSeen))
+                {
+                    RefreshHero();yield return end;CaptureScene(fight.LastInk?"ledger-black":"ledger-thread");
+                    if(fight.LastInk)darkSeen=true;else litSeen=true;
                 }
                 bool dodge=fight.Mobs[0].Warning>0 && fight.Mobs[0].Warning<.23f;
-                fight.Tick(1f/30,0,0,false,dodge,true,j%12==0,j%12==0);
+                V seek=fight.PageSeen && !fight.PageInReach?(fight.Mobs[1].Position-motor.Position).Unit.Turn(-motor.Yaw):new V();
+                bool strike=!fight.Sealed || fight.Sentence<fight.SentenceLength-1.35f;
+                fight.Tick(1f/30,seek.x,seek.z,false,dodge,strike,strike && j%12==0,strike && j%12==0);
+                float fieldGain=.35f;
+                MixBoss(ref fieldGain,1f/30);
+                if(j==46 && (!tideSong.clip || !tideDrums.clip || tideSong.clip.name!="WardenInk" || tideDrums.clip.name!="WardenNight"))
+                    throw new System.Exception("Missing warden music");
                 if(j==46 || (!sealSeen && fight.Sealed) || (!chainSeen && fight.Chains && fight.Mobs[0].Warning>.2f))
                 {
                     RefreshHero();yield return end;
@@ -111,7 +123,7 @@ public sealed partial class FerryGame
                     chainSeen|=fight.Chains;sealSeen|=fight.Sealed;
                 }
             }
-            if(fight.BrokenSeals!=2 || !mirage || !chainSeen || !EndTrial())
+            if(fight.BrokenSeals!=2 || !litSeen || !darkSeen || !mirage || !chainSeen || !EndTrial())
             {Debug.LogError("GYH warden fight "+fight.State+" "+fight.BrokenSeals+" "+fight.Calls+" "+fight.Health);Application.Quit(117);yield break;}
             int award=quests.TotalXp;
             int bottles=quests.Potions;

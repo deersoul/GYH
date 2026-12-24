@@ -34,7 +34,7 @@ namespace GYH
             if(Nets)return CrabHp;
             if(Rescue)return AmbushHp;
             if(Surge)return id==0?SurgeHp:64;
-            return Roaming?FieldHealth:Drowned.MaxHp;
+            return Roaming?FieldHealth(id):Drowned.MaxHp;
         }
         public string EnemyName(int id)
         {
@@ -46,12 +46,12 @@ namespace GYH
             if(FareHunt)return "떠도는 망자";
             if(Gatekeeper)return "문지기 망령";
             if(Player.Road)return General && id==0?"흑마장군":"귀병";
-            if(Trial)return id==0?"명부지기":"봉인 부적";
+            if(Trial)return id==0?"명부지기":"진짜 명부";
             if(Player.Vale)return id<Hollow.First?MistVale.Names[id]:"길 잃은 망자";
             if(EchoFight)return "메아리귀";
             if(Nets)return "그물귀";
             if(Surge && id==0)return "물살귀";
-            return "물귀";
+            return Roaming && !Player.Willow && id>=4?(id>=12?"늪 물귀":"갈대 물귀"):"물귀";
         }
     }
 }

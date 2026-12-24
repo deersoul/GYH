@@ -102,10 +102,11 @@ public sealed partial class FerryGame
         bool last=verse==WitnessLines.Length-1;
         bool ledger=witnessScene==QuestStage.Ready && verse==LedgerPage;
         if(ShowingTestimony || ledger)DrawWitnessBook(s,ShowingTestimony);
+        else if(RememberWharf || RememberSupper)MemoryHeading(s,RememberWharf?"주막 앞 나루":"주막 안방");
         else
         {
             s.Round(new Rect(398,19,484,46),12,inkBlue);
-            string header=RememberWharf || RememberSupper?"열두 해 전":"제3장";
+            const string header="제3장";
             s.Text(640,42,21,header+"   ·   그날 밤의 증인      "+(verse+1)+" / "+WitnessLines.Length,amber,true,true);
         }
         if(RememberSupper)

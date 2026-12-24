@@ -82,15 +82,57 @@ namespace GYH
 
     public sealed partial class Encounter
     {
-        public const int WardenHp=680,SealHp=64,WardenXp=300;
+        public const int WardenHp=680,SealHp=64,WardenXp=300,LastInkHp=WardenHp*3/10;
+        public const float WardenIntro=3.26f,InkCut=2.26f,BookReach=2.28f;
+        public bool LastInk {get;private set;}
+        public float InkTime {get{return Time+FilmAge+(LastInk?WardenIntro:0);}}
+        public float SentenceLength {get{return LastInk?6.5f:8;}}
+        public static readonly V[] Pages={new V(-3.26f,0,-176),new V(0,0,-179.14f),new V(3.26f,0,-176)};
+        int openingSlot;
+        public int BoundPage {get;private set;}
+        public bool PageSeen {get{return Sealed && LanternLit;}}
+        public bool PageInReach {get{return PageSeen && (Player.Position-Mobs[1].Position).Length<=BookReach;}}
+        void SummonBooks()
+        {
+            var boss=Mobs[0];
+            boss.Warning=boss.Flash=boss.Splash=0;
+            boss.Position=MistVale.Court+new V(0,0,-4.56f);
+            boss.Ready=.95f;
+            Judgments++;
+            if(Judgments==2){LastInk=true;BossFilm=InkCut;}
+            BoundPage=(openingSlot+Judgments-1)%3;
+            V p=Pages[BoundPage];
+            Mirage=0;
+            LightLantern(false);
+            Sentence=SentenceLength;
+            Mobs[1]=new Drowned(p.x,p.z,0){Hp=SealHp,Temperament=Temper.Chase};
+            Alive=Pursuers=2;
+            StopInkAttacks();
+        }
+        void StopInkAttacks()
+        {
+            BurnsLeft=0;
+            queuedCharm=false;
+            for(int j=0;j<Charms.Length;j++)Charms[j].Live=false;
+        }
+        void RipPage()
+        {
+            Sentence=0;
+            BrokenSeals++;
+            LastTear=Time;
+            StopInkAttacks();
+            Mobs[0].Position=MistVale.Court+new V(0,0,-2.25f);
+            Mobs[0].Ready=1.33f;
+        }
         public bool Trial {get;private set;}
         public float Slow,Sentence,Mirage;
         public bool Chains;
         public V ChainOrigin,ChainAxis;
         public int Judgments,BrokenSeals;
-        public bool Veiled {get{return (General && Darkness>0 || (Trial || InkJudge || DreamLord) && Mirage>0) && !LanternLit;}}
+        public float LastTear {get;private set;}
+        public bool Veiled {get{return (General && Darkness>0 || Sealed || (Trial || InkJudge || DreamLord) && Mirage>0) && !LanternLit;}}
         public bool Sealed {get{return Trial && Sentence>0;}}
-        public static Encounter ValeFight(int xp,V at,int hp,bool trial)
+        public static Encounter ValeFight(int xp,V at,int hp,bool trial,int firstPage=0)
         {
             var f=new Encounter(false,xp,true);
             f.Trial=trial;
@@ -105,6 +147,8 @@ namespace GYH
             f.Spirit=0;
             if(trial)
             {
+                f.BossFilm=WardenIntro;
+                f.openingSlot=firstPage%3;
                 f.Mobs=new[]{new Drowned(0,-178,.93f){Hp=WardenHp,Temperament=Temper.Chase},
                     new Drowned(0,-175,0){Hp=0,DeathAge=10}};
                 f.Alive=f.Pursuers=1;
@@ -131,7 +175,7 @@ namespace GYH
             {
                 Mobs[1].Flash=Cool(Mobs[1].Flash,dt);
                 Sentence=Cool(Sentence,dt);
-                if(Sentence==0){Health=0;Enter(ActionState.Fallen,0);}
+                if(Sentence==0){Health=0;StopInkAttacks();Enter(ActionState.Fallen,0);}
                 return;
             }
             if(Mirage>0)
@@ -147,17 +191,7 @@ namespace GYH
                 m.Splash=.26f;
                 if(Chains?InChains(Player.Position):(Player.Position-m.Strike).Length<=StrikeRadius)ReceiveStrike(Chains?63:57);
                 Waves++;
-                m.Ready=m.Hp>WardenHp/2?.76f:.53f;
-                return;
-            }
-            if(m.Hp<=WardenHp*(Judgments==0?.68f:.28f) && Judgments<2)
-            {
-                Judgments++;
-                Sentence=5;
-                Mirage=0;
-                Mobs[1]=new Drowned(Judgments==1?2.5f:-2.5f,-175,0){Hp=SealHp,Temperament=Temper.Chase};
-                Alive=Pursuers=2;
-                BurnsLeft=0;
+                m.Ready=LastInk?.42f:m.Hp>WardenHp/2?.76f:.53f;
                 return;
             }
             m.Ready=Cool(m.Ready,dt);

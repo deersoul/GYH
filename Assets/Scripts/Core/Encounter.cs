@@ -99,7 +99,7 @@ namespace GYH
                     Lotus();
                 }
             }
-            if(ready && brand && BrandCooldown<=0 && !Finished && BossFilm<=0)
+            if(ready && brand && (!Sealed || PageInReach) && BrandCooldown<=0 && !Finished && BossFilm<=0)
             {
                 brandLeft=SkillCooldown;
                 BrandAge=0;
@@ -143,8 +143,9 @@ namespace GYH
             cast|=queuedCharm;
             if(Targets!=null && !InRange)cast=lotus=brand=false;
             // A hidden beast cannot be locked onto. In-flight hits and burns still resolve.
-            if(Veiled || SoulBell>0)cast=lotus=brand=false;
-            if(TigerHidden || (Mist && !LanternLit))cast=brand=false;
+            if(Veiled || SoulBell>0 || (Sealed && !PageInReach))cast=lotus=brand=false;
+            if(Calling || (Mist && !LanternLit))lotus=brand=false;
+            if(EchoShield || TigerHidden || (Mist && !LanternLit))cast=brand=false;
             Skills(dt,lotus && !roll,brand && !roll);
             // Keep short button presses responsive even on a hit-stop frame.
             dt=Math.Max(.0001f,dt-paused);
@@ -169,7 +170,7 @@ namespace GYH
                     }
                 }
                 if(roll && Player.Cooldown<=0) Rolls++;
-                bool aiming=!TigerHidden && (cast || CastDelay>.09f || SkillAge<.38f);
+                bool aiming=!EchoShield && !TigerHidden && (cast || CastDelay>.09f || SkillAge<.38f);
                 int target=aiming?Nearest():-1;
                 V? aim=aiming ? (V?)(Ground(target)-Player.Position):null;
                 Player.Slowed=Slow>0;
@@ -197,7 +198,7 @@ namespace GYH
                 else if(EchoFight)TickEcho(step);
                 else if(Mobs.Length>0) TickMobs(step);
                 if(Finished)return;
-                if(cast && SoulBell<=0 && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
+                if(cast && SoulBell<=0 && !Veiled && (!Roaming || (Pursuers>0 && Lives(target))) && !TigerHidden && !EchoShield && !(Mist && !LanternLit) && SkillAge>.27f && !Player.Rolling && CastDelay<=0 && Hurt<.24f)
                 {
                     for(int i=0;i<Charms.Length;i++)
                     {

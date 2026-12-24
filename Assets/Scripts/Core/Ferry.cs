@@ -25,6 +25,9 @@ namespace GYH
             for(int j=0;j<120;j++)
             {
                 V a=Ring(j*Pi/60)*82-North*19, b=Ring((j+1)*Pi/60)*82-North*19;
+                // Bend the eastern skyline beyond the farthest corner of the hunting grounds.
+                a.x+=Math.Max(0,a.x-24)*2.84f;
+                b.x+=Math.Max(0,b.x-24)*2.84f;
                 // Leave the north slope inside the painted mountain horizon.
                 a.z+=Math.Max(0,a.z-39)*3.4f;
                 b.z+=Math.Max(0,b.z-39)*3.4f;
