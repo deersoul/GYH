@@ -28,7 +28,7 @@ internal sealed partial class RiverFigure
     }
     public Mesh BuildMujin()
     {
-        Robe();Pole();Arms();Cape();
+        Robe();Pole();Arms();Cape();BoatmanVow();
         nod=1;
         Face();Whiskers();Hat();
         return FinishMesh("황천의 뱃사공 무진");
@@ -233,7 +233,7 @@ internal sealed partial class RiverFigure
     static P Straw(float a,float t)
     {
         float r=.024f+.364f*t;
-        return Ring(a)*r+new P(0,1.814f-.278f*t-.026f*Sin(t*PI)+r*(-.009f*Cos(a)-.068f*Sin(a))
+        return Ring(a)*r+new P(0,1.814f-.257f*t-.026f*Sin(t*PI)+r*(.136f*Cos(a)-.045f*Sin(a))
             +t*t*(.006f*Sin(5*a)+.002f*Cos(12*a)),.042f);
     }
     void Hat()
@@ -358,13 +358,39 @@ internal sealed partial class RiverFigure
         return new P(r*Sin(a),1.416f-.353f*t*t+.031f*Cos(a)-.024f*Sin(5*a)*t*t,
             (.137f+.171f*t)*Cos(a)-.01f);
     }
+    void BoatmanVow()
+    {
+        // Lacquer prayer beads and a jade pendant rest on the woven rain cape.
+        for(int s=-1;s<=1;s+=2)
+        {
+            for(int j=0;j<13;j++)
+            {
+                float t=j/13f;
+                P pos=Arc(new P(s*.163f,1.40f,.114f),new P(s*.241f,1.31f,.225f),
+                    new P(s*.113f,1.09f,.233f),new P(0,1.081f,.267f),t);
+                Ellipse(pos,.018f,.018f,.017f,j%5==0?0xe2b573:j%2==0?0x72352a:0x492b23,Finish.Brass,10);
+            }
+        }
+        P seal=new P(0,1.062f,.265f);
+        Sweep(t=>seal+new P(Sin(Tau*t),Cos(Tau*t),0)*.036f,(a,t)=>.006f,6,24,Finish.Brass,Gold);
+        Ellipse(seal,.025f,.032f,.011f,0x459582,Finish.Brass,12);
+        for(int j=-4;j<=4;j++)
+            Line(seal-Y*.038f,seal-Y*(.149f-.001f*j*j)+X*(j*.004f),.004f,.0016f,j%2==0?0xab2922:0x741722);
+        for(int k=0;k<53;k++)
+        {
+            float a=.68f+k*(Tau-1.36f)/52;
+            Sweep(t=>Mantle(a+.013f*Sin(t*5+k),.37f+t*.67f)+Ring(a)*.028f+Y*.017f,
+                (w,t)=>.0036f*(1-.88f*t),4,6,Finish.Thread,k%3==0?0xa2794b:0x493a2a);
+        }
+    }
+
     void Cape()
     {
         Surface(54,12,Finish.Cloth,0x443935,(u,v)=>Mantle(.63f+u*(Tau-1.26f),v));
         for(int j=0;j<104;j++)
         {
             float a=.64f+j*(Tau-1.28f)/103;
-            float len=Range(.815f,1.098f),w=Range(.049f,.091f);
+            float len=Range(.77f,1.146f),w=Range(.049f,.091f);
             int hue=j%4==0?0x95704a:j%4==1?0x5d4633:0x785538;
             Surface(3,6,Finish.Straw,hue,(u,v)=>{
                 float angle=a+(u-.5f)*w*(1-.37f*v)+.029f*v*v*Sin(a*11);

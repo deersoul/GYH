@@ -43,6 +43,7 @@ namespace GYH
             if(Player.WolhaVillage)return InkJudge?"기록살귀":"무명귀";
             if(Sentencer || Jailers)return Sentencer?"형벌지기":ReleaseGuards?"봉인된 옥졸귀":"옥졸귀";
             if(Oblivion)return "망각귀";
+            if(OnWake)return "물안개 속 망자";
             if(FareHunt)return "떠도는 망자";
             if(Gatekeeper)return "문지기 망령";
             if(Player.Road)return General && id==0?"흑마장군":"귀병";

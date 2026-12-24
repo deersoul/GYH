@@ -28,7 +28,8 @@ Shader "GYH/TrailShade"
             }
             half4 frag(v2f i):SV_Target
             {
-                half edge=1-saturate(abs(dot(normalize(i.normal),normalize(_WorldSpaceCameraPos-i.world))));
+                float3 n=normalize(cross(ddy(i.world),ddx(i.world))+float3(0,.00000001,0));
+                half edge=1-saturate(abs(dot(n,normalize(_WorldSpaceCameraPos-i.world))));
                 float h=i.world.y+.1*sin(i.world.x*6+i.world.z*4+_Time.y*3);
                 return half4(_Color.rgb+half3(.19,.4,.47)*edge*edge,
                     _Visibility*_Color.a*smoothstep(.02,.85,h)*(.64+.36*edge));

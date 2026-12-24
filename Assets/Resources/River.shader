@@ -545,7 +545,18 @@ Shader "GYH/River"
                         return float4(lerp(nightSky,float3(.027,.081,.148),smoothstep(.181,.233,climb)),1);
                     }
                     float3 farBank=tex2D(_Bank,float2(1-abs(2*frac(uv.x*.5)-1),uv.y)).rgb;
-                    if(_Skiff.y < -275)return float4(farBank*float3(.28,.37,.52)+float3(.015,.065,.084),1);
+                    if(_Skiff.y < -275)
+                    {
+                        float3 sky=farBank*float3(.23,.34,.50)+float3(.012,.053,.084);
+                        float3 ray=normalize(-view);
+                        float r=length(ray-normalize(float3(.277,.19,-1)));
+                        float cloud=noise(ray.xy*float2(6,49)+float2(t*.013,0));
+                        float maria=noise(ray.xy*88)*.28+noise(ray.xy*37)*.35;
+                        sky+=float3(.48,.065,.036)*exp(-7*r);
+                        sky=lerp(sky,float3(1,.57,.32)-maria*float3(.26,.45,.23),1-smoothstep(.085,.087,r));
+                        sky=lerp(sky,float3(.083,.152,.224),smoothstep(.52,.94,cloud)*.6);
+                        return float4(sky,1);
+                    }
                     return float4(farBank*float3(.66,.76,.86)+float3(.015,.042,.07),1);
                 }
                 if(kind==6)
@@ -594,6 +605,17 @@ Shader "GYH/River"
                         float drifting=noise(q*.34+float2(t*.12+t*.03,small*.4));
                         rgb=lerp(rgb*float3(.51,.73,.66),float3(.41,.58,.61),.36*smoothstep(.42,.89,drifting));
                         rgb+=float3(.015,.14,.15)*crest;
+                        float path=abs(view.x+.267+small*.17+r*.35);
+                        rgb+=float3(1,.29,.11)*saturate(view.z)*exp(-path*17)*(.09+1.32*crest);
+                        if(_Skiff.w>.5)
+                        {
+                            float2 local=q-_Skiff.xy+float2(.12,5.27);
+                            float angle=atan2(local.x,local.y);
+                            float radius=length(local);
+                            float petal=abs(radius-2.38-1.56*cos(angle*10+t*.24));
+                            rgb+=float3(.06,.72,.69)*(1-smoothstep(4.26,4.64,radius))*
+                                (.18+.33*smoothstep(.43,.85,drifting)+.58*exp(-petal*20));
+                        }
                         float2 d=q-_Skiff.xy;
                         float trail=-d.y*sign(_Skiff.z);
                         float foam=saturate(1-1.6*abs(abs(d.x)-1.14-max(0,trail)*.18+r*.43));

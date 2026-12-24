@@ -18,7 +18,7 @@ namespace GYH
             if(temple){TempleScenery();return;}
             if(road){StationScenery();return;}
             if(vale){ValeScenery();return;}
-            if(skiff){Boat();return;}
+            if(skiff){Boat();SkiffTrim();return;}
             if(willow){FloodedVillage();return;}
             if(bank){Countryside();return;}
             // Shoreline wraps the whole landing. The foreground river is a separate surface.

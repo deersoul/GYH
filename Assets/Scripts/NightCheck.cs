@@ -34,18 +34,42 @@ public sealed partial class FerryGame
             {
                 pageTime=time;voyage.Tick(time-voyage.Time);PoseNight(.05f);
                 if(voyage.Call>=0 && father.clip==calls[voyage.Call])heard|=1<<voyage.Call;
-                yield return end;CaptureScene(time==2?"night-boat":voyage.Waiting?"night-choice":"night-call"+voyage.Call);
+                yield return end;CaptureScene(time==2?"night-boat":time==21?"night-choice":"night-call"+voyage.Call);
             }
-            if(heard!=7 || !voyage.Waiting || quests.FinishNight(fight,voyage)){NightError("calls");yield break;}
-            voyage.Decide(false);voyage.Tick(1);PoseNight(.05f);
-            yield return end;CaptureScene("night-back");
-            voyage.Tick(2);voyage.Tick(2);PoseNight(.05f);
-            if(voyage.Call!=2){NightError("second chance");yield break;}
-            voyage.Tick(5);voyage.Decide(true);voyage.Tick(5);PoseNight(.05f);
+            if(heard!=7 || !voyage.Listening || quests.FinishNight(fight,voyage)){NightError("calls");yield break;}
+            voyage.Tick(5);PoseNight(.05f);
             if(father.clip!=calls[3] || voyage.Call!=3){NightError("last call");yield break;}
             yield return end;CaptureScene("night-last");
             voyage.Tick(4);PoseNight(.05f);yield return end;CaptureScene("night-gate");
-            voyage.Tick(3);EndNight(true);
+            voyage.Tick(3);
+            if(!voyage.Done || voyage.Attacked){NightError("safe route");yield break;}
+            EndNight(false);
+            motor.Position=SpiritShore.Mujin+new V(0,0,2);
+            RefreshHero();Interact();
+            for(int i=0;i<4 && NightOffer;i++)ConfirmNight();
+            pageTime=11.26f;voyage.Tick(pageTime);PoseNight(.05f);
+            voyage.Tick(.05f,92);PoseNight(.05f);
+            if(voyage.Attacked || voyage.Call!=1){NightError("side glance");yield break;}
+            yield return end;CaptureScene("night-side");
+            voyage.Tick(.05f,31);StartWake(false);
+            if(!WakeFight || !voyage.Attacked || fight.Alive!=3 || father.isPlaying){NightError("ambush");yield break;}
+            raidAge=.97f;PoseLeap();
+            yield return end;CaptureScene("night-back");
+            for(int i=0;i<700 && !fight.Finished;i++)fight.Tick(1f/30,0,0,false,false,false);
+            if(!fight.Finished || quests.InBeyond || quests.TotalXp!=xp){NightError("defeat");yield break;}
+            StartWake(true);raidAge=2;PoseLeap();
+            for(int i=0;i<600 && !fight.Finished && fight.Alive>0;i++)
+            {
+                bool dodge=false;
+                foreach(var mob in fight.Mobs)if(mob.Warning>0 && mob.Warning<.21f)dodge=true;
+                fight.Tick(1f/30,dodge?(motor.Position.x>0?-1:1):0,i<30?-1:0,false,dodge,true,i>60,true);
+                if(i==39 || i==70 || i==101)
+                {RefreshHero();yield return end;CaptureScene("night-raid"+i);}
+            }
+            if(fight.Finished || fight.Alive>0 || fight.Hero.Total!=xp){NightError("combat");yield break;}
+            AfterWake();returned=2.8f;PoseNight(.02f);yield return end;CaptureScene("night-rescue");
+            if(!voyage.Escaped || WakeFight || !AtNight || wanderers[0].gameObject.activeSelf){NightError("save berth");yield break;}
+            voyage.Tick(34);EndNight(true);
             if(!motor.Beyond || !AtNight || !PaidTrip){NightError("landing");yield break;}
             yield return end;CaptureScene("night-arrival");
             StoreBook(key,quests);quests=LoadBook(key);EnterTemple(false,true);
@@ -64,7 +88,7 @@ public sealed partial class FerryGame
                 quests.Potions!=pots+FerryQuests.NightPotions){NightError("reward");yield break;}
             yield return CheckNamesScene(end,key);
             ReturnFromTemple();LeaveVale();
-            Debug.Log("GYH night: four voice cues, captions, save, cancel, turn, resolve, arrival and repeat passage passed");
+            Debug.Log("GYH night: four voice cues, captions, save, cancel, side glance, raid, defeat, retry, victory, return to boat, arrival and repeat passage passed");
         }
         finally{PlayerPrefs.DeleteKey(key);PlayerPrefs.Save();}
     }

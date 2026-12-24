@@ -15,7 +15,7 @@ public sealed partial class FerryGame
     }
     void MixBoss(ref float field,float dt)
     {
-        bool battle=!fight.Finished && (fight.General || fight.Trial || fight.Surge || fight.EchoFight || ((fight.KeeperDuel || fight.Tiger) && fight.Spirit>0));
+        bool battle=!fight.Finished && (fight.Gatekeeper || fight.General || fight.Trial || fight.Surge || fight.EchoFight || ((fight.KeeperDuel || fight.Tiger) && fight.Spirit>0));
         if(battle && !tideSong)
         {
             tideSong=TideTrack();
@@ -27,14 +27,24 @@ public sealed partial class FerryGame
             musicDuel=fight;
             tideSong.Stop();tideDrums.Stop();
             tideSong.volume=tideDrums.volume=0;
-            tideSong.clip=Resources.Load<AudioClip>(fight.General?"TigerEcho":fight.Trial?"WardenInk":fight.Surge?"RiverGrief":fight.EchoFight?"EchoDoor":fight.Tiger?"TigerEcho":"KeeperTide");
-            tideDrums.clip=Resources.Load<AudioClip>(fight.General?"TigerFury":fight.Trial?"WardenNight":fight.Surge?"RiverStorm":fight.EchoFight?"EchoNight":fight.Tiger?"TigerFury":"KeeperDrums");
+            tideSong.clip=Resources.Load<AudioClip>(fight.Gatekeeper?"GateVow":fight.General?"TigerEcho":fight.Trial?"WardenInk":fight.Surge?"RiverGrief":fight.EchoFight?"EchoDoor":fight.Tiger?"TigerEcho":"KeeperTide");
+            tideDrums.clip=Resources.Load<AudioClip>(fight.Gatekeeper?"GateWrath":fight.General?"TigerFury":fight.Trial?"WardenNight":fight.Surge?"RiverStorm":fight.EchoFight?"EchoNight":fight.Tiger?"TigerFury":"KeeperDrums");
             double downbeat=AudioSettings.dspTime+.075;
             tideSong.PlayScheduled(downbeat);
-            tideDrums.PlayScheduled(downbeat);
+            if(!fight.Gatekeeper)tideDrums.PlayScheduled(downbeat);
         }
         tideSong.mute=tideDrums.mute=score.mute;
         if(battle)field=0;
+        if(battle && fight.Gatekeeper)
+        {
+            // Leave room for the bell before bringing in the second part of the recording.
+            bool enter=fight.BrokenVow && (fight.BossFilm<=0 || fight.FilmAge>1.19f);
+            if(enter && !tideDrums.isPlaying)tideDrums.Play();
+            float gain=fight.SoulBell>0?.19f:.55f;
+            tideSong.volume=Mathf.MoveTowards(tideSong.volume,fight.BrokenVow?0:gain,dt*.87f);
+            tideDrums.volume=Mathf.MoveTowards(tideDrums.volume,enter?gain:0,dt*.84f);
+            return;
+        }
         tideSong.volume=Mathf.MoveTowards(tideSong.volume,battle?.48f:0,dt*.68f);
         tideDrums.volume=Mathf.MoveTowards(tideDrums.volume,battle && (fight.HighTide || fight.Enraged || fight.Storm || fight.LastInk || fight.Dismounted || fight.ShrineDark)?.52f:0,dt*.56f);
         if(!battle && musicDuel!=null && tideSong.volume==0 && tideDrums.volume==0)
@@ -81,6 +91,15 @@ public sealed partial class FerryGame
         Color dark=new Color(.007f,.025f,.052f,.88f*inOut);
         s.Box(new Rect(-2000,-1000,5300,1060),dark);
         s.Box(new Rect(-2000,660,5300,1100),dark);
+        if(fight.Gatekeeper && fight.BrokenVow)
+        {
+            float pulse=Mathf.Clamp01(1-Mathf.Abs(t-1.1f)*4.8f);
+            s.Box(new Rect(-1600,60,4500,600),new Color(1,.55f,.24f,.21f*pulse));
+            float a=Ease(1.08f,1.52f,t)*fade;
+            s.Round(new Rect(426,539,428,64),11,new Color(.078f,.018f,.03f,.78f*a));
+            s.Text(640,571,26,"봉인이 풀린다. 물러서라!",new Color(1,.82f,.61f,a),true,true);
+            return;
+        }
         if(fight.Dismounted)
         {
             float flash=Mathf.Clamp01(1-Mathf.Abs(t-1.32f)*5);
@@ -116,14 +135,14 @@ public sealed partial class FerryGame
         for(int i=0;i<52;i++)
             s.Box(new Rect(374+i*6,60,6,600),new Color(.008f,.027f,.052f,.74f*inOut*(1-i/52f)));
         Color gold=new Color(1,.77f,.44f,inOut);
-        s.Text(213,229,22,fight.General?"사 라 진   역 참":fight.Trial?"죽 은   자 의   명 부":fight.Surge?"마 지 막   배 웅":fight.EchoFight?"산 속   사 당":fight.Tiger?"솔 재   숲":"일 곱 번 째   매 듭",gold,true,true);
+        s.Text(213,229,22,fight.Gatekeeper?"금 지 된   문":fight.General?"사 라 진   역 참":fight.Trial?"죽 은   자 의   명 부":fight.Surge?"마 지 막   배 웅":fight.EchoFight?"산 속   사 당":fight.Tiger?"솔 재   숲":"일 곱 번 째   매 듭",gold,true,true);
         s.Box(new Rect(107,257,212,1),gold);
-        var paths=fight.General?generalBrush:fight.Trial?wardenBrush:fight.Surge?riverBrush:fight.EchoFight?echoBrush:fight.Tiger?tigerInk:keeperInk;
+        var paths=fight.Gatekeeper?gateBrush:fight.General?generalBrush:fight.Trial?wardenBrush:fight.Surge?riverBrush:fight.EchoFight?echoBrush:fight.Tiger?tigerInk:keeperInk;
         s.StartBrush();
         for(int pass=0;pass<2;pass++)
         for(int i=0;i<paths.Length;i++)
         {
-            float visible=Mathf.Clamp01((t-.24f)*(fight.General || fight.Trial || fight.Surge || fight.Tiger || fight.EchoFight?(fight.General?23:17):10)-i);
+            float visible=Mathf.Clamp01((t-.24f)*(fight.Gatekeeper?19:fight.General || fight.Trial || fight.Surge || fight.Tiger || fight.EchoFight?(fight.General?23:17):10)-i);
             if(visible==0)break;
             float[] path=paths[i];
             Vector2 a=Vector2.zero,b=Vector2.zero;
@@ -136,7 +155,7 @@ public sealed partial class FerryGame
                 Vector3 p=m+.5f*u*(v+u*(w+u*q));
                 Vector2 d=v+2*u*w+3*u*u*q;
                 Vector2 across=new Vector2(-d.y,d.x).normalized*(p.z*(2+.17f*Mathf.Sin(k*2))+1-pass);
-                Vector2 c=new Vector2(97+1.98f*p.x,291+1.98f*p.y+3*(1-pass)-p.x*.086f);
+                Vector2 c=new Vector2((fight.Gatekeeper?72+1.68f*p.x:97+1.98f*p.x),291+1.98f*p.y+3*(1-pass)-p.x*.086f);
                 Color ink=pass==0?dark:new Color(1,.86f+.075f*Mathf.Sin(k*.6f),.65f,inOut);
                 if(k>0)s.Dab(a,b,c-across,c+across,ink);
                 a=c+across;b=c-across;
@@ -147,7 +166,7 @@ public sealed partial class FerryGame
         {
             float seal=fade*Mathf.Clamp01((t-1.38f)*8);
             s.Round(new Rect(536,361,42,45),4,new Color(.64f,.077f,.038f,seal));
-            s.Text(557,382,24,fight.General?"장":fight.Trial?"명":fight.Surge?"수":fight.EchoFight?"귀":fight.Tiger?"산":"령",new Color(1,.9f,.68f,seal),true,true);
+            s.Text(557,382,24,fight.Gatekeeper?"문":fight.General?"장":fight.Trial?"명":fight.Surge?"수":fight.EchoFight?"귀":fight.Tiger?"산":"령",new Color(1,.9f,.68f,seal),true,true);
         }
     }
 }

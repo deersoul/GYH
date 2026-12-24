@@ -138,7 +138,7 @@ public sealed partial class FerryGame : MonoBehaviour
             score.mute=quiet;
             PlayerPrefs.SetInt("GYH.MusicOff",quiet?1:0);
         }
-        float target=AnswerFamily?(answerScene==AnswerStep.Father?.45f:.18f):WitnessTalk?(RememberWharf?.18f:.36f):ReadingVerdict && quests.Verdict==VerdictStep.Scroll?(verse<6?.14f:.45f):OnRiver?.115f:Reunion?(verse<3?.19f:.53f):SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
+        float target=AnswerFamily?(answerScene==AnswerStep.Father?.45f:.18f):WitnessTalk?(RememberWharf?.18f:.36f):ReadingVerdict && quests.Verdict==VerdictStep.Scroll?(verse<6?.14f:.45f):OnRiver?(WakeFight?.29f:!PaidTrip && voyage.Listening?0:.115f):Reunion?(verse<3?.19f:.53f):SendTalk && sceneStep==SendStep.Dock?.58f:fight.State==ActionState.Waiting?.43f:.34f;
         MixLullaby(ref target);
         MixBoss(ref target,Time.unscaledDeltaTime);
         MixGoodbye(ref target,Time.unscaledDeltaTime);
@@ -548,7 +548,9 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH hero font ready "+HeroName);
         score.timeSamples=score.clip.samples-score.clip.frequency/3;
         Scene(true);
-        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhStation")>=0)
+        bool checkNight=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhNight")>=0;
+        bool checkGate=checkNight || System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhTemple")>=0;
+        if(checkGate || System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhStation")>=0)
         {
             quests=new FerryQuests{Main=QuestStage.Complete,Delivery=QuestStage.Complete,Hunt=QuestStage.Complete,
                 Guest=QuestStage.Complete,Lights=CrossingStep.Complete,TotalXp=5650,Potions=47,
@@ -557,6 +559,8 @@ public sealed partial class FerryGame : MonoBehaviour
             arrivalFade=0;
             yield return CheckMissingScene(end);
             yield return CheckStationScene(end);
+            if(checkGate)yield return CheckTempleScene(end);
+            if(checkNight){yield return CheckFareScene(end);yield return CheckNightScene(end);}
             Application.Quit();yield break;
         }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhLedger")>=0)
@@ -1393,7 +1397,7 @@ public sealed partial class FerryGame : MonoBehaviour
     Vector2 BaseCenter { get { return new Vector2(Screen.safeArea.xMin+Radius*1.65f,Screen.safeArea.yMin+Radius*1.6f); } }
     void OnApplicationFocus(bool focused)
     {
-        stickId=cameraId=castId=-1;
+        stickId=cameraId=castId=riverFinger=-1;
         axis=Vector2.zero;
         mouseLook=mouseAction=false;
     }
@@ -1428,12 +1432,12 @@ public sealed partial class FerryGame : MonoBehaviour
         if(ChartInput() || StoryInput())return;
         if(Input.GetKeyDown(KeyCode.V)) SetStyle((style+1)%4);
         if(Input.GetKeyDown(KeyCode.Escape)) Application.Quit();
-        if(Input.GetKeyDown(KeyCode.H) && fight.State==ActionState.Waiting)
+        if(!WakeFight && Input.GetKeyDown(KeyCode.H) && fight.State==ActionState.Waiting)
         {
             inspectKeeper=!inspectKeeper;
             portrait=false; keeperYaw=.31f; keeperZoom=0;
         }
-        if(Input.GetKeyDown(KeyCode.C) && fight.State==ActionState.Waiting)
+        if(!WakeFight && Input.GetKeyDown(KeyCode.C) && fight.State==ActionState.Waiting)
         {
             inspectKeeper=false;
             portrait=!portrait;
@@ -1513,10 +1517,17 @@ public sealed partial class FerryGame : MonoBehaviour
         int beforeXp=fight.Hero.Total;
         bool walking=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
         if(ShyDeer && stickId>=0 && !fight.LanternLit && (motor.Position-quests.SnowTarget).Length<8)walking=true;
-        int coinsBefore=quests.Myeongjeon;
+        int coinsBefore=quests.Myeongjeon,priorSlain=quests.FareSlain;
+        if(wishes!=0 && (wishTime-=dt)<=0){wishes&=wishes-1;wishTime=2.68f;}
         int killsBefore=fight.FieldKills;
         int aliveBefore=fight.Alive;
         fight.Tick(dt,move.x,move.y,walking,roll,cast,lotus,brand,feedback.Pause(dt));
+        if(WakeFight)
+        {
+            if(fight.Alive==0)AfterWake();
+            else RefreshHero();
+            return;
+        }
         if(ShyDeer)SnowApproach(dt);
         if(fight.Targets!=null)aliveBefore=fight.Alive+fight.FieldKills-killsBefore;
         if(fight.Alive<aliveBefore)
@@ -1567,8 +1578,11 @@ public sealed partial class FerryGame : MonoBehaviour
         if(fight.Sentencer && quests.Verdict==VerdictStep.Scroll){FinishSentencer();return;}
         if(fight.Jailers && fight.Alive<aliveBefore)Tell(fight.ReleaseGuards?AnswerGoal():VerdictGoal());
         if(quests.Myeongjeon>coinsBefore)
+        {
+            CollectMemories(priorSlain);
             Tell("명전 +"+(quests.Myeongjeon-coinsBefore)+"    "+quests.Myeongjeon+" / "+FerryQuests.FareCost+
                 (quests.Fare==QuestStage.Ready?"    무진에게 돌아가세요.":""));
+        }
         if(fight.Tiger && !fight.Finished && (motor.Position-Encounter.Den).Length>12.5f)
         {
             Scene(true,true);
@@ -1625,7 +1639,7 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.fieldOfView=portrait?25:fight.Nets || fight.Surge?53:47;
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
-        if(fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial || fight.General)
+        if(fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial || fight.General || fight.Gatekeeper)
         {
             bool visible=fight.BossFilm<=0;
             if(traveler.activeSelf!=visible)traveler.SetActive(visible);
@@ -1638,14 +1652,14 @@ public sealed partial class FerryGame : MonoBehaviour
         SyncSend();
         SyncSpiritPair();
         SyncCourt();SyncFishing();SyncWitness();SyncAnswer();SyncMoon();SyncDream();SyncSeolhwa();
-        if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver,
+        if(feedback)feedback.Sync(fight,guide,head,portrait || inspectKeeper,OnRiver && !WakeFight,
             fogPath && valeRoot && valeRoot.activeSelf && page==Page.Play);
         if(CalmWater)
         {
             feedback.AfterStorm(fight,riverCalm);
             return;
         }
-        if(fight.BossFilm>0){if(fight.General)GeneralShot();else if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
+        if(fight.BossFilm>0){if(fight.Gatekeeper)GateShot();else if(fight.General)GeneralShot();else if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
         if(SnowTalk){SnowCamera();return;}
         if(DreamTalk){DreamCamera();return;}
         if(MoonTalk){MoonCamera();return;}
@@ -1656,7 +1670,7 @@ public sealed partial class FerryGame : MonoBehaviour
         if(NamesTalk){NamesCamera();return;}
         if(OnRiver || NightOffer){NightCamera();return;}
         if(RiverCamera())return;
-        if(Talking){TalkCamera();return;}
+        if(Talking){TalkCamera();if(TempleTalk)GateLights();return;}
         if(inspectKeeper){KeeperCamera();return;}
         if(portrait)cam.nearClipPlane=.07f;
         else if(!smokeTest)cam.nearClipPlane=.4f;
@@ -1702,7 +1716,7 @@ public sealed partial class FerryGame : MonoBehaviour
     }
     void OnGUI()
     {
-        if(CalmWater || fight.BossFilm>0 || mapOpen || Event.current.type!=EventType.Repaint || page!=Page.Play || ResultOpen || (motor.Vale && fight.Finished)) return;
+        if(CalmWater || fight.BossFilm>0 || mapOpen || Event.current.type!=EventType.Repaint || (WakeFight?raidAge<1.4f:page!=Page.Play) || ResultOpen || (motor.Vale && fight.Finished)) return;
         float r=Radius;
         Color gold=new Color(1,.82f,.5f,.92f),blue=new Color(.03f,.075f,.135f,.78f);
         if(label==null) label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,font=korean};
@@ -1776,7 +1790,7 @@ public sealed partial class FerryGame : MonoBehaviour
         ReleaseTackle();
         Destroy(censerBody);Destroy(censerMist);
         Destroy(censerMetal);Destroy(censerAir);
-        Destroy(terrainInk);Destroy(riderShade);Destroy(peopleShade);
+        Destroy(doorInk);Destroy(twinInk);Destroy(pilgrimInk);Destroy(terrainInk);Destroy(riderShade);Destroy(peopleShade);
         Destroy(mealInk);Destroy(steamInk);
         foreach(var prop in hillMeshes)Destroy(prop);
         ReleaseEcho();

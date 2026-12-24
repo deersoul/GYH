@@ -20,13 +20,6 @@ namespace GYH
                     Oval(p,Rand(2.9f,5),Rand(1.4f,4.5f),4,0x213647,10,6);
                     if(i%2==0)PineTree(p-Right*(s*1.2f),Rand(6,13));
                 }
-                for(int i=0;i<33;i++)
-                {
-                    V p=new V(s*Rand(3.1f,10.1f),-.26f,Rand(-329,-282));
-                    material=Fabric.Wood;
-                    Tube(p-Up*.08f,p,.24f,.2f,0x572920,8);
-                    Lamp(p+Up*.162f,.245f);
-                }
                 for(int i=0;i<18;i++)
                 {
                     V p=new V(s*Rand(10.9f,12.7f),0,-330-i*.94f);
@@ -80,6 +73,7 @@ namespace GYH
                 Box(basePoint+Up*5.26f+North*.418f,1.92f,.78f,.13f,0x19323c);
                 for(int k=-1;k<=1;k++)Lamp(basePoint+Up*5.25f+North*.58f+Right*(k*.49f),.31f);
             }
+            PrayerLights(-286,30);
             NamelessStreet();
             for(int i=-6;i<=6;i++)
             {

@@ -8,7 +8,7 @@ internal sealed partial class RiverFigure
     public Mesh BuildWanderer(bool dream=false)
     {
         Shroud();
-        if(!dream)FareToken();
+        if(!dream){FareToken();MourningVeil();}
         for(int side=-1;side<=1;side+=2)
         {
             nod=2*side;
@@ -104,6 +104,33 @@ internal sealed partial class RiverFigure
         }
     }
 
+    void MourningVeil()
+    {
+        for(int s=-1;s<=1;s+=2)
+        {
+            for(int k=0;k<11;k++)
+            {
+                float a=s*(.67f+k*.187f);
+                float len=Range(.56f,1.03f);
+                Surface(3,9,Finish.Cloth,k%3==0?0x49535d:0x9da9a8,(u,t)=>{
+                    float angle=a+(u-.5f)*.146f*(1-.82f*t);
+                    float r=.185f+.102f*Sin(t*PI)+.113f*t+.023f*Sin(k+7*t);
+                    return new P(Sin(angle)*r,1.36f-.113f*Abs(Sin(a))-t*len,Cos(angle)*r-.29f*t*t);
+                });
+            }
+            for(int j=0;j<12;j++)
+            {
+                float t=(j+.3f)/12;
+                P bead=Arc(new P(s*.068f,1.416f,.024f),new P(s*.105f,1.35f,.178f),
+                    new P(s*.028f,1.215f,.166f),Y*1.176f+Z*.177f,t);
+                Ellipse(bead,.007f,.009f,.007f,j%4==0?0xd6a062:0x913333,Finish.Brass,7);
+            }
+            P knot=Y*1.092f+Z*.19f;
+            Lock(knot,knot+new P(.035f*s,-.07f,.01f),knot+new P(-.019f*s,-.13f,.02f),
+                knot+new P(.04f*s,-.21f,.028f),.008f,0x7c191e);
+        }
+    }
+
     void LostSleeve(int s)
     {
         P shoulder=new P(s*.136f,1.311f,0);
@@ -177,6 +204,8 @@ internal sealed partial class RiverFigure
                 // Split the wet locks below the chin to reveal the token through the veil.
                 float split=Clamp(Sin(angle)*15,-1,1);
                 x+=front*over*split*(wispy?.031f:.079f);
+                if(!dream && (!wispy || j%8!=0))
+                    x+=front*split*.056f*SmoothStep(0,1,InverseLerp(1.631f,1.514f,y))*(1-.74f*over);
                 if(wispy)x+=.047f*fall*Sin(t*12+angle);
                 float z=.038f+r*Cos(a)*.155f+over*(.144f*front-.074f)+fall*.055f*Sin(a*7);
                 return new P(x,y,z);

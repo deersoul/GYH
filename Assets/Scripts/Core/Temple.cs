@@ -87,15 +87,46 @@ namespace GYH
     public sealed partial class Encounter
     {
         public const int GatekeeperHp=1180;
-        public const float BellTime=3.8f;
+        public const float BellTime=3.8f,GateIntro=3.32f,VowCut=3.16f;
+        public bool BrokenVow {get;private set;}
+        public const float PulseDuration=1.19f, PulseWidth=.395f;
+        public float PulseLeft {get;private set;}
+        public float PulseRadius {get{return (1-PulseLeft/PulseDuration)*10.5f;}}
+        public V PulseCenter,SealSide;
+        public int TemplePulses, TwinCasts;
+        public bool SpiritStrike {get;private set;}
+        bool caught;
+        int vowStrikes;
+        public V TwinMark(int side){return Mobs[0].Strike+SealSide*(side*3.65f);}
+        void BreakVow(Drowned m)
+        {
+            m.Hp=GatekeeperHp/2;
+            BrokenVow=true;
+            BossFilm=VowCut;
+            m.Ready=.38f;
+            m.Warning=m.Splash=m.Flash=PulseLeft=0;
+            StaffSweep=SpiritStrike=false;
+            BurnsLeft=0;queuedCharm=false;
+            for(int i=0;i<Charms.Length;i++)Charms[i].Live=false;
+        }
+        void StaffPulse(float dt)
+        {
+            PulseLeft=Cool(PulseLeft,dt);
+            float d=(Player.Position-PulseCenter).Length;
+            if(!caught && Math.Abs(d-PulseRadius)<=PulseWidth)
+            {
+                caught=true;
+                ReceiveStrike(BrokenVow?49:39);
+            }
+        }
         public bool Gatekeeper {get;private set;}
         public float SoulBell {get;private set;}
         public V Refuge {get;private set;}
         public int Bells,TempleStrikes;
         public bool SafeFromBell {get{return LanternLit && (Player.Position-Refuge).Length<=Ruins.RefugeRadius;}}
         public bool StaffSweep {get;private set;}
-        public float StaffRadius {get{return StaffSweep?3.75f:2.04f;}}
-        public float StaffTime {get{return StaffSweep?1.22f:.94f;}}
+        public float StaffRadius {get{return SpiritStrike?1.55f:StaffSweep?3.75f:2.04f;}}
+        public float StaffTime {get{return SpiritStrike?1.21f:StaffSweep?1.22f:BrokenVow?.83f:.94f;}}
         public static Encounter TempleFight(FerryQuests q,int hp,bool battle)
         {
             if(!q.TempleOpen || q.Temple==TempleStep.Offer || battle && (q.Temple!=TempleStep.Challenge || q.LitStones!=7))
@@ -111,6 +142,7 @@ namespace GYH
             f.Mobs=new Drowned[battle?1:0];f.Alive=0;
             if(battle)
             {
+                f.BossFilm=GateIntro;
                 f.Wake(0,Ruins.Court-new V(0,0,2.75f),GatekeeperHp);
                 f.Mobs[0].Temperament=Temper.Chase;
                 f.Pursuers=1;
@@ -125,10 +157,11 @@ namespace GYH
             if(Sentencer){TickSentencer(dt);return;}
             if(Jailers){Pursuers=0;TickGuards(dt);return;}
             if(Oblivion){TickOblivion(dt);return;}
-            if(FareHunt){Pursuers=0;TickGuards(dt);return;}
+            if(FareHunt){Slow=Cool(Slow,dt);Pursuers=0;TickGuards(dt);return;}
             if(!Gatekeeper)return;
             var m=Mobs[0];
             m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
+            if(PulseLeft>0){StaffPulse(dt);return;}
             if(SoulBell>0)
             {
                 SoulBell=Cool(SoulBell,dt);
@@ -145,8 +178,21 @@ namespace GYH
                 if(m.Warning==0)
                 {
                     TempleStrikes++;
-                    if((Player.Position-m.Strike).Length<StaffRadius)ReceiveStrike(StaffSweep?62:47);
-                    m.Ready=m.Hp<GatekeeperHp*.4f?.47f:.69f;m.Splash=.34f;
+                    if(BrokenVow)vowStrikes++;
+                    bool hit=(Player.Position-m.Strike).Length<StaffRadius;
+                    if(SpiritStrike)
+                    {
+                        TwinCasts++;
+                        hit|=(Player.Position-TwinMark(-1)).Length<StaffRadius ||
+                             (Player.Position-TwinMark(1)).Length<StaffRadius;
+                    }
+                    if(hit)ReceiveStrike(SpiritStrike?55:StaffSweep?62:47);
+                    if(!SpiritStrike && !StaffSweep)
+                    {
+                        // A dodge of the impact also clears its inner rim.
+                        PulseCenter=m.Strike;PulseLeft=PulseDuration;TemplePulses++;caught=hit;
+                    }
+                    m.Ready=BrokenVow?.45f:.69f;m.Splash=.34f;
                 }
                 return;
             }
@@ -162,7 +208,9 @@ namespace GYH
             m.Ready=Cool(m.Ready,dt);
             if(m.Ready>0)return;
             V delta=Player.Position-m.Position;
-            StaffSweep=TempleStrikes%2==1;
+            SpiritStrike=BrokenVow && vowStrikes%3==0;
+            StaffSweep=BrokenVow?vowStrikes%3==2:TempleStrikes%2==1;
+            if(SpiritStrike)SealSide=new V(1,0,0).Turn(Player.Yaw);
             if(StaffSweep && delta.Length>2.5f){m.Position+=delta.Unit*(dt*4.48f);return;}
             m.Strike=StaffSweep?m.Position:Player.Position;
             m.Warning=StaffTime;

@@ -8,7 +8,7 @@ public sealed partial class FerryGame
         string key=BookKey+".Temple."+System.Guid.NewGuid().ToString("N");
         try
         {
-            EnterVale(false,true);fight.LightLantern(true);
+            EnterVale(false,true);arrivalFade=0;fight.LightLantern(true);
             motor.Position=MistVale.Elder+new V(0,0,1.48f);
             RefreshHero();Interact();
             if(!TempleTalk || quests.Temple!=TempleStep.Offer){TempleError("offer");yield break;}
@@ -33,7 +33,14 @@ public sealed partial class FerryGame
                 RefreshHero();Interact();
                 if(!TempleTalk || id!=stoneIndex){TempleError("stone "+id);yield break;}
                 if(id==1){yield return end;CaptureScene("temple-stone");}
+                if(id==2){yield return end;CaptureScene("temple-knot");}
                 ConfirmTemple();
+                if(TempleTalk && verse==1)
+                {
+                    pageTime=1.3f;SyncTemple();TempleCamera();
+                    yield return end;CaptureScene(id==2?"temple-past":"temple-memory"+id);
+                    ConfirmTemple();
+                }
                 if(!doorLights[id].gameObject.activeSelf){TempleError("lamp");yield break;}
                 StoreBook(key,quests);quests=LoadBook(key);
                 EnterTemple(false,true);
@@ -47,10 +54,23 @@ public sealed partial class FerryGame
             SaveBook();
             if(!fight.Finished || quests.Temple!=TempleStep.Challenge){TempleError("loss");yield break;}
             EnterTemple(true,true);
-            int rings=0;
+            int rings=0;bool intro=false,release=false,pulse=false,mirrors=false;
             for(int j=0;j<2700 && !fight.Finished;j++)
             {
+                float field=.34f;
+                MixBoss(ref field,1f/30);
+                if(!tideSong.clip || !tideDrums.clip || tideSong.clip.name!="GateVow" || tideDrums.clip.name!="GateWrath" ||
+                    tideSong.mute!=score.mute || tideDrums.mute!=score.mute){TempleError("score");yield break;}
                 bool bell=fight.SoulBell>0;
+                string shot=null;
+                if(fight.BossFilm>0 && fight.FilmAge>1.97f)
+                {
+                    if(!fight.BrokenVow && !intro){shot="intro";intro=true;}
+                    if(fight.BrokenVow && !release){shot="release";release=true;}
+                }
+                if(fight.SpiritStrike && fight.Mobs[0].Warning>.18f && fight.Mobs[0].Warning<.38f && !mirrors){shot="twins";mirrors=true;}
+                if(fight.PulseLeft>0 && fight.PulseRadius>3 && !pulse){shot="pulse";pulse=true;}
+                if(shot!=null){RefreshHero();yield return end;CaptureScene("temple-"+shot);}
                 if(bell && !fight.LanternLit)
                 {
                     rings++;RefreshHero();
@@ -65,19 +85,26 @@ public sealed partial class FerryGame
                 fight.Tick(1f/30,move?dir.x:0,move?dir.z:0,false,roll,true,true,true);
                 if(bell && fight.SafeFromBell && rings==1 && fight.SoulBell>2.04f && fight.SoulBell<2.08f)
                 {RefreshHero();yield return end;CaptureScene("temple-safe");}
-                if(j==32){RefreshHero();yield return end;CaptureScene("temple-fight");}
+                if(j==119){RefreshHero();yield return end;CaptureScene("temple-fight");}
             }
-            if(rings!=2 || !EndGatekeeper()){TempleError("combat");yield break;}
+            if(!intro || !release || !pulse || !mirrors || rings!=2 || tideDrums.volume<=0 || !EndGatekeeper()){TempleError("combat");yield break;}
             StoreBook(key,quests);quests=LoadBook(key);
             EnterTemple(false,true);
+            float ambience=.34f;MixBoss(ref ambience,2);
+            if(musicDuel!=null){TempleError("music exit");yield break;}
             if(quests.Temple!=TempleStep.Unseal || fight.Alive!=0 || DoorProgress!=0){TempleError("unseal");yield break;}
             int coins=quests.Coins,xp=quests.TotalXp,pots=quests.Potions;
             motor.Position=Ruins.Door+new V(0,0,1.87f);
             RefreshHero();yield return end;CaptureScene("temple-closed");
             Interact();
             if(!TempleTalk || quests.Temple!=TempleStep.Complete){TempleError("open");yield break;}
-            pageTime=2.5f;SyncTemple();TempleCamera();
-            yield return end;CaptureScene("temple-open");
+            foreach(float time in new[]{1.79f,2.2f,3.58f,5.28f})
+            {
+                pageTime=time;Follow();
+                yield return end;CaptureScene("temple-"+(time<2?"seal":time<3?"burst":time<4?"opening":"open"));
+            }
+            ConfirmTemple();
+            if(verse!=0 || DoorProgress<1 || GateCinema){TempleError("skip");yield break;}
             ConfirmTemple();
             yield return end;CaptureScene("temple-boat");
             ConfirmTemple();
@@ -91,7 +118,7 @@ public sealed partial class FerryGame
             motor.Position=Ruins.Exit;RefreshHero();Interact();
             if(motor.Temple || !motor.Vale || quests.InTemple){TempleError("exit");yield break;}
             LeaveVale();
-            Debug.Log("GYH temple: three lantern stones, defeat, two bell shelters, unlock, reward, reload, path and exit passed");
+            Debug.Log("GYH temple: three lantern stones, defeat, brush title, pulse, second phase, two shadows, two bell shelters, unlock, reward, reload, path and exit passed");
         }
         finally{PlayerPrefs.DeleteKey(key);PlayerPrefs.Save();}
     }

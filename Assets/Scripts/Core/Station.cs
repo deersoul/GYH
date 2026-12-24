@@ -217,7 +217,7 @@ namespace GYH
                 m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
                 V home=Player.Garden?DreamGarden.Haunts[i]:Player.WolhaVillage?(Mobs.Length==2?Wolha.RoadSouls[i]:Wolha.Haunts[i]):General?Yucheon.Ring:Jailers?GuardOrigin(i):FareHunt?SpiritShore.Haunts[i]:Yucheon.Guard(i),d=Player.Position-m.Position;
                 if(m.Temperament==Temper.Watch && d.Length<(Jailers?5.1f:FareHunt?4.9f:6.7f))m.Temperament=Temper.Chase;
-                bool retreat=Player.Garden?Player.Position.z> -543 || (Player.Position-home).Length>9.8f:
+                bool retreat=OnWake?false:Player.Garden?Player.Position.z> -543 || (Player.Position-home).Length>9.8f:
                     Player.WolhaVillage?(Mobs.Length==2?Player.Position.z< -450 || Player.Position.z> -427:Player.Position.z> -452) || (Player.Position-home).Length>10:
                     Jailers?(Player.Position-home).Length>9 || Player.Position.z> -400:FareHunt?(Player.Position-home).Length>8.3f || Player.Position.z> -277 || Math.Abs(Player.Position.x)<3.35f:
                     !General && (Player.Position-home).Length>11;
@@ -240,14 +240,33 @@ namespace GYH
                     if(m.Warning==0)
                     {
                         m.Ready=1f;m.Splash=.23f;
-                        if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)ReceiveStrike(Player.Garden?53:Player.WolhaVillage?48:General?18:ReleaseGuards?46:Jailers?39:FareHunt?35:31);
+                        if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)
+                        {
+                            bool grasp=FareHunt && !OnWake && !Player.Evading;
+                            ReceiveStrike(Player.Garden?53:Player.WolhaVillage?48:General?18:ReleaseGuards?46:Jailers?39:FareHunt?35:31);
+                            if(grasp && !Finished)
+                            {
+                                if(i%2==0)Slow=.82f;
+                                else LightLantern(false);
+                            }
+                        }
                     }
                 }
                 else
                 {
                     m.Ready=Cool(m.Ready,dt);
                     if(d.Length<1.66f && m.Ready<=0){m.Strike=Player.Position;m.Warning=Drowned.Windup;}
-                    else if(d.Length>1.12f)m.Position+=d.Unit*(dt*3.65f);
+                    else if(d.Length>1.12f)
+                    {
+                        V dir=d.Unit;
+                        if(OnWake && m.Position.z>Player.WakeCentre.z+1.23f)
+                        {
+                            // Run down the two sides of the hull before closing in.
+                            V rail=Player.WakeCentre+new V(i==1?1.88f:i==2?-3.6f:-1.88f,0,.77f);
+                            dir=(rail-m.Position).Unit;
+                        }
+                        m.Position+=dir*(dt*(OnWake?4.5f:3.65f));
+                    }
                 }
             }
         }

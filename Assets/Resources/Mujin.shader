@@ -36,8 +36,8 @@ Shader "GYH/Mujin"
                         float breeze=saturate((1.434-p.y)*4);
                         p.x+=breeze*breeze*(.013*sin(3.2*t+p.y*14)+.006*sin(5*t+p.x*22));
                     }
-                    float nod=.021*sin(t*1.46)+.036*_Speaking*sin(4*t);
-                    float turn=-.205+.045*sin(t*.77);
+                    float nod=.016*sin(t*1.46)+.036*_Speaking*sin(4*t);
+                    float turn=-.29+.045*sin(t*.77);
                     float2x2 pitch=float2x2(cos(nod),-sin(nod),sin(nod),cos(nod));
                     float2x2 yaw=float2x2(cos(turn),sin(turn),-sin(turn),cos(turn));
                     p.yz=mul(pitch,p.yz-float2(1.405,.04))+float2(1.405,.04);
@@ -87,7 +87,11 @@ Shader "GYH/Mujin"
                 {
                     float2 eye=float2((abs(p.x)-.035)*37,(p.y-1.522)*78);
                     float hollow=exp(-dot(eye,eye))*smoothstep(.1,.136,p.z);
-                    rgb*=1-.39*hollow;
+                    rgb*=1-.29*hollow;
+                    float folds=p.y*430+sin(p.x*48+1.2)*1.12;
+                    float crease=smoothstep(1.548,1.56,p.y)*(1-smoothstep(1.585,1.59,p.y));
+                    rgb*=1-.105*crease*saturate(fibre(folds));
+                    rgb=lerp(rgb,rgb*float3(1.09,.87,.82),.49*exp(-pow(abs(p.y-1.483)*37,2)));
                     rgb*=1-.58*smoothstep(1.525,1.58,p.y);
                     rgb*=1+fleck*.07;
                     light+=float3(.083,.059,.045);
@@ -95,7 +99,7 @@ Shader "GYH/Mujin"
                 }
                 else if(kind==2)
                 {
-                    rgb*=.95+.15*fibre(uv.x*44+uv.y*1.4)+.114*fibre(uv.x*87-uv.y*4);
+                    rgb*=.91+.21*fibre(uv.x*44+uv.y*1.4)+.114*fibre(uv.x*87-uv.y*4);
                     glint=.052;
                     light*=.86;
                     edge*=.72;

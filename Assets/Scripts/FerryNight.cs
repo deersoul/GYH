@@ -13,11 +13,15 @@ public sealed partial class FerryGame
     readonly AudioClip[] calls=new AudioClip[NightVoyage.Words.Length];
     int lastCall=-1;
     static readonly Rect cancelNight=new Rect(1068,664,174,48);
-    static readonly Rect faceAhead=new Rect(648,580,322,66),turnBack=new Rect(310,580,291,66);
+    int riverFinger=-1;
+    bool snapRear;
+    float raidAge,returned;
+    V berth;
+    bool WakeFight=>OnRiver && fight.OnWake;
     static readonly Speech[] nightIntro={
         new Speech("무진","이제 출발해도 되겠나? 물안개가 끼면 뒤에서 누가 자네를 부를 거야."),
         new Speech(HeroName,"아버지가 제 이름을 불러도 돌아보지 말라는 말씀이죠?"),
-        new Speech("무진","그래. 이 강은 자네가 가장 듣고 싶은 목소리로 말을 걸거든.","등불을 꼭 쥐고 앞만 보게. 내가 저쪽 나루까지 데려다주지.")};
+        new Speech("무진","그래. 이 강은 자네가 가장 듣고 싶은 목소리로 말을 걸거든.","뒤를 돌아보면 물속에서 망자들이 달려들어. 등불을 꼭 쥐고 앞만 보게.")};
     string NightGoal()
     {
         if(quests.NamesOpen)return NamesGoal();
@@ -66,6 +70,7 @@ public sealed partial class FerryGame
         }
         if(before!=quests.Night)SaveQuest(before,quests.Night);
         voyage=new NightVoyage();
+        snapRear=false;riverFinger=-1;returned=0;
         lastCall=-1;
         Open(Page.NightBoat);PoseNight(0);
     }
@@ -76,7 +81,7 @@ public sealed partial class FerryGame
         int id=voyage.Call;
         if(id==lastCall)return;
         lastCall=id;
-        if(id<0)return;
+        if(id<0){father.Stop();return;}
         father.panStereo=id==0?-.35f:id==1?.32f:0;
         father.clip=calls[id];
         if(father.clip)father.Play();
@@ -96,7 +101,7 @@ public sealed partial class FerryGame
             Quaternion.Euler(0,heading,-.68f*Mathf.Sin(t*1.24f)));
         mujin.localRotation=Quaternion.Euler(3*Mathf.Sin(t*1.62f),-51+8*Mathf.Cos(t*1.62f),1.4f*Mathf.Sin(t));
         mujinInk.SetFloat("_Speaking",NightOffer?1:0);
-        ink.SetVector("_Skiff",new Vector4(x,z,OnRiver?(motor.Beyond?1:-1)*Mathf.Sin(along*Mathf.PI):0,0));
+        ink.SetVector("_Skiff",new Vector4(x,z,OnRiver && !WakeFight?(motor.Beyond?1:-1)*Mathf.Sin(along*Mathf.PI):0,WakeFight?1:0));
     }
     void PoseNight(float dt)
     {
@@ -104,10 +109,10 @@ public sealed partial class FerryGame
         fight.Time+=dt;motor.Time+=dt;motor.Speed=0;
         SyncNightView();
         V saved=motor.Position;
-        var p=farBoat.TransformPoint(new Vector3(-2.88f,.29f,.12f));
+        var p=farBoat.TransformPoint(new Vector3(-3.17f,.29f,.12f));
         motor.Position=new V(p.x,p.y,p.z);
         motor.Facing=motor.Beyond?0:Mathf.PI;
-        if(!PaidTrip && voyage.LookingBack)motor.Facing+=Mathf.PI*Mathf.Sin((21-voyage.Time)*Mathf.PI/6);
+        if(!PaidTrip)motor.Facing+=voyage.Angle*Mathf.Deg2Rad*(1-Ease(29.2f,30.5f,voyage.Time));
         RefreshHero();
         motor.Position=saved;
         SyncCall();
@@ -122,9 +127,28 @@ public sealed partial class FerryGame
         Vector3 center=farBoat.position;
         Vector3 focus=center+new Vector3(0,1.07f+.46f*close,dir*Mathf.Lerp(.65f,3.13f,close));
         Vector3 eye=center+new Vector3(-10.11f+7.43f*close,3.58f-1.82f*close,dir*(-3.31f+8.93f*close));
+        if(OnRiver && !PaidTrip)
+        {
+            if(WakeFight)
+            {
+                // The dead rush past the stern, then control returns to the normal combat camera.
+                Vector3 bow=World(motor.WakeCentre);
+                float slide=Ease(.05f,1.38f,raidAge);
+                Vector3 from=bow+new Vector3(voyage.Angle>0?6:-6,3.8f,-.75f);
+                cam.transform.position=Vector3.Lerp(from,World(motor.Eye),slide);
+                cam.transform.LookAt(Vector3.Lerp(bow+new Vector3(0,.85f,3.38f),World(motor.Target),slide));
+                cam.fieldOfView=53;return;
+            }
+            float orbit=Ease(1.88f,4.94f,voyage.Time)*(1-Ease(29.2f,31.65f,voyage.Time));
+            var yaw=Quaternion.Euler(0,voyage.Angle,0);
+            var headAt=farBoat.TransformPoint(new Vector3(-3.17f,1.64f,.12f));
+            eye=Vector3.Lerp(eye,headAt+yaw*new Vector3(-.62f,.37f,1.02f),orbit);
+            focus=Vector3.Lerp(focus,headAt+yaw*new Vector3(-.63f,.03f,-4.88f),orbit);
+            cam.fieldOfView=41+23*orbit;
+        }
+        else cam.fieldOfView=41;
         cam.transform.position=eye;
         cam.transform.LookAt(focus);
-        cam.fieldOfView=41;
     }
     void EndNight(bool landed)
     {
@@ -149,6 +173,67 @@ public sealed partial class FerryGame
         if(landed)Tell(!quests.InBeyond?"황천 나루로 돌아왔어요.":before==QuestStage.Complete?
             "저승 나루에 도착했어요.":"돌아보지 마라 완료  ·  경험치 +1250  물약 +4");
     }
+    void StartWake(bool retry)
+    {
+        if(!retry)berth=motor.Position;
+        if(father)father.Stop();
+        var bow=farBoat.TransformPoint(new Vector3(-3.17f,0,.12f));
+        fight=Encounter.WakeRaid(quests,new V(bow.x,0,bow.z-2.1f),retry?0:fight.Health);
+        raidAge=0;riverFinger=-1;OnApplicationFocus(true);blockMouse=true;
+        PoseLeap();
+    }
+    void PoseLeap()
+    {
+        float leap=Ease(.12f,1.04f,raidAge);
+        var start=farBoat.TransformPoint(new Vector3(-3.17f,.29f,.12f));
+        var pos=Vector3.Lerp(start,World(motor.WakeCentre),leap);
+        motor.Position=new V(pos.x,pos.y+.56f*Mathf.Sin(Mathf.PI*leap),pos.z);
+        motor.Facing=(voyage.Angle>0?1:-1)*(Mathf.Abs(voyage.Angle)-180)*Mathf.Deg2Rad*(1-leap);
+        RefreshHero();
+    }
+    bool RaidInput(bool esc,bool advance)
+    {
+        if(esc || (fight.Finished && Pressed(exitAmbush))){EndNight(false);return true;}
+        if(fight.Finished)
+        {
+            if(advance || Pressed(interact))StartWake(true);
+            return true;
+        }
+        raidAge+=Mathf.Min(.1f,Time.unscaledDeltaTime);
+        if(raidAge<1.4f){PoseLeap();return true;}
+        if(Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) || Pressed(potion))
+        {UsePotion();blockMouse=true;}
+        return false;
+    }
+    void AfterWake()
+    {
+        voyage.Repel(fight);
+        fight=Encounter.TempleFight(quests,fight.Health,false);
+        motor.Position=berth;
+        returned=3.4f;
+        OnApplicationFocus(true);blockMouse=true;
+        PoseNight(0);
+    }
+    void DrawWake(StoryCanvas s)
+    {
+        if(fight.Finished)
+        {
+            s.Box(new Rect(-1500,-900,4280,2520),new Color(.01f,.025f,.07f,.69f));
+            s.Text(640,302,40,"물안개에 휩쓸렸어요",amber,true,true);
+            s.Text(640,376,22,"뱃삯은 다시 내지 않아도 돼요.",paper,true);
+            Button(s,interact,(Application.isMobilePlatform?"":"F   ")+"전투 다시 도전",amber);
+            Button(s,exitAmbush,"황천 나루로",paper);
+            return;
+        }
+        if(raidAge<1.4f)
+        {
+            s.Round(new Rect(322,543,636,68),14,inkBlue);
+            s.Text(640,577,25,"무진   ·   소하야! 배 옆을 봐!",amber,true,true);
+            return;
+        }
+        EnemyBanner(s,"남은 망자   "+fight.Alive);
+        DrawLantern(s);DrawPotion(s);
+    }
     void NightInput(bool esc,bool advance)
     {
         if(NightOffer)
@@ -163,12 +248,35 @@ public sealed partial class FerryGame
         float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
         if(!PaidTrip)
         {
-            if(voyage.Waiting)
+            returned=Mathf.Max(0,returned-dt);
+            float turn=0;
+            if(voyage.Listening)
             {
-                if(advance || Input.GetKeyDown(KeyCode.L) || Pressed(faceAhead))voyage.Decide(true);
-                else if(Input.GetKeyDown(KeyCode.R) || Pressed(turnBack))voyage.Decide(false);
+                int key=Key(KeyCode.E,KeyCode.RightArrow)-Key(KeyCode.Q,KeyCode.LeftArrow);
+                float drag=0;
+                if(lastCall<0 && voyage.Time<5.12f || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(0))lastMouse=Input.mousePosition;
+                if(Input.GetMouseButton(1) || Input.GetMouseButton(0))
+                {
+                    drag=Input.mousePosition.x-lastMouse.x;
+                    lastMouse=Input.mousePosition;
+                }
+                for(int i=0;i<Input.touchCount;i++)
+                {
+                    Touch touch=Input.GetTouch(i);
+                    if(touch.phase==TouchPhase.Began && riverFinger<0)riverFinger=touch.fingerId;
+                    if(touch.fingerId!=riverFinger)continue;
+                    if(touch.phase==TouchPhase.Moved)drag+=touch.deltaPosition.x;
+                    if(touch.phase==TouchPhase.Ended || touch.phase==TouchPhase.Canceled)riverFinger=-1;
+                }
+                if(key!=0 || drag!=0)snapRear=false;
+                if(Input.GetKeyDown(KeyCode.R))snapRear=true;
+                turn=drag*220/Mathf.Max(1,Screen.height)+key*dt*142;
+                if(snapRear)turn=(voyage.Angle<0?-1:1)*dt*260;
+                if(advance){turn=-voyage.Angle;snapRear=false;}
             }
-            voyage.Tick(dt);
+            if(!voyage.Listening)lastMouse=Input.mousePosition;
+            if(returned<=0)voyage.Tick(dt,turn);
+            if(voyage.Attacked){StartWake(false);return;}
         }
         if(PaidTrip?pageTime>=7:voyage.Done){EndNight(true);return;}
         PoseNight(dt);
@@ -195,29 +303,27 @@ public sealed partial class FerryGame
         if(!PaidTrip)
         {
             float t=voyage.Time;
-            if(voyage.LookingBack){who="무진";words="그 목소리에 속지 말게! 같은 자리를 맴돌고 있어.";}
+            if(returned>0){who=returned>1.55f?"무진":HeroName;words=returned>1.55f?"이제 됐네. 내 손을 잡고 올라오게.":"…아버지가 아니었어."; }
             else if(voyage.Call>=0){who="아버지의 목소리";words=NightVoyage.Words[voyage.Call];}
+            else if(voyage.Escaped && t<21){who=HeroName;words=t>=16 && t<19?"아버지, 이제 앞만 보고 갈게요.":"";}
             else if(t<4.7f){who="무진";words="물안개가 몰려오는군. 눈은 앞에 두게.";}
             else if(t>=8.15f && t<10.6f){who=HeroName;words="…아버지?";}
             else if(t>=15.05f && t<16.5f){who="무진";words="소하야, 약속을 잊지 마라.";}
-            else if(voyage.Waiting){who=HeroName;words="바로 뒤에 계신 것 같아. 한 번만 돌아보면…";}
+
             else if(t>=21 && t<25.55f){who=HeroName;words="아버지, 조금만 기다려 주세요. 제가 찾아갈게요.";}
             else if(t>=29.2f){who="무진";words="다 왔네. 여기가 저승 나루야.";}
             if(words.Length>0)
             {
-                float y=voyage.Waiting?504:576;
+                float y=576;
                 s.Round(new Rect(180,y-47,920,96),18,inkBlue);
                 s.Text(640,y-21,19,who,voyage.Call>=0?jade:amber,true,true);
                 s.Text(640,y+16,25,words,paper,true,true);
             }
-            if(voyage.Waiting)
-            {
-                Button(s,turnBack,(Application.isMobilePlatform?"":"R   ")+"뒤돌아보기",paper);
-                Button(s,faceAhead,(Application.isMobilePlatform?"":"F   ")+"앞만 보기",amber);
-            }
+            if(voyage.Listening)
+                s.Text(640,688,18,Application.isMobilePlatform?"좌우로 밀어 시점 회전":"Q / E 또는 드래그   시점 회전       F   정면",paper,true);
         }
         Button(s,cancelNight,"승선 취소",paper);
-        float fade=Mathf.Max(1-pageTime*1.65f,Mathf.InverseLerp(.975f,1,NightProgress));
+        float fade=Mathf.Max(Mathf.InverseLerp(3.04f,3.4f,returned),Mathf.Max(1-pageTime*1.65f,Mathf.InverseLerp(.975f,1,NightProgress)));
         if(fade>0)s.Box(new Rect(-1500,-900,4280,2520),new Color(0,0,0,fade));
     }
 }

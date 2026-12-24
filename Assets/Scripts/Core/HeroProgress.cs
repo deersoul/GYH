@@ -50,6 +50,7 @@ namespace GYH
             if(Player.WolhaVillage){GrantExperience(InkJudge?790:125);return;}
             if(Sentencer || Jailers){GrantExperience(Sentencer?710:115);return;}
             if(Oblivion){GrantExperience(OblivionXp);return;}
+            if(OnWake)return; // A cancelled crossing can be repeated.
             if(FareHunt){GrantExperience(WandererXp);return;}
             if(Gatekeeper){GrantExperience(520);return;}
             if(General){if(id==0)GrantExperience(450);return;}

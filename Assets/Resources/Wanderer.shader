@@ -33,8 +33,8 @@ Shader "GYH/Wanderer"
                 float side=cos(seed*2.41+.6);
                 if(part==1)
                 {
-                    float tilt=.26*side+.097*sin(phase*.58)+.09;
-                    float bow=.47+.085*breath-.38*chase-.21*wind+.18*hit;
+                    float tilt=.17*side+.097*sin(phase*.58)+.09;
+                    float bow=(_Dream>.5?.47:.31)+.085*breath-.38*chase-.21*wind+.18*hit;
                     float root=smoothstep(1.035,1.51,p.y);
                     float3 base=float3(0,1.422,.038);
                     float3 head=p-base;
@@ -140,7 +140,14 @@ Shader "GYH/Wanderer"
                     float2 d=float2((abs(p.x)-.034)*37,(p.y-1.521)*54);
                     float bruise=exp(-dot(d,d));
                     c=float3(.56,.579,.552)*(1-.95*bruise+grain*.18);
-                    c*=i.uv.w==1?.53:.82;
+                    c*=i.uv.w==1?.69:.82;
+                    if(_Dream<.5)
+                    {
+                        float x=abs(p.x)-.034+.004*sin(p.y*106)+.003*sin(p.y*298);
+                        float tears=exp(-abs(x)*410)*smoothstep(1.424,1.49,p.y)*(1-smoothstep(1.51,1.524,p.y));
+                        c=lerp(c,float3(.035,.052,.075),tears*.94);
+                        c+=float3(.18,.28,.27)*bruise*_Haunt.z;
+                    }
                 }
                 if(mat==4)
                 {
@@ -148,6 +155,13 @@ Shader "GYH/Wanderer"
                     return fixed4(c*(.39+.34*patina+top*.36)+float3(1,.71,.33)*(glint*.58+rim*.38),1);
                 }
                 if(mat==6)return fixed4(c*.32,1);
+                if(_Dream<.5)
+                {
+                    float edge=1-smoothstep(.0,.77,p.y);
+                    float thread=sin(p.x*135+p.y*9+_Haunt.x);
+                    c+=moon*edge*(.05+.12*rim+.045*thread);
+                    c+=float3(.41,.24,.094)*exp(-length(p-float3(0,1.137,.177))*19);
+                }
                 return fixed4(c*light+moon*(rim*.224+glint*.063),1);
             }
             ENDCG

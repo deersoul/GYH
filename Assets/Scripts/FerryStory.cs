@@ -496,6 +496,7 @@ public sealed partial class FerryGame
             else {SyncTemple();NamesCamera();}
             return true;
         }
+        if(WakeFight)return RaidInput(esc,f || enter);
         if(OnRiver || NightOffer){NightInput(esc,f || enter || Input.GetKeyDown(KeyCode.Space));return true;}
         if(FareTalk){FareInput(esc,f || enter);return true;}
         if(TempleTalk){TempleInput(esc,f || enter);return true;}
@@ -1084,6 +1085,7 @@ public sealed partial class FerryGame
         }
         if(fight.BossFilm>0){BossTitle(s);EchoWords(s);return;}
         if(mapOpen){DrawAtlas(s);return;}
+        if(WakeFight){DrawWake(s);return;}
         if(motor.Vale && fight.Finished)
         {
             s.Box(new Rect(-1500,-900,4280,2520),new Color(.01f,.025f,.07f,.69f));

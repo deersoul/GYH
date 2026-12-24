@@ -5,11 +5,12 @@ namespace GYH
         void TempleScenery()
         {
             for(int i=-20;i<20;i++)Meadow(new V(i,0,-229),new V(i+1,0,-229),new V(0,0,-285));
+            FallenCourt();
             V center=new V(0,0,-261);
             for(int i=0;i<64;i++)
             {
                 V a=center+Ring(i*Pi/32)*45,b=center+Ring((i+1)*Pi/32)*45;
-                Patch(a-Up*5,b-Up*5,b+Up*31,a+Up*31,0x111729,Fabric.Shore,i/22f,.36f,(i+1)/22f,.97f);
+                Patch(a-Up*5,b-Up*5,b+Up*31,a+Up*31,0x111729,Fabric.Shore,i/22f,.67f,(i+1)/22f,.97f);
                 material=Fabric.Granite;
                 Oval(center+Ring(i*Pi/32)*41,8,Rand(7,16),6,0x203448,9,4);
             }
@@ -36,7 +37,7 @@ namespace GYH
                 }
                 for(int j=0;j<3;j++)
                 {
-                    V p=new V(s*(j==2?8.9f:4.25f),0,-239-j*11.3f);
+                    V p=new V(s*(j==2?8.9f:j==1?7.29f:4.25f),0,-239-j*11.3f);
                     material=Fabric.Granite;
                     Box(p+Up*.13f,.96f,.26f,.96f,0x6d7982);
                     Tube(p+Up*.23f,p+Up*1.05f,.24f,.17f,0x71717a);
@@ -111,26 +112,43 @@ namespace GYH
                     Lilies(new V(x*s,0,k%2==0?Rand(-284,-283.35f):Rand(-276.8f,-275.3f)));
                 }
             }
-            for(int j=0;j<28;j++)
-            {
-                float z=Rand(-300,-291);
-                V p=new V(Rand(-16,16),-.26f,z);
-                if(System.Math.Abs(p.x)<1.5f)continue;
-                material=Fabric.Light;
-                Tube(p,p+Up*.21f,.11f,.136f,0xffac46,8);
-            }
+            Moorings();
+            PrayerLights(-287,11);
             Patch(new V(-26,-.35f,-285),new V(26,-.35f,-285),new V(26,-.35f,-303),new V(-26,-.35f,-303),0x21466c,Fabric.Water);
         }
     }
 
-    public sealed class TempleArt:Shapes
+    public sealed partial class TempleArt:Shapes
     {
-        public enum Piece { BoatLamp, Arch, Leaf, Stone, Light, Halo, Staff, Altar }
+        public enum Piece { LotusBoat, Veil, BoatLamp, Arch, Leaf, Stone, Light, Halo, Staff, Altar }
         const int Gold=0xd5a355,Blue=0x49deff,Iron=0x28374c,Black=0x151624;
         public TempleArt(Piece type,int index=0)
         {
             switch(type)
             {
+                case Piece.LotusBoat:
+                    material=Fabric.Wood;
+                    Tube(Up*(-.05f),Up*.024f,.139f,.219f,0x672221,14);
+                    material=Fabric.Light;
+                    Tube(Up*.02f,Up*.156f,.068f,.055f,0xffd269,11);
+                    material=Fabric.Flame;
+                    Oval(Up*.184f,.028f,.064f,.028f,0xffdf87,8,6);
+                    for(int j=0;j<20;j++)
+                    {
+                        float a=j*Pi/10;
+                        V dir=Ring(a),side=Ring(a+Pi*.5f);
+                        float r=j%2==0?.168f:.247f;
+                        V v=dir*(r*.55f)+Up*.068f;
+                        V crest=dir*r+Up*(j%2==0?.223f:.151f);
+                        material=Fabric.Light;
+                        int shade=j%2==0?0xff985c:0xdf3a3c;
+                        Quad(Up*.03f,v-side*.072f,crest,v+dir*.046f,shade);
+                        Quad(Up*.03f,v+dir*.046f,crest,v+side*.072f,shade);
+                    }
+                    break;
+                case Piece.Veil:
+                    Patch(new V(-3.3f,-.18f,.31f),new V(3.3f,-.18f,.31f),new V(3.3f,5.12f,.31f),new V(-3.3f,5.12f,.31f),0xffffff,Fabric.Light);
+                    break;
                 case Piece.BoatLamp:BoatLamp();break;
                 case Piece.Arch:Arch();break;
                 case Piece.Leaf:Door(index);break;
@@ -189,7 +207,7 @@ namespace GYH
                     Tube(p+Up*(.51f+1.79f*j),p+Up*(.65f+1.79f*j),.38f,.38f,Gold,18);
                 V hook=p+Right*(s*.94f)+North*1.39f;
                 Tube(hook+Up*5.27f,hook+Up*4.15f,.031f,.031f,Gold);
-                Lamp(hook+Up*3.71f,.89f);
+                StreetLamp(hook+Up*3.71f,.397f,true);
                 for(int j=0;j<9;j++)
                     Tube(hook+Up*3.14f,hook+Up*2.51f+Ring(2.4f*j)*.086f,.028f,.013f,0xac2026);
             }
@@ -201,6 +219,7 @@ namespace GYH
                 material=Fabric.Metal;
                 Wheel(Up*4.66f+North*.82f+Right*i,.278f,.034f,Gold);
             }
+            GateRelief();
             GiwaRoof(Up*5.33f,5.07f,2.32f,1.51f,.882f,36);
         }
         void Door(int s)
@@ -226,9 +245,36 @@ namespace GYH
         {
             material=Fabric.Granite;
             Box(Up*.38f,1.32f,.19f,.74f,0x9a9889);
+            if(index==1)Box(Up*.38f+North*.496f,1.32f,.19f,.28f,0x9a9889);
             Box(Up*1.29f,1.06f,1.66f,.44f,0x4d6573);
             Box(Up*1.29f+North*.227f,.83f,1.46f,.044f,0x263344);
             Box(Up*2.13f,1.36f,.14f,.7f,0x888282);
+            if(index==0)
+            {
+                material=Fabric.Metal;
+                V center=Up*.79f+North*.26f;
+                Tube(center+Right*.26f,center-Right*.26f,.019f,.019f,Gold,6);
+                for(int s=-1;s<=1;s+=2)
+                    Tube(center-Right*.26f,center-Right*.104f+Up*(.105f*s),.019f,.013f,Gold,6);
+            }
+            if(index==2)
+            {
+                material=Fabric.Plain;
+                V knot=Up*1.22f+North*.318f;
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V p=knot;
+                    for(int i=0;i<18;i++)
+                    {
+                        float a=(i+1)*Pi/9;
+                        V q=knot+Right*(s*.102f*(1-Cos(a)))+Up*(.061f*Sin(a));
+                        Tube(p,q,.017f,.017f,0xf03b2a,7);p=q;
+                    }
+                    V tail=knot+Right*(s*.191f)-Up*.473f;
+                    Quad(knot,knot+Right*(s*.055f),tail+Right*(s*.059f),tail,0xba2117);
+                    Oval(knot+Up*(s*.026f),.058f,.038f,.035f,0xe33129,11,6);
+                }
+            }
             GiwaRoof(Up*2.246f,.836f,.49f,.35f,.115f,10,false);
             material=Fabric.Flame;
             V pivot=Up*1.5f+North*.265f;
@@ -245,7 +291,7 @@ namespace GYH
                     Tube(edge,tip,.014f,.006f,Blue,5);
                 }
             }
-            for(int j=0;j<3;j++)Wheel(Up*(.75f+.142f*j)+North*.265f,.053f,.009f,Blue,8);
+            if(index==1)for(int j=0;j<3;j++)Wheel(Up*(.75f+.142f*j)+North*.265f,.053f,.009f,Blue,8);
         }
         void Sigil(int index)
         {

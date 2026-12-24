@@ -8,7 +8,18 @@ namespace GYH
             switch(piece)
             {
                 case Piece.Trail:Hooves(id);break;
-                case Piece.Shoe:Sandal();break;
+                case Piece.Shoe:
+                    Sandal();
+                    if(id==1)
+                    {
+                        material=Fabric.Plain;
+                        for(int j=0;j<4;j++)
+                        {
+                            V p=North*(.127f+j*.018f)+Up*.107f;
+                            Tube(p-Right*.058f,p+Right*.044f+North*.013f,.009f,.008f,0x359ed2,7);
+                        }
+                    }
+                    break;
                 case Piece.Memory:Silhouette();break;
                 case Piece.Hairpiece:Hairpiece(id);break;
                 case Piece.Stones:Marker();break;

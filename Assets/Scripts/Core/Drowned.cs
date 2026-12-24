@@ -156,6 +156,7 @@ namespace GYH
                 int before=m.Hp;
                 m.Hp=Math.Max(0,before-amount);
                 if(General && id==0)CrossGeneralThreshold(m);
+                if(Gatekeeper && id==0 && !BrokenVow && m.Hp<=GatekeeperHp/2)BreakVow(m);
                 bool hearing=Trial && id==0 && Judgments<2 && m.Hp<=(Judgments==0?WardenHp*68/100:LastInkHp);
                 if(hearing)m.Hp=Math.Max(1,m.Hp);
                 bool quench=EchoFight && !ShrineDark && m.Hp<=SilenceHp;

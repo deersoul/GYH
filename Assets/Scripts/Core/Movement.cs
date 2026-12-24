@@ -30,6 +30,9 @@ namespace GYH
         public static readonly V[] Crates = { new V(-5.1f,0,2), new V(5,0,-4), new V(4.7f,0,6) };
         public V Position = new V(0,0,-4);
         public bool TribunalHall,ArchiveShut,WolhaVillage,Garden;
+        public bool WakeRing;
+        public V WakeCentre;
+        public const float WakeRadius=4.5f;
         public bool Beyond, Temple, TempleCleared, GateOpen;
         public bool Vale, BoundCourt, Slowed, Road, Riding, StationVisible;
         public bool OpenField, Willow, SurvivorVisible, ChildrenHome, PaperPath, BasinFight;
@@ -157,6 +160,14 @@ namespace GYH
         void Move(V delta)
         {
             V next=Position+delta;
+            if(WakeRing)
+            {
+                V d=next-WakeCentre;
+                // Keep the mast and the covered cabin behind the edge of the light.
+                d.z=Math.Min(.76f,d.z);
+                Position=WakeCentre+(d.Length>WakeRadius?d.Unit*WakeRadius:d);
+                return;
+            }
             if(Garden){Position=DreamGarden.Walk(next,BoundCourt);return;}
             if(WolhaVillage){Position=Wolha.Walk(next,BoundCourt);return;}
             if(TribunalHall){Position=Tribunal.Walk(next,ArchiveShut,BoundCourt);return;}

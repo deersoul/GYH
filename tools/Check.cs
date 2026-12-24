@@ -6,9 +6,9 @@ namespace GYH
     // Exercise actual damage thresholds without depending on cooldowns or a particular build.
     public sealed partial class Encounter
     {
-        internal void TestGeneralHit(int damage)
+        internal void TestBossHit(int damage)
         {
-            if(!Damage(0,damage,.1f,HitKind.Charm))throw new Exception("general hit rejected");
+            if(!Damage(0,damage,.1f,HitKind.Charm))throw new Exception("boss hit rejected");
         }
     }
 }
@@ -473,11 +473,31 @@ static class Check
                 voyage.Tick(dt);
                 if(voyage.Call>=0)heard|=1<<voyage.Call;
             }
-            Require(heard==7 && voyage.Waiting && !q.FinishNight(f,voyage),"decision waits");
-            voyage.Decide(false);
-            for(int j=0;j<rate*10;j++)voyage.Tick(dt);
-            Require(voyage.Waiting && !voyage.Done && !q.InBeyond,"look back loops");
-            voyage.Decide(true);
+            Require(heard==7 && voyage.Listening && !q.FinishNight(f,voyage),"no early landing");
+            foreach(float time in NightVoyage.Calls)
+            {
+                var turn=new NightVoyage();
+                turn.Tick(time+.1f);
+                float sign=time<12?-1:1;
+                turn.Tick(dt,sign*109);
+                Require(!turn.Attacked,"safe side glance");
+                turn.Tick(dt,sign*11);
+                float paused=turn.Time;
+                turn.Tick(20);
+                Require(turn.Attacked && turn.Time==paused && turn.Call<0 && !q.FinishNight(f,turn),"voice ambush");
+                var raid=Encounter.WakeRaid(q,new V(0,0,-301),0);
+                turn.Repel(raid);
+                Require(turn.Attacked && raid.Pursuers==3,"cannot bypass");
+                for(int j=0;j<rate*17 && raid.Alive>0 && !raid.Finished;j++)
+                    {
+                    bool dodge=false;
+                    foreach(var m in raid.Mobs)if(m.Warning>0 && m.Warning<.21f)dodge=true;
+                    raid.Tick(dt,dodge?(raid.Player.Position.x>0?-1:1):0,j<rate?-1:0,false,dodge,true,j>rate*2,true);
+                }
+                Require(raid.Alive==0 && !raid.Finished && raid.Hero.Total==q.TotalXp && q.Myeongjeon==0,"defend the boat "+raid.Alive+" "+raid.Health+" "+raid.Hero.Total+" "+q.TotalXp+" "+raid.Casts+" "+raid.Mobs[0].Position.z);
+                turn.Repel(raid);turn.Tick(40,180);
+                Require(turn.Done && turn.Escaped && !turn.Attacked,"continue after raid");
+            }
             for(int j=0;j<rate*14;j++)
             {
                 voyage.Tick(dt);
@@ -811,6 +831,23 @@ static class Check
                 Require(q.AdvanceTemple(f,TempleStep.Stones) && !q.AdvanceTemple(f,TempleStep.Stones) && q.LitStones==seen,"stone once");
             }
             Require(q.Temple==TempleStep.Challenge && !q.AdvanceTemple(f,TempleStep.Unseal),"closed before boss");
+            var phase=Encounter.TempleFight(q,0,true);
+            phase.EndBossCut();
+            phase.TestBossHit(Encounter.GatekeeperHp*2);
+            Require(phase.BrokenVow && phase.BossFilm>0 && phase.Mobs[0].Hp==590 && phase.Alive==1,"heavy hit cannot skip second phase");
+            phase.EndBossCut();
+            Require(phase.BossFilm==0 && phase.BrokenVow && !phase.Finished,"skip keeps vow broken");
+            foreach(bool stay in new[]{true,false})
+            {
+                var test=Encounter.TempleFight(q,0,true);
+                test.EndBossCut();
+                for(int j=0;j<rate*5 && test.Mobs[0].Warning==0;j++)test.Tick(dt,0,0,false,false,false);
+                Require(test.Mobs[0].Warning>0 && !test.StaffSweep,"first staff windup");
+                if(!stay)test.Player.Position=Ruins.Court;
+                int start=test.Health;
+                for(int j=0;j<rate*4 && (test.TemplePulses==0 || test.PulseLeft>0);j++)test.Tick(dt,0,0,false,false,false);
+                Require(test.TemplePulses==1 && start-test.Health==(stay?56:47),"one staff or wave hit at "+rate);
+            }
             f=Encounter.TempleFight(q,0,true);
             for(int j=0;j<rate*45 && !f.Finished;j++)f.Tick(dt,0,0,false,false,false);
             q.Record(f);
@@ -824,8 +861,18 @@ static class Check
             while(f.SoulBell>0 && !f.Finished)f.Tick(dt,0,0,false,false,true,true,true);
             Require(f.Health==Math.Max(0,health-98) && f.LastHurt==98 && f.Mobs[0].Hp==bossHp,"unlit shelter at "+rate+" health "+health+" to "+f.Health+" boss "+bossHp+" to "+f.Mobs[0].Hp);
             f=Encounter.TempleFight(q,0,true);
+            int cuts=0;
             for(int j=0;j<90*rate && !f.Finished;j++)
             {
+                if(f.BossFilm>0)
+                {
+                    cuts++;
+                    int hpBefore=f.Health;
+                    float timer=f.Time;
+                    while(f.BossFilm>0)f.Tick(dt,1,0,false,true,true,true,true);
+                    Require(f.Time==timer && hpBefore==f.Health && f.Mobs[0].Hp==Encounter.GatekeeperHp/cuts,"gate cut freezes combat");
+                    continue;
+                }
                 bool bell=f.SoulBell>0;
                 if(bell)f.LightLantern(true);
                 V dir=bell?(f.Refuge-f.Player.Position).Unit.Turn(-f.Player.Yaw):new V();
@@ -836,7 +883,7 @@ static class Check
                 if(bell && f.SoulBell==0)Require(f.SafeFromBell && hp==f.Health,"protected at chime");
             }
             q.Record(f);
-            Require(f.Bells==2 && q.Temple==TempleStep.Unseal && q.TotalXp==9820,"keeper and bell "+rate+" hp "+f.Health);
+            Require(cuts==2 && f.BrokenVow && f.TwinCasts>0 && f.TemplePulses>0 && f.Bells==2 && q.Temple==TempleStep.Unseal && q.TotalXp==9820,"keeper and bell "+rate+" hp "+f.Health);
             f=Encounter.TempleFight(q,0,false);
             f.Player.Position=Ruins.Door+new V(0,0,1.63f);
             f.LightLantern(false);
@@ -850,7 +897,7 @@ static class Check
             for(int j=0;j<rate*2;j++)f.Tick(dt,0,1,false,false,false);
             Require(f.Player.GateOpen && f.Player.Position.z< -279 && !f.Finished,"walk past the gate");
         }
-        Console.WriteLine("PASS: temple lantern, stele order, defeat, bell shelter, retry, opening and reward at six rates");
+        Console.WriteLine("PASS: temple lantern, stele order, defeat, phase change, staff pulse, twins, bell shelter, retry, opening and reward at six rates");
     }
     static void CheckStation()
     {
@@ -894,10 +941,10 @@ static class Check
             {
                 var probe=Encounter.RoadFight(q,0,true);
                 while(probe.BossFilm>0)probe.Tick(dt,0,0,false,false,false);
-                probe.TestGeneralHit(Encounter.GeneralHp*2);
+                probe.TestBossHit(Encounter.GeneralHp*2);
                 Require(probe.Dismounted && probe.Mobs[0].Hp==Encounter.GeneralHp/2,"phase cannot be skipped");
                 while(probe.BossFilm>0)probe.Tick(dt,0,0,false,false,false);
-                probe.TestGeneralHit(Encounter.GeneralHp*2);
+                probe.TestBossHit(Encounter.GeneralHp*2);
                 Require(probe.Columns && probe.Mobs[0].Hp==1,"ghost charge starts");
                 int before=probe.Health;
                 probe.Player.Position=Yucheon.Ring+new V(x,0,0);

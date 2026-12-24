@@ -39,7 +39,7 @@ public sealed partial class FerryGame
                 for(int j=0;j<260 && fight.Pursuers==0;j++)
                     fight.Tick(1f/30,0,1,false,false,false);
                 if(fight.Pursuers==0){FareError("approach "+id);yield break;}
-                int before=fight.Alive;
+                int before=fight.Alive,priorSlain=quests.FareSlain;
                 for(int j=0;j<450 && !fight.Finished && fight.Alive==before;j++)
                 {
                     fight.Tick(1f/30,0,0,false,false,true,true,true);
@@ -48,6 +48,9 @@ public sealed partial class FerryGame
                 SaveBook();
                 if(fight.Finished || fight.Alive==before || quests.Myeongjeon+fight.Alive!=5)
                 {FareError("drop "+id);yield break;}
+                CollectMemories(priorSlain);
+                if(wishes==0){FareError("memory");yield break;}
+                if(n==0){RefreshHero();yield return end;CaptureScene("fare-memory");}
                 StoreBook(key,quests);quests=LoadBook(key);
                 EnterTemple(false,true);
                 if(n==0)
@@ -83,12 +86,13 @@ public sealed partial class FerryGame
             if(quests.Fare!=QuestStage.Ready || fight.Alive!=0 || quests.Coins!=coins){FareError("ready");yield break;}
             motor.Position=SpiritShore.Mujin+new V(0,0,2);
             RefreshHero();yield return end;CaptureScene("fare-ready");
-            Interact();ConfirmFare();
+            Interact();ConfirmFare();FareInput(false,false);
             yield return end;CaptureScene("fare-pay");
             FareInput(true,false);
             if(quests.Myeongjeon!=5 || quests.Fare!=QuestStage.Ready){FareError("cancel");yield break;}
             Interact();ConfirmFare();ConfirmFare();
             if(quests.Fare!=QuestStage.Complete){FareError("payment");yield break;}
+            pageTime=1.67f;FareInput(false,false);
             yield return end;CaptureScene("fare-paid");
             for(int j=0;j<8 && FareTalk;j++)ConfirmFare();
             StoreBook(key,quests);quests=LoadBook(key);

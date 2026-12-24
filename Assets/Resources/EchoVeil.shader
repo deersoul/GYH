@@ -11,7 +11,7 @@ Shader "GYH/EchoVeil"
    #pragma vertex vert
    #pragma fragment frag
    #include "UnityCG.cginc"
-   float _Role;
+   float _Role,_Vow,_Twin;
    float4 _Ritual; // prepare, impact, wound, chant
    struct App {float4 pos:POSITION;float3 n:NORMAL;float4 uv:TEXCOORD0;fixed4 color:COLOR;};
    struct Data {float4 pos:SV_POSITION;float3 n:TEXCOORD0;float4 uv:TEXCOORD1;float3 p:TEXCOORD2;float3 view:TEXCOORD3;fixed4 color:COLOR;};
@@ -129,6 +129,7 @@ Shader "GYH/EchoVeil"
      float spec=saturate(dot(n,normalize(v+key)));
      float noise=grit(floor((p.xy+p.z*.42)*731))-.5;
      float3 spirit=_Role==1?float3(1,.219,.042):float3(.22,.83,.96);
+     spirit=lerp(spirit,float3(1,.145,.027),_Vow);
      float3 rim=lerp(float3(.43,.76,1),spirit,.34);
      float3 light=float3(.285,.33,.426)+float3(.79,.714,.622)*l+rim*.54*r;
      float3 trim=edge*(.29*r+.23)*rim;
@@ -203,6 +204,16 @@ Shader "GYH/EchoVeil"
         return fixed4(rim*(.17+dot(rgb,float3(.32,.55,.15)))+trim,1);
      }
      clip(1.01-dissolve*dissolve-grit(floor(i.pos.xy)));
+     if(_Vow>0)
+     {
+        float crack=smoothstep(.95,1,cos(21*p.x+6*p.y+2*sin(12*p.y+1.4*sin(35*p.y))));
+        rgb+=_Vow*spirit*(.13+.34*edge+crack*.64)*(k==1?.24:1);
+        if(_Twin>.5)
+        {
+           clip(.76-grit(floor(i.pos.xy)));
+           rgb=rgb*.36+spirit*(.31+.72*edge+crack*.16);
+        }
+     }
      return fixed4(rgb+trim+_Ritual.z*float3(.55,.23,.13),1);
    }
    ENDCG

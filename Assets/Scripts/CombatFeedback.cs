@@ -121,6 +121,7 @@ sealed partial class CombatFeedback : MonoBehaviour
             perfect=0;
             hadTide=hadRage=false;
             ambushes=judgments=tears=rides=slashes=arrows=chargeLine=0;
+            struckVow=false;staffBeat=0;
             slowLeft=pause=shock=0;
             rollStart=-10;
             echoAt=-10;
@@ -801,6 +802,19 @@ sealed partial class CombatFeedback : MonoBehaviour
         if(f.Surge && !f.Finished)RiverWeather(f);
         if(f.Trial && !f.Finished)WardenEffects(f);
         if(f.General && !f.Finished)GeneralEffects(f);
+        if(f.Gatekeeper && !f.Finished)TempleBattle(f);
+        if(f.OnWake)
+        {
+            Vector3 bow=P(f.Player.WakeCentre);
+            FloorRing(bow,Movement.WakeRadius,f.Time*.045f,pool,.73f);
+            FloorRing(bow,Movement.WakeRadius-.26f,-f.Time*.05f,new Color(1,.75f,.34f),.58f);
+            for(int j=0;j<36;j++)
+            {
+                float a=j*2.399f+f.Time*.13f;
+                Vector3 mote=bow+Ring(a)*(Movement.WakeRadius-.18f+.18f*Mathf.Sin(j+f.Time));
+                Glow(mote+Vector3.up*(.16f+.15f*Mathf.Sin(j*.7f+f.Time)),.117f,pool,.67f);
+            }
+        }
         if(trail)ValleyHaze(P(f.Player.Position)+forward*4+Vector3.up*1.4f,f.Time,f.Pursuers>0?.55f:1.57f);
         if(f.EchoFight && !f.Finished)SoundFronts(f);
         else if(!inspecting && f.BossFilm<=0) DrownedEffects(f);
