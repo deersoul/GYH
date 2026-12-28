@@ -308,11 +308,36 @@ sealed partial class CombatFeedback : MonoBehaviour
                 }
                 continue;
             }
+            if(f.ReleaseGuards && f.ChainStun>0)
+            {
+                Vector3 centre=P(m.Position)+up*1.94f;
+                for(int k=0;k<7;k++)Glow(centre+Ring(k*.8976f+f.Time*4)*.43f,.17f,gold,.9f);
+            }
             if(m.Warning>0 || m.Splash>0)
             {
                 float u=m.Warning>0?1-m.Warning/(f.Gatekeeper?f.StaffTime:commander?f.RoadDelay:f.WindupTime):1;
                 Vector3 mark=P(m.Strike)+up*.091f;
                 float size=(f.Gatekeeper?f.StaffRadius:commander?f.AttackRadius:f.StrikeRadius)/.84f;
+                if(f.ReleaseGuards)
+                {
+                    Vector3 hand=P(m.Position)+up*1.21f;
+                    int spread=f.ChainFan?1:0;
+                    for(int k=-spread;k<=spread;k++)
+                    {
+                        Vector3 seal=P(f.ChainMark(m,k))+up*.091f;
+                        if(k!=0)
+                        {
+                            FloorRing(seal,size,0,fire,.89f);
+                            FloorRing(seal,size*u,0,gold,.78f);
+                        }
+                        for(int j=0;j<18*u;j++)
+                        {
+                            float v=j/18f;
+                            Glow(Vector3.Lerp(hand,seal,v)+up*(.63f*Mathf.Sin(v*Mathf.PI)*(1-u)),.117f,j%2==0?gold:fire,.86f);
+                        }
+                        if(m.Splash>0)Scatter(seal+up*.32f,.23f-m.Splash,.23f,gold,15,1.46f);
+                    }
+                }
                 if(commander && f.Columns)continue;
                 if(commander && f.Charging)
                 {

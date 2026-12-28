@@ -9,7 +9,8 @@ public sealed partial class FerryGame
     bool AnswerBoat=>village && quests.CanBoardAtInn(fight);
     bool carryingWrit;
     AnswerStep answerScene;
-    const int KnotVerse=8,RollVerse=3;
+    const int WaitingChild=5,DinnerReply=6,KnotVerse=10,RollVerse=3;
+    bool AnswerFlashback=>AnswerFamily && answerScene==AnswerStep.Father && verse==WaitingChild;
     static readonly Speech[] answerOffer={
         new Speech("서율","소하야! 어떻게 됐어? 그날 널 본 사람은 찾았어?"),
         new Speech(HeroName,"주모님이 저를 업고 주막까지 데려가셨대요.","여기, 그날 장부랑 주모님이 써 주신 증언서예요."),
@@ -27,26 +28,31 @@ public sealed partial class FerryGame
     static readonly Speech[] answerMirror={
         new Speech(HeroName,"저기… 아버지가 보여요. 아버지, 지금 갈게요!")};
     static readonly Speech[] answerFather={
-        new Speech(HeroName,"아버지! 저 왔어요. 여기 좀 보세요!"),
-        new Speech("소하의 아버지","소하야… 네가 여길 어떻게…","잠깐, 내 손목에 있던 사슬이…"),
-        new Speech(HeroName,"이제 됐어요. 더는 여기 묶여 계시지 않아도 돼요.","아버지, 저를 살려 주셔서 고마워요."),
-        new Speech("소하의 아버지","우리 딸이… 참 많이 컸구나."),
-        new Speech(HeroName,"아버지, 판결문 뒤에 쓰신 글을 봤어요. 그날 제가 저녁도 못 먹고 갔다고…"),
-        new Speech(HeroName,"저… 밥 잘 먹었어요.","주모님이 따뜻한 죽을 끓여 주셨어요. 한 그릇 다 비웠어요."),
-        new Speech(HeroName,"한 그릇은 아버지 드리려고 남겨 뒀는데…","다음엔 같이 먹어요. 주모님이 두 그릇 다 따뜻할 때 오시래요."),
-        new Speech("소하의 아버지","……다 먹었구나. 아비는 그게 그렇게 궁금했단다.","그래, 소하야. 이번엔 같이 먹자."),
-        new Speech("소하의 아버지","잠깐 이리 돌아서 보렴. 댕기가 또 풀렸네.","한 번 묶고… 자, 한 번 더."),
-        new Speech(HeroName,"열두 해나 지났는데, 아직도 두 번씩 묶어 주시네요."),
-        new Speech("소하의 아버지","네가 하루 종일 뛰어다녀도 풀리지 말라고.","자, 이건 네가 간직하렴. 아비가 널 기다리면서 만든 매듭이란다.")};
+        new Speech(HeroName,"아버지, 저 왔어요. 이번엔 같이 나가요.","여기, 아버지 석방 문서예요."),
+        new Speech("소하의 아버지","소하야… 내 손목 좀 보렴.","손목이 이렇게 가벼운 게 얼마 만인지…"),
+        new Speech(HeroName,"이제 어디든 가셔도 돼요.","저 때문에 여기서 얼마나 오래…"),
+        new Speech("소하의 아버지","어디 안 간다. 우리 딸 얼굴 좀 보자.","아비가 고개를 이만큼 숙여야 눈이 마주쳤는데…"),
+        new Speech(HeroName,"아버지, 판결문 뒤에 쓰신 글을 봤어요.","그날 제가 저녁도 못 먹고 가서 마음에 걸리신다고…"),
+        SupperPromise(),
+        new Speech(HeroName,"아버지. 저 그날 밥 잘 먹었어요.","주모님이 끓여 주신 죽, 한 그릇 다 비웠어요."),
+        new Speech("소하의 아버지","…다 먹었구나.","이상하지. 그 말 한마디 들으니까 이제야 배가 고프네."),
+        new Speech(HeroName,"아버지 것도 한 그릇 남겨 뒀는데…","잠들면 아버지가 오셔도 모를까 봐, 자꾸 문을 봤어요."),
+        new Speech("소하의 아버지","혼자 기다리게 해서 미안하다, 소하야.","이제 같이 가자. 두 그릇 다 따뜻할 때 먹으러."),
+        new Speech("소하의 아버지","참, 잠깐 돌아서 보렴. 댕기가 느슨하구나.","한 번 묶고…"),
+        new Speech(HeroName,"또 한 번은… 제가 아버지한테 뛰어갈 때도 안 풀리게.","저, 그 말 아직도 기억해요."),
+        new Speech("소하의 아버지","그래. 한 번 더.","이 매듭은 아비가 여기서 만들었단다. 네 머리에 꼭 묶어 주고 싶어서."),
+        new Speech(HeroName,"아버지, 저 왔어요.","그날 문이 열리면, 이렇게 말하고 싶었어요."),
+        new Speech("소하의 아버지","그래, 소하야. 잘 다녀왔니?","…어서 오너라, 우리 딸.")};
     static readonly Speech[] answerLedger={
-        new Speech("서율","잠깐만! 두 분 다 여기 계셨군요. 이걸 좀 보셔야겠어요."),
-        new Speech(HeroName,"서율, 왜 그래요? 무슨 일 생겼어요?"),
-        new Speech("서율","네 귀환 기록을 되살리면서 그날 명부를 다시 펼쳐 봤어.","그런데 네 이름 옆에도 먹이 번져 있더라. 등불을 좀 빌릴게."),
-        new Speech("서율","한 장만 그런 게 아니야. 뒤에도, 그 뒤에도…","열두 해 전 그날 밤, 네 이름 말고도 지워진 이름이 있어."),
-        new Speech("서율","다 세어 봤어. 너 말고도 예순아홉 명이야."),
-        new Speech("소하의 아버지","……아직도 그 짓을 하고 있었구나."),
-        new Speech(HeroName,"아버지… 알고 계셨어요?"),
-        new Speech("소하의 아버지","소하야. 네가 그날 강에 빠진 건 우연이 아니었다.")};
+        new Speech("서율","소하야. 미안해, 잠시만…","재판소에서 네 기록을 바로잡다가 이상한 걸 봤어."),
+        new Speech(HeroName,"제 이름이 또 지워졌어요?"),
+        new Speech("서율","아니, 네 이름은 여기 있어. 바로 옆을 봐.","빈칸인 줄 알았는데 종이가 패여 있어. 등불 좀 비춰 볼래?"),
+        new Speech(HeroName,"여기… 글씨 위에 먹을 덧칠했어요.","이 옆에도요. 서율, 뒷장도 보여 주세요."),
+        new Speech("서율","뒷장도 그다음 장도 전부 같은 날이야.","열두 해 전, 네가 강에 빠진 바로 그날 밤."),
+        new Speech(HeroName,"저 말고도 예순아홉 명이나…","그 사람들도 누군가 집에서 기다리고 있었을 텐데."),
+        new Speech("소하의 아버지","…그날 그 명부구나. 소하야, 이리 좀 다오."),
+        new Speech(HeroName,"아버지… 이걸 전에 보셨어요?"),
+        new Speech("소하의 아버지","네 이름에 먹이 채 마르기도 전이었다.","소하야. 네가 그날 강에 빠진 건 우연이 아니었다.")};
     static readonly Speech[] answerAfter={
         new Speech("소하의 아버지","소하야, 다녀왔니? 이번엔 아비가 여기서 기다리고 있으마.","나갈 땐 등불 꼭 챙기고. 밥 거르지 말고.")};
     Speech[] AnswerLines
@@ -105,7 +111,7 @@ public sealed partial class FerryGame
             EnterTribunal(false);
             motor.Position=here;
             FaceWitness(quests.AnswerTarget(fight));
-            Tell("사슬이 풀렸어요. 봉인된 옥졸귀가 깨어납니다.");
+            Tell("아버지의 사슬   ·   "+fight.ShackleStage+" / 3");
             return;
         }
         verse=0;noticeTime=0;
@@ -113,7 +119,6 @@ public sealed partial class FerryGame
         {
             motor.Position=Yucheon.Father+new V(answerScene==AnswerStep.Ledger?-.77f:0,0,1.83f);
             motor.Facing=motor.Yaw=Mathf.PI;
-            if(answerScene==AnswerStep.Father && score && score.clip){score.volume=.018f;score.time=0;}
             RefreshHero();
         }
         Open(Page.Answer);
@@ -131,6 +136,11 @@ public sealed partial class FerryGame
         {
             verse++;pageTime=0;
             if(answerScene==AnswerStep.Father && (verse==KnotVerse || verse==KnotVerse+2))StandForKnot(Tying);
+            else if(answerScene==AnswerStep.Father && verse==answerFather.Length-1)
+            {
+                motor.Position=Yucheon.Father+new V(0,0,.92f);
+                RefreshHero();
+            }
             else Follow();
             return;
         }

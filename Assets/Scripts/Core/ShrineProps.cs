@@ -2,7 +2,7 @@ namespace GYH
 {
     public sealed class ShrineProps : Shapes
     {
-        public enum Piece { Tracks,Boat,Fire,Older,Younger,Foot,Trousers,Cap,Yeoul,San,YeoulL,YeoulR,SanL,SanR,Soha }
+        public enum Piece { Tracks,Boat,Fire,Older,Younger,Foot,Trousers,Cap,Yeoul,San,YeoulL,YeoulR,SanL,SanR,Soha,SeatedSoha }
         public ShrineProps(Piece kind)
         {
             if(kind==Piece.Tracks)
@@ -46,6 +46,7 @@ namespace GYH
                 Tube(Up*.04f,Up*.225f,.038f,.048f,0xf8edda);
                 Oval(new V(0,.042f,.026f),.055f,.049f,.102f,0x391e29,12,6);
             }
+            else if(kind==Piece.SeatedSoha)Child(true,2,true);
             else if(kind==Piece.Soha)Child(true,0,true);
             else if(kind==Piece.Older || kind==Piece.Younger)Child(kind==Piece.Older,0);
             else if(kind==Piece.Yeoul || kind==Piece.San)Child(kind==Piece.Yeoul,2);

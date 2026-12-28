@@ -15,7 +15,7 @@ Shader "GYH/GuideSkin"
             sampler2D _Portrait;
             float3 _Lantern, _HeadOrigin, _Front, _Up;
             float3 _Collar, _CollarUp, _CollarFront;
-            float _YoungSoha, _Father, _Resident, _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _SpiritBrightness, _Child, _Elder;
+            float _Seat, _YoungSoha, _Father, _Resident, _MirrorPass, _Illustrated, _Hostess, _Speech, _Spirit, _SpiritBrightness, _Child, _Elder;
             float2 _Gaze;
             // Three batches of 32 tapered fibres with 28 contact planes each.
             float4 _Locks0[896], _Locks1[896], _Locks2[896];
@@ -164,7 +164,7 @@ Shader "GYH/GuideSkin"
                 }
                 o.world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 o.normal=UnityObjectToWorldNormal(n);
-                if(i.uv.z==0 && p.y<-.063 && (_Hostess<.5 || _YoungSoha>.5))
+                if(i.uv.z==0 && p.y<-.063 && (_Hostess<.5 || _YoungSoha>.5 || _Seat>.5))
                 {
                     // Dual attachment: anchor the lower loops at the jacket, preserving the jaw.
                     float throat=smoothstep(-.03,.052,p.z);
@@ -177,6 +177,11 @@ Shader "GYH/GuideSkin"
                     {
                         w=smoothstep(.074+.023*throat,.146,-p.y)*(1-smoothstep(.032,.061,p.z));
                         rest=_Collar+right*p.x*1.19+_CollarUp*((p.y+.165)*1.17)+_CollarFront*(p.z+.017)*1.12;
+                    }
+                    if(_Seat>.5)
+                    {
+                        w=smoothstep(.069+.028*throat,.152,-p.y)*(1-smoothstep(.037,.068,p.z));
+                        rest=_Collar+right*p.x*1.22+_CollarUp*((p.y+.17)*1.22)+_CollarFront*(p.z+.012)*1.22;
                     }
                     o.world=lerp(o.world,rest,w);
                     o.normal=normalize(lerp(o.normal,right*n.x+_CollarUp*n.y+_CollarFront*n.z,w));
@@ -200,6 +205,18 @@ Shader "GYH/GuideSkin"
                     warm=lerp(.24,warm,.58);
                 }
                 float front=smoothstep(24,66,local.z);
+                // Don't inherit a crescent of rim light from the sculpted eye socket.
+                bool soha=_Hostess<.5 || _YoungSoha>.5;
+                if(soha)
+                {
+                    // Use the head's orientation for broad fill. A painted mask
+                    // over the cheek alone would leave an edge above the mouth.
+                    float3 broad=normalize(_Front+.36*(uv.x-.5)*cross(_Up,_Front)+.003*y*_Up);
+                    float fill=dot(broad,float3(-.52,.74,.55));
+                    sky=lerp(.07+.38*fill,sky,.115);
+                    warm=lerp(.115,warm,.31);
+                    rim*=smoothstep(38,74,x);
+                }
                 // Follow the turn from chin to hyoid in the animated head space.
                 float jaw=smoothstep(-16,14,-(y+.365*local.z)-80);
                 jaw*=1-.29*smoothstep(116,153,-y);
@@ -213,10 +230,10 @@ Shader "GYH/GuideSkin"
                 float3 skin=lerp(float3(.695,.42,.343),float3(1,.822,.666),.42+.43*shade+.14*sky);
                 skin-=float3(.194,.195,.171)*saturate(shadow+neck*.2);
                 skin+=warm*float3(.27,.143,.024);
-                float blush=exp(-sq((x-47)/21)-sq((y+22)/14))*front;
+                float blush=soha?0:exp(-sq((x-47)/21)-sq((y+22)/14))*front;
                 bool male=_Resident==1 || _Resident==4;
                 skin+=float3(.087,-.103,-.041)*blush*(male?.08:1);
-                skin-=float3(.108,.175,.164)*exp(-sq((x-35)/24)-sq((y-6)/10))*front;
+                skin-=(soha?float3(.083,.110,.102):float3(.108,.175,.164))*exp(-sq((x-35)/24)-sq((y-6)/10))*front;
                 // One tapered brushstroke per brow.
                 float t=saturate((x-12)/47);
                 float browY=17.7+.4*t+4.88*sin(3.08*t)+_Hostess*(3.6-7*t);
@@ -250,7 +267,7 @@ Shader "GYH/GuideSkin"
                 skin+=float3(.06,.058,.055)*neck;
                 skin=lerp(skin,skin*float3(.63,.43,.51),.65*border);
                 // Avoid the threshold for broad-area lantern bloom on the cheeks.
-                float haze=exp(-sq((x-41)/28)-sq((y+12)/7))*front;
+                float haze=soha?0:exp(-sq((x-41)/28)-sq((y+12)/7))*front;
                 float fireLight=smoothstep(.29,.98,rim)*front*(1-smoothstep(34,70,x));
                 float noseEdge=exp(-sq((x-4)/4.8)-sq((y+34)/10))*front;
                 float lid=exp(-sq((x-38)/26)-sq((y-8)/9))*front;
@@ -283,12 +300,10 @@ Shader "GYH/GuideSkin"
                 {
                     // Cool pearl in the shadows, plum at the lids and lip edge.
                     skin=skin*float3(1,.975,.97)+float3(.026,.038,.084);
-                    float flush=front*exp(-sq((x-43)/19)-sq((y+16)/12));
-                    skin+=float3(.013,-.025,-.012)*flush;
                     float petal=exp(-sq(x/16.5)-sq(lipY/4.43))*front;
                     skin=lerp(skin,float3(.84,.203,.315),.51*petal);
                     skin+=float3(.28,.17,.13)*exp(-sq((x-3)/5)-sq((lipY+2.8)/.76))*front;
-                    skin-=float3(.041,.083,.038)*lid;
+                    skin-=float3(.033,.039,.025)*lid;
                     skin+=float3(.072,.064,.054)*front*exp(-sq(x/2.6)-sq((y+32)/8));
                 }
                 if(male)
@@ -429,8 +444,9 @@ Shader "GYH/GuideSkin"
                     float3 tint=lerp(base,tex,fade*smoothstep(24,66,local.z)*(1-aperture)
                         *smoothstep(.017,.124,uv.y)*(1-smoothstep(.88,.974,uv.y)));
                     float socket=exp(-sq((ax-34)/23)-sq(local.y/12))*smoothstep(44,70,local.z);
-                    float blush=exp(-sq((ax-46)/25)-sq((local.y+26)/17))*smoothstep(20,67,local.z);
-                    tint*=1-float3(.074,.133,.13)*socket-float3(.012,.032,.018)*blush;
+                    float cheekMask=smoothstep(.07,.16,dx)*smoothstep(.34,.46,uv.y)*(1-smoothstep(.55,.60,uv.y));
+                    if(_Hostess<.5 || _YoungSoha>.5)tint=lerp(tint,base,cheekMask);
+                    tint*=1-float3(.074,.133,.13)*socket;
                     float occlusion=1-.18*smoothstep(56,92,local.y)-.11*(1-smoothstep(-112,-80,local.y))+.017*smoothstep(0,50,local.z)+.028*smoothstep(-35,20,local.y)
                         -.12*smoothstep(63,85,ax);
                     // Skin and throat share the same lighting, including the shadow beneath the chin.

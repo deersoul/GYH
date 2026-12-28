@@ -224,6 +224,7 @@ namespace GYH
                 if(retreat && m.Temperament==Temper.Chase)
                 {
                     m.Temperament=Temper.Return;m.Warning=0;
+                    if(ReleaseGuards){EndChain();m.Splash=0;}
                     if(BrandTarget==i)BurnsLeft=0;
                 }
                 if(m.Temperament==Temper.Return)
@@ -234,6 +235,7 @@ namespace GYH
                 }
                 if(m.Temperament!=Temper.Chase)continue;
                 Pursuers++;
+                if(ReleaseGuards){TickBoundGuard(m,dt);continue;}
                 if(m.Warning>0)
                 {
                     m.Warning=Cool(m.Warning,dt);
@@ -243,7 +245,7 @@ namespace GYH
                         if((Player.Position-m.Strike).Length<Drowned.Reach && Hurt<.055f)
                         {
                             bool grasp=FareHunt && !OnWake && !Player.Evading;
-                            ReceiveStrike(Player.Garden?53:Player.WolhaVillage?48:General?18:ReleaseGuards?46:Jailers?39:FareHunt?35:31);
+                            ReceiveStrike(Player.Garden?53:Player.WolhaVillage?48:General?18:Jailers?39:FareHunt?35:31);
                             if(grasp && !Finished)
                             {
                                 if(i%2==0)Slow=.82f;

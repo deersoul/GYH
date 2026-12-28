@@ -171,16 +171,34 @@ sealed class GuideHead : MonoBehaviour
         material.SetVector("_Up",transform.up);
         material.SetVector("_Lantern",transform.position+transform.forward*1.2f);
     }
-    public void ReunionPose(Guide g,float t,bool talking)
+    public void SeatAtCollar(InnkeeperBody body)
+    {
+        var up=body.transform.up;
+        material.SetFloat("_Seat",1);
+        material.SetVector("_Collar",body.Head-up*.214f-body.transform.forward*.036f);
+        material.SetVector("_CollarUp",up);
+        material.SetVector("_CollarFront",body.transform.forward);
+    }
+    // Scripted eye line for the supper scene, independent of the player's position.
+    public void SupperExpression(float t,Quaternion turn,float gazeX,float gazeY,float lids,float sorrow,float warmth,float speech)
+    {
+        PoseChild(t,false,sorrow,turn,lids);
+        skin.SetBlendShapeWeight(smile,warmth);
+        skin.SetBlendShapeWeight(pain,sorrow*24);
+        material.SetVector("_Gaze",new Vector4(gazeX+.007f*Mathf.Sin(t*1.2f),gazeY,0,0));
+        material.SetFloat("_Speech",speech);
+    }
+    public void ReunionPose(Guide g,float t,bool talking,float relief=0,float dip=0,float shut=0,float strength=1)
     {
         if(!g.Sculpted)return;
         float nod=talking?1.4f*Mathf.Sin(3.3f*t):0;
-        transform.rotation=Quaternion.LookRotation(World(g.HeadForward),World(g.HeadUp))*Quaternion.Euler(9+nod,0,-2);
-        float lid=Mathf.SmoothStep(1,0,Mathf.Abs(t%4.68f-2.53f)/.16f);
+        transform.rotation=Quaternion.LookRotation(World(g.HeadForward),World(g.HeadUp))*Quaternion.Euler(9+nod*strength+dip,0,-2+relief*3);
+        float lid=Mathf.Max(shut,Mathf.SmoothStep(1,0,Mathf.Abs(t%4.68f-2.53f)/.16f));
         skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*lid-1)));
         skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*lid-1));
-        skin.SetBlendShapeWeight(pain,22);
-        material.SetFloat("_Speech",talking?Mathf.Abs(Mathf.Sin(t*9)):0);
+        skin.SetBlendShapeWeight(pain,22-relief*13);
+        if(relief>0)skin.SetBlendShapeWeight(smile,relief*36);
+        material.SetFloat("_Speech",talking?strength*Mathf.Abs(Mathf.Sin(t*9)):0);
         material.SetVector("_Front",transform.forward);
         material.SetVector("_Up",transform.up);
     }

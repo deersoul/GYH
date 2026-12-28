@@ -55,7 +55,7 @@ public sealed partial class FerryGame
         if(quests.Witness!=QuestStage.Ready || quests.AdvanceWitness(fight,QuestStage.Ready))
         {NightError("return to host");yield break;}
         StoreBook(key,quests);quests=LoadBook(key);Scene(true);Interact();Choose(true);
-        for(int j=0;j<12 && WitnessTalk;j++)
+        for(int j=0;j<witnessReport.Length && WitnessTalk;j++)
         {
             if(verse==2 || verse==LedgerPage || verse==SignedPage)
             {
@@ -67,7 +67,7 @@ public sealed partial class FerryGame
         }
         if(quests.HasTestimony || quests.TotalXp!=xp){NightError("unclaimed testimony");yield break;}
         Interact();Choose(true);
-        for(int j=0;j<12 && WitnessTalk;j++)AdvanceWitnessStory();
+        for(int j=0;j<witnessReport.Length && WitnessTalk;j++)AdvanceWitnessStory();
         StoreBook(key,quests);quests=LoadBook(key);Scene(true);Interact();Choose(true);
         if(!ShowingTestimony){NightError("read testimony again");yield break;}
         AdvanceWitnessStory();

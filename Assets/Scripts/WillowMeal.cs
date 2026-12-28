@@ -10,24 +10,27 @@ internal sealed partial class RiverFigure
     static float Congee(float x,float z)=>SoupY+.0021f*Sin(x*55+Sin(z*73))*Sin(z*52)
         +.0022f*Sin(z*101+x*79)*Cos(x*66)+.004f*Bell((x*x+z*z-.038f)*410);
 
-    public Mesh BuildMeal()
+    public Mesh BuildMeal(bool bowlOnly=false,bool empty=false)
     {
-        // An inset lacquer table, in the same local coordinates as the two spoons.
-        nod=0;
-        for(int side=-1;side<=1;side+=2)
+        if(!bowlOnly)
         {
-            Surface(1,1,Finish.Timber,0x773322,(u,v)=>OnTray(.49f*side-.07f,.064f+.21f*v,.67f*(u-.5f)));
-            Surface(1,1,Finish.Timber,0x773322,(u,v)=>OnTray(.98f*(u-.5f)-.07f,.064f+.21f*v,.335f*side));
-        }
-        Surface(1,1,Finish.Timber,0xa35d34,(u,v)=>OnTray(.98f*(u-.5f)-.07f,.274f,.67f*(v-.5f)));
-        for(int j=0;j<2;j++)
-        {
-            float r=j==0?.008f:.024f;
-            P Edge(int x,int z)=>OnTray((.49f-r)*x-.07f,.274f,(.335f-r)*z);
-            for(int k=-1;k<=1;k+=2)
+            // An inset lacquer table, in the same local coordinates as the two spoons.
+            nod=0;
+            for(int side=-1;side<=1;side+=2)
             {
-                Line(Edge(-1,k),Edge(1,k),.006f-j*.004f,.006f-j*.004f,j==0?0x6a2916:0xb07b3a,Finish.Timber);
-                Line(Edge(k,-1),Edge(k,1),.006f-j*.004f,.006f-j*.004f,j==0?0x6a2916:0xb07b3a,Finish.Timber);
+                Surface(1,1,Finish.Timber,0x773322,(u,v)=>OnTray(.49f*side-.07f,.064f+.21f*v,.67f*(u-.5f)));
+                Surface(1,1,Finish.Timber,0x773322,(u,v)=>OnTray(.98f*(u-.5f)-.07f,.064f+.21f*v,.335f*side));
+            }
+            Surface(1,1,Finish.Timber,0xa35d34,(u,v)=>OnTray(.98f*(u-.5f)-.07f,.274f,.67f*(v-.5f)));
+            for(int j=0;j<2;j++)
+            {
+                float r=j==0?.008f:.024f;
+                P Edge(int x,int z)=>OnTray((.49f-r)*x-.07f,.274f,(.335f-r)*z);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Line(Edge(-1,k),Edge(1,k),.006f-j*.004f,.006f-j*.004f,j==0?0x6a2916:0xb07b3a,Finish.Timber);
+                    Line(Edge(k,-1),Edge(k,1),.006f-j*.004f,.006f-j*.004f,j==0?0x6a2916:0xb07b3a,Finish.Timber);
+                }
             }
         }
         nod=1;
@@ -46,6 +49,11 @@ internal sealed partial class RiverFigure
             Wheel(DishRadius(t)+.0008f,.3f+t*.177f,DishRadius(t+.018f)+.0008f,.3032f+t*.177f,blue);
         }
         for(int k=0;k<4;k++)PlumSpray(-2.05f+k*PI*.5f);
+        if(empty)
+        {
+            Surface(56,12,Finish.Cloth,0x98a4a4,(u,t)=>Ring(u*Tau)*(.183f*t)+Y*(.319f+.104f*t*t*t));
+            return FinishMesh("소하가 비운 그릇");
+        }
         nod=2;
         Surface(88,28,Finish.Cloth,0xedcd90,(u,t)=>{
             var p=Ring(Tau*u)*(.203f*t);
@@ -89,7 +97,7 @@ internal sealed partial class RiverFigure
             P p=Ring(j*2.4f)*Range(.011f,.081f);
             Ellipse(p+Y*(SoupY+(p.magnitude<.05f?.019f:.01f)),.003f,.0025f,.004f,0xffda8a,Finish.Skin,6);
         }
-        for(int j=0;j<2;j++)ChildSpoon(j);
+        if(!bowlOnly)for(int j=0;j<2;j++)ChildSpoon(j);
         return FinishMesh("매화 백자와 두 아이의 놋숟가락");
     }
 

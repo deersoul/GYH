@@ -27,6 +27,7 @@ public sealed partial class FerryGame
         if(quests.Answer!=AnswerStep.Submit || !motor.TribunalHall){NightError("answer submit");yield break;}
         motor.Position=Tribunal.Desk+new V(0,0,2);RefreshHero();Interact();FinishAnswerTalk();
         if(quests.Answer!=AnswerStep.Chains){NightError("answer desk");yield break;}
+        int stage=0;
         foreach(int id in new[]{1,0,2})
         {
             V spot=FerryQuests.Shackles[id]+new V(0,0,2);
@@ -37,10 +38,28 @@ public sealed partial class FerryGame
             if(id==1){noticeTime=0;yield return end;CaptureScene("answer-seals");}
             Interact();
             if(id==1){StoreBook(key,quests);quests=LoadBook(key);EnterTemple(false,true);motor.Position=spot;RefreshHero();}
-            if(!fight.ReleaseGuards || fight.Alive!=1 || fight.Mobs[id].Hp!=Encounter.BoundJailerHp || AtAnswer)
+            if(!fight.ReleaseGuards || fight.Alive!=1 || fight.ShackleStage!=++stage || fight.Mobs[id].Hp!=fight.GuardHealth || AtAnswer)
             {NightError("answer jailer "+id);yield break;}
-            for(int j=0;j<600 && fight.Alive>0 && !fight.Finished;j++)
-                fight.Tick(1f/30,0,0,false,false,true,true,true);
+            // Let one sequence play through, then break the next with a perfect dodge.
+            int peak=0;
+            for(int j=0;j<300 && fight.Alive>0 && !fight.Finished;j++)
+            {
+                var guard=fight.Mobs[id];
+                peak=Mathf.Max(peak,fight.ChainBeat);
+                if(fight.ChainFan && guard.Warning>.49f && guard.Warning<.53f)
+                {
+                    noticeTime=0;RefreshHero();yield return end;CaptureScene("answer-chains");
+                }
+                bool parry=peak==stage && guard.Warning>0 && guard.Warning<=.065f;
+                fight.Tick(1f/30,0,0,false,parry,false);
+                if(fight.ChainStun>0)break;
+            }
+            if(fight.ChainStun<=0 || fight.PerfectDodges!=1 || fight.ChainBeat!=0){NightError("answer chain dodge "+id+" peak "+peak);yield break;}
+            for(int j=0;j<780 && fight.Alive>0 && !fight.Finished;j++)
+            {
+                float warning=fight.Mobs[id].Warning;
+                fight.Tick(1f/30,0,0,false,warning>0 && warning<.09f,true,true,true);
+            }
             SaveBook();
             if(fight.Alive!=0 || quests.BrokenChains!=quests.FreedGuards){NightError("answer battle "+id);yield break;}
         }
@@ -55,26 +74,54 @@ public sealed partial class FerryGame
         AnswerInput(true,false);
         if(quests.FatherFree || !fatherChains.gameObject.activeSelf){NightError("answer cancel meeting");yield break;}
         Interact();
-        for(int i=0;i<14 && AnswerTalk;i++)
+        bool reel=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhAnswerReel")>=0;
+        if(reel)Time.captureFramerate=24;
+        int frame=0;
+        for(int i=0;i<answerFather.Length && AnswerTalk;i++)
         {
+            if(reel)
+            {
+                int seconds=i==WaitingChild || i==DinnerReply || i==DinnerReply+1?5:4;
+                for(int j=0;j<seconds*24;j++)
+                {
+                    pageTime=j/24f;Follow();yield return end;
+                    CaptureScene("answerfilm-"+(frame++).ToString("D4"),true);
+                }
+            }
             pageTime=i==1?.29f:2;Follow();yield return end;
+            if(i==WaitingChild && (!chamber || !chamber.gameObject.activeSelf)){NightError("answer missing memory");yield break;}
+            if(i==DinnerReply && chamber.gameObject.activeSelf){NightError("answer stale memory");yield break;}
             if(i==0)CaptureScene("answer-bound");
-            if(i==1 || i==5 || i==7 || i==8)
-                CaptureScene(i==1?"answer-reunion":i==5?"answer-supper":i==7?"answer-father":"answer-knot");
+            if(i==1)CaptureScene("answer-reunion");
+            if(i==WaitingChild)CaptureScene("answer-wait");
+            if(i==DinnerReply)CaptureScene("answer-supper");
+            if(i==DinnerReply+1)CaptureScene("answer-father");
+            if(i==KnotVerse)CaptureScene("answer-knot");
+            if(i==answerFather.Length-1)CaptureScene("answer-home");
             AnswerInput(false,true);
         }
         StoreBook(key,quests);quests=LoadBook(key);EnterRoad(false,true);
         if(!quests.HasFatherKnot || fatherChains.gameObject.activeSelf){NightError("answer freedom");yield break;}
         int xp=quests.TotalXp,pots=quests.Potions,coins=quests.Coins;
         motor.Position=FerryQuests.Scribe+new V(0,0,1);RefreshHero();Interact();
-        for(int i=0;i<10 && AnswerTalk;i++)
+        for(int i=0;i<answerLedger.Length && AnswerTalk;i++)
         {
+            if(reel)
+            {
+                for(int j=0;j<96;j++)
+                {
+                    pageTime=j/24f;Follow();yield return end;
+                    CaptureScene("answerfilm-"+(frame++).ToString("D4"),true);
+                }
+            }
             pageTime=2.5f;Follow();yield return end;
-            if(i==5)CaptureScene("answer-warning");
-            if(i==0 || i==4 || i==7)CaptureScene(i==0?"answer-seoyul":i==4?"answer-ledger":"answer-reveal");
+            if(i==RollVerse)CaptureScene("answer-first");
+            if(i==6)CaptureScene("answer-warning");
+            if(i==0 || i==4 || i==answerLedger.Length-1)CaptureScene(i==0?"answer-seoyul":i==4?"answer-ledger":"answer-reveal");
             AnswerInput(false,true);
         }
         StoreBook(key,quests);quests=LoadBook(key);EnterRoad(false,true);
+        if(reel)Time.captureFramerate=0;
         motor.Position=Yucheon.Father+new V(0,0,2);RefreshHero();Interact();
         if(!MoonTalk || moonScene!=WolhaStep.Offer){NightError("answer revisit");yield break;}
         MoonInput(true,false);

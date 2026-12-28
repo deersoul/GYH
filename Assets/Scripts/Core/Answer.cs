@@ -87,14 +87,62 @@ namespace GYH
 
     public sealed partial class Encounter
     {
-        public const int BoundJailerHp=324;
+        // The order in which the seals are opened is up to the player.
+        public int ShackleStage {get;private set;}
+        public int ChainBeat {get;private set;}
+        public float ChainStun {get;private set;}
+        public bool ChainFan {get{return ReleaseGuards && ShackleStage==3 && ChainBeat==3;}}
+        V chainSide;
+        public V ChainMark(Drowned m,int side){return m.Strike+chainSide*(side*2.85f);}
+        void EndChain()
+        {
+            ChainBeat=0;ChainStun=0;
+        }
+        void LockChain(Drowned m)
+        {
+            ChainBeat++;
+            m.Strike=Player.Position;
+            V axis=(m.Strike-m.Position).Unit;
+            chainSide=axis.Length>.01f?new V(-axis.z,0,axis.x):new V(1,0,0);
+            m.Warning=WindupTime;
+        }
+        void TickBoundGuard(Drowned m,float dt)
+        {
+            if(ChainStun>0){ChainStun=Cool(ChainStun,dt);return;}
+            if(m.Warning>0)
+            {
+                m.Warning=Cool(m.Warning,dt);
+                if(m.Warning>0)return;
+                bool hit=(Player.Position-m.Strike).Length<StrikeRadius;
+                if(ChainFan)
+                    hit|=(Player.Position-ChainMark(m,1)).Length<StrikeRadius ||
+                         (Player.Position-ChainMark(m,-1)).Length<StrikeRadius;
+                int dodges=PerfectDodges;
+                m.Splash=.23f;
+                if(hit && Hurt<.055f)ReceiveStrike(ChainFan?53:ChainBeat==1?41:34);
+                if(PerfectDodges>dodges)
+                {
+                    ChainStun=1.65f;
+                    m.Ready=0;ChainBeat=0;
+                }
+                else m.Ready=ChainBeat<ShackleStage?.26f:1.24f;
+                return;
+            }
+            m.Ready=Cool(m.Ready,dt);
+            if(m.Splash>0)return;
+            if(ChainBeat>=ShackleStage)ChainBeat=0;
+            V d=Player.Position-m.Position;
+            if(m.Ready==0 && (ChainBeat>0 || d.Length<4.8f))LockChain(m);
+            else if(ChainBeat==0 && d.Length>1.5f)m.Position+=d.Unit*(3.4f*dt);
+        }
         public bool ReleaseGuards {get;private set;}
         public int SpawnedGuards {get;private set;}
         public V GuardOrigin(int i){return ReleaseGuards?FerryQuests.Shackles[i]:Tribunal.Watch[i];}
-        public int GuardHealth {get{return ReleaseGuards?BoundJailerHp:JailerHp;}}
+        public int GuardHealth {get{return ReleaseGuards?240+135*ShackleStage:JailerHp;}}
         void WakeBoundGuards(FerryQuests q)
         {
             Jailers=ReleaseGuards=true;
+            ShackleStage=System.Math.Min(3,1+Hollow.Count(q.FreedGuards));
             SpawnedGuards=q.BrokenChains & ~q.FreedGuards;
             Mobs=new Drowned[FerryQuests.Shackles.Length];
             for(int i=0;i<Mobs.Length;i++)

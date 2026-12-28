@@ -142,6 +142,8 @@ public sealed partial class FerryGame : MonoBehaviour
         MixLullaby(ref target);
         MixBoss(ref target,Time.unscaledDeltaTime);
         MixGoodbye(ref target,Time.unscaledDeltaTime);
+        if(AnswerFamily && answerScene==AnswerStep.Ledger && verse>=RollVerse-1)target=0;
+        MixSupper(ref target,Time.unscaledDeltaTime);
         score.volume=Mathf.MoveTowards(score.volume,target,Time.unscaledDeltaTime*.29f);
     }
     void Awake()
@@ -272,9 +274,9 @@ public sealed partial class FerryGame : MonoBehaviour
             AnimateMother(time,dt);
             PoseElder(time,dt);
             AnimateChildren(time,dt);
-            bool atInn=Talking && !InMarket && !RememberWharf && !motor.Vale && !InCourt && !AtFishery && !SendTalk && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
+            bool atInn=Talking && !RememberSupper && !InMarket && !RememberWharf && !motor.Vale && !InCourt && !AtFishery && !SendTalk && !PaperTalk && !EchoTalk && !ShrineTalk && !FloodTalk && !RiverTalk && !VisitingYeoni && !WithSoul && !InspectingItem;
             hostBody.Pose(time,pageTime,atInn,page==Page.Detail,page==Page.Receipt,dt,atInn || (motor.Position-FerryQuests.Inn).Length<14f);
-            hostHead.PoseHost(time,RememberSupper?FerryQuests.Inn+new V(1.16f,0,-.89f):motor.Position,atInn && (!WitnessTalk || WitnessLines[verse].who=="주모"),!WitnessTalk && quests.Main==QuestStage.Complete,hostBody,dt);
+            hostHead.PoseHost(time,motor.Position,atInn && (!WitnessTalk || WitnessLines[verse].who=="주모"),!WitnessTalk && quests.Main==QuestStage.Complete,hostBody,dt);
             float distance=(motor.Position-FerryQuests.Yeoni).Length;
             if(sister.activeSelf!=(distance<26))sister.SetActive(distance<26);
             if(sister.activeSelf)
@@ -284,6 +286,7 @@ public sealed partial class FerryGame : MonoBehaviour
                 sisterHead.PoseHost(time+1.2f,motor.Position,VisitingYeoni,received,sisterBody,dt);
             }
         }
+        if(RememberSupper || AnswerFlashback)return;
         RenderBankShadows();
         if(village && motor.Position.z< -23)return;
         int w=Mathf.Clamp(Screen.width/2,256,960);
@@ -548,6 +551,11 @@ public sealed partial class FerryGame : MonoBehaviour
         Debug.Log("GYH hero font ready "+HeroName);
         score.timeSamples=score.clip.samples-score.clip.frequency/3;
         Scene(true);
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhSupper")>=0)
+        {
+            yield return SupperCheck(end);
+            Application.Quit();yield break;
+        }
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gyhMarket")>=0)
         {
             yield return MarketCheck(end);
@@ -1890,6 +1898,7 @@ public sealed partial class FerryGame : MonoBehaviour
         Destroy(echoGhostInk);Destroy(echoTraceInk);
         ReleasePaper();
         ReleaseSend();
+        if(roomInk)Destroy(roomInk);
         if(marketInk)Destroy(marketInk);
         foreach(var mesh in valeMeshes)Destroy(mesh);
         Destroy(courtFire);Destroy(tribunalInk);Destroy(sentenceInk);Destroy(seoyulInk);Destroy(oblivionInk);Destroy(mujinInk);Destroy(wandererInk);

@@ -41,7 +41,7 @@ namespace GYH
             if(id<0)return Tiger?"장산범":"나루지기";
             if(Player.Garden)return DreamLord?"식몽귀":"몽귀";
             if(Player.WolhaVillage)return InkJudge?"기록살귀":"무명귀";
-            if(Sentencer || Jailers)return Sentencer?"형벌지기":ReleaseGuards?"봉인된 옥졸귀":"옥졸귀";
+            if(Sentencer || Jailers)return Sentencer?"형벌지기":ReleaseGuards?(ShackleStage==1?"옥졸귀 · 포박":ShackleStage==2?"옥졸귀 · 연쇄":"옥졸귀 · 삼중옥"):"옥졸귀";
             if(Oblivion)return "망각귀";
             if(OnWake)return "물안개 속 망자";
             if(FareHunt)return "떠도는 망자";

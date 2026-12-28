@@ -9,7 +9,8 @@ public sealed partial class FerryGame
     bool sailingHome;
     float arrivalFade;
     QuestStage witnessScene;
-    const int SupperStart=1,SupperEnd=4,LedgerPage=6,SignedPage=9;
+    const int SupperStart=1,SetAside=2,AtDoor=3,StillWaiting=4,Dozing=5,Promise=6,Dawn=7;
+    const int SupperEnd=Dawn,LedgerPage=Dawn+2,SignedPage=LedgerPage+3;
     bool RememberSupper=>WitnessTalk && witnessScene==QuestStage.Ready && verse>=SupperStart && verse<=SupperEnd;
     bool RememberWharf=>WitnessTalk && witnessScene==QuestStage.Accepted;
     bool ShowingTestimony=>WitnessTalk && (witnessScene==QuestStage.Complete || witnessScene==QuestStage.Ready && verse==SignedPage);
@@ -28,13 +29,17 @@ public sealed partial class FerryGame
         new Speech("주모의 목소리","됐다, 이제 됐어. 자, 업혀. 집에 가서 따뜻한 것 좀 먹자."),
         new Speech("어린 소하","아주머니… 저, 밥 한 그릇만 더 주시면 안 돼요?"),
         new Speech(HeroName,"맞아. 한 그릇 더 달라고 했어. 아직 한 술도 뜨기 전이었는데.")};
+    static Speech SupperPromise()=>new Speech("어린 소하","그럼… 아버지 오시면 꼭 깨워 주세요.","저 밥 잘 먹었다고… 제가 말씀드릴래요.");
     static readonly Speech[] witnessReport={
         new Speech(HeroName,"주모님, 생각났어요. 제가 밥을 한 그릇 더 달라고 했죠?"),
-        new Speech("주모","그래. 그 작은 애가 얼마나 배가 고팠으면 그럴까 싶었지.","그런데 내가 죽을 두 그릇 내오니까, 넌 한 그릇을 저쪽으로 밀더구나."),
-        new Speech("어린 소하","이건 아버지 거예요. 저 따라 금방 오실 거예요."),
-        new Speech("주모","그날 넌 문 쪽을 보며 졸다가도, 발소리만 들리면 고개를 들었어."),
-        new Speech("어린 소하","아주머니, 아버지 오시면 저 좀 깨워 주세요.","저 밥 잘 먹었다고… 제가 말씀드릴래요."),
-        new Speech("주모","그래서 그릇을 못 치웠어. 식으면 데우고, 또 식으면 데우고…","날이 밝아서야 장부를 덮었지. 여기, 그날 적어 둔 게 있어."),
+        new Speech("주모","천천히 먹어, 소하야. 다 먹으면 또 떠 줄 테니까."),
+        new Speech("어린 소하","아니에요. 이건 아버지 거예요.","여기 앉으시면 저랑 같이 먹을 수 있잖아요."),
+        new Speech("어린 소하","…아버지?"),
+        new Speech("주모","바람에 문이 좀 흔들렸나 보다.","이리 와. 아주머니한테 기대서 조금만 자자."),
+        SupperPromise(),
+        new Speech("주모","그래. 약속할게.","아버지 오시면 네가 먼저 말씀드려."),
+        new Speech("주모","네가 잠든 뒤에도 저 그릇은 못 치우겠더라.","금방이라도 문이 열릴 것 같아서, 식을 때마다 다시 데웠어."),
+        new Speech("주모","날이 밝아서야 장부를 덮었지. 봐, 그날 내가 적어 둔 거야."),
         new Speech(HeroName,"죽 두 그릇. 윤소하, 일곱 살. 한 그릇은 아버지 몫…","여기엔 제 이름이 남아 있었네요."),
         new Speech("주모","네가 깨어난 건 월령 어른이 보셨고, 네가 대답하고 밥 먹은 건 내가 봤어.","누가 물어도 똑같이 말할 수 있어. 이 장에 내가 직접 써 줄게."),
         new Speech(HeroName,"고맙습니다. 아버지가 가장 궁금해하셨던 게 제가 그날 저녁을 먹었는지였어요.","이제야 대답해 드릴 수 있겠어요."),
@@ -102,7 +107,14 @@ public sealed partial class FerryGame
         bool last=verse==WitnessLines.Length-1;
         bool ledger=witnessScene==QuestStage.Ready && verse==LedgerPage;
         if(ShowingTestimony || ledger)DrawWitnessBook(s,ShowingTestimony);
-        else if(RememberWharf || RememberSupper)MemoryHeading(s,RememberWharf?"주막 앞 나루":"주막 안방");
+        else if(RememberWharf)MemoryHeading(s,"주막 앞 나루");
+        else if(RememberSupper)
+        {
+            s.Round(new Rect(38,26,262,72),12,new Color(.093f,.042f,.019f,.86f));
+            s.Box(new Rect(56,29,226,1),amber);
+            s.Text(169,50,21,"회상  ·  열두 해 전",amber,true,true);
+            s.Text(169,79,17,verse==Dawn?"날이 밝을 무렵":"주막 안방",paper,true);
+        }
         else
         {
             s.Round(new Rect(398,19,484,46),12,inkBlue);
@@ -111,9 +123,9 @@ public sealed partial class FerryGame
         }
         if(RememberSupper)
         {
-            s.Round(new Rect(87,493,1106,175),22,inkBlue);
-            s.Text(126,526,23,line.who,amber,false,true);
-            s.Text(263,526,23,line.a,paper);s.Text(263,562,23,line.b,paper);
+            s.Round(new Rect(87,506,1106,162),22,inkBlue);
+            s.Text(126,534,23,line.who,amber,false,true);
+            s.Text(264,534,23,line.a,paper);s.Text(264,570,23,line.b,paper);
         }
         else
         {
@@ -125,7 +137,7 @@ public sealed partial class FerryGame
         Button(s,sendClose,(Application.isMobilePlatform?"":"Esc   ")+"닫기",paper);
         string action=last?(witnessScene==QuestStage.Available?"의뢰 수락":witnessScene==QuestStage.Accepted?"주모에게 돌아가기":
             witnessScene==QuestStage.Ready?"증언서와 보상 받기":"확인"):witnessScene==QuestStage.Ready && verse==LedgerPage-1?"장부 펼치기":
-            witnessScene==QuestStage.Ready && verse==SignedPage-1?"증언서 확인":"다음";
+            witnessScene==QuestStage.Ready && verse==SignedPage-1?"증언서 확인":witnessScene==QuestStage.Ready && verse==SupperStart?"한 그릇 남겨 두기":"다음";
         Button(s,sendNext,(Application.isMobilePlatform?"":"F   ")+action,amber);
     }
     void DrawWitnessBook(StoryCanvas s,bool signed)

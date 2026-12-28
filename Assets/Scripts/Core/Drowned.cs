@@ -160,6 +160,7 @@ namespace GYH
                 if(Calling && !seal && kind!=HitKind.Burn)return false;
                 m.Flash=Math.Max(flash,m.Flash);
                 int before=m.Hp;
+                if(ReleaseGuards && ChainStun>0)amount+=amount/2;
                 m.Hp=Math.Max(0,before-amount);
                 if(Sentencer && before>SentencerHp/2 && Wrath)BreakSentence(m);
                 if(Oblivion)Fracture(m);
@@ -180,6 +181,7 @@ namespace GYH
                     if(Trial && id==1)RipPage();
                     if(Roaming){if(!Trial && !General && !Gatekeeper)FieldKills++;Pursuers--;}
                     Alive--;m.Warning=m.Splash=0;
+                    if(ReleaseGuards)EndChain();
                     if((General || Surge) && id==0)
                     {
                         for(int i=1;i<Mobs.Length;i++)Mobs[i].Hp=0;

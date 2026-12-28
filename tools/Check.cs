@@ -594,10 +594,62 @@ static class Check
             q.Potions==pots+FerryQuests.VerdictPotions,"verdict paid once");
         Console.WriteLine("PASS: Tribunal, five jailers, retry, dodge, hidden writing, one reward at "+rate);
     }
+    static void CheckRescue(FerryQuests q,int rate)
+    {
+        float dt=1f/rate;
+        q.InVale=q.InBeyond=q.InTribunal=true;
+        q.Answer=AnswerStep.Chains;
+        int peakHp=0;
+        for(int stage=1;stage<=3;stage++)
+        {
+            int id=(stage+rate)%3;
+            V pos=FerryQuests.Shackles[id]+new V(0,0,2);
+            var f=Encounter.TribunalFight(q,0,false);
+            f.Player.Position=pos;
+            f.LightLantern(true);
+            Require(q.AdvanceAnswer(f,AnswerStep.Chains),"open a single seal");
+            f=Encounter.TribunalFight(q,0,false);
+            f.Player.Position=pos;
+            var m=f.Mobs[id];
+            Require(f.ShackleStage==stage && m.Hp>peakHp && f.Alive==1,"guard order independent of position");
+            peakHp=m.Hp;
+            for(int j=0;j<rate*4 && m.Warning<=0;j++)f.Tick(dt,0,0,false,false,false);
+            Require(m.Warning>0,"start chain");
+            f.Player.Position=Tribunal.Exit;
+            f.Tick(dt,0,0,false,false,false);
+            Require(f.ChainBeat==0 && m.Warning==0 && !f.ChainFan,"cancel on retreat");
+            f=Encounter.TribunalFight(q,0,false);
+            f.Player.Position=pos;
+            m=f.Mobs[id];
+            for(int i=0;i<rate*8 && f.ChainStun==0 && !f.Finished;i++)
+            {
+                bool roll=f.ChainBeat==stage && m.Warning>0 && m.Warning<.078f;
+                if(roll && stage==3)Require(f.ChainFan && (f.ChainMark(m,1)-m.Strike).Length>2.8f,"fan");
+                f.Tick(dt,0,0,false,roll,false);
+            }
+            Require(f.ChainStun>0 && f.PerfectDodges==1 && f.ChainBeat==0,"interrupt chain on perfect roll "+stage);
+            for(int i=0;i<rate*26 && f.Alive>0 && !f.Finished;i++)
+                f.Tick(dt,0,0,false,m.Warning>0 && m.Warning<.09f,true,true,true);
+            q.Record(f);
+            Require(f.Alive==0 && q.FreedGuards==q.BrokenChains,"free chain "+stage);
+        }
+        Require(q.Answer==AnswerStep.Writ,"three victories unlock release");
+        q.InBeyond=q.InTribunal=false;
+        q.OnRoad=true;
+        q.Answer=AnswerStep.Father;
+        var road=Encounter.RoadFight(q,0,false);
+        road.Player.Position=Yucheon.Father+new V(0,0,1);
+        Require(q.AdvanceAnswer(road,AnswerStep.Father) && q.HasFatherKnot,"father free");
+        road.Player.Position=FerryQuests.Scribe;
+        int xp=q.TotalXp;
+        Require(q.AdvanceAnswer(road,AnswerStep.Ledger) && !q.AdvanceAnswer(road,AnswerStep.Ledger)
+            && q.TotalXp==xp+FerryQuests.AnswerXp && FerryQuests.ErasedNames==69,"ledger and one payout");
+        Console.WriteLine("PASS: answer rescue, retreat, perfect counters and ledger at "+rate);
+    }
     static void CheckWolha(FerryQuests q,int rate)
     {
         Require(!q.WolhaOpen,"Wolha requires a reunion");
-        q.Answer=AnswerStep.Complete;
+        CheckRescue(q,rate);
         q.InVale=q.OnRoad=true;
         var f=Encounter.RoadFight(q,0,false);
         f.Player.Position=Yucheon.Father+new V(0,0,1.8f);

@@ -33,7 +33,7 @@ public sealed partial class FerryGame
             fatherKnot.gameObject.SetActive(Tying || quests.HasFatherKnot && (!Talking || AnswerFamily));
             fatherKnot.position=Tying?World(Yucheon.Father)+new Vector3(0,1.18f,.704f):World(guide.Lantern)-Vector3.up*.11f;
             fatherKnot.rotation=Quaternion.Euler(0,Tying?0:motor.Facing*Mathf.Rad2Deg,6*Mathf.Sin(2*t));
-            float tug=Tying && verse==KnotVerse?Mathf.Sin(Mathf.PI*Mathf.Clamp01(pageTime/1.8f)*2):0;
+            float tug=Tying?Mathf.Sin(Mathf.PI*Mathf.Clamp01(pageTime/1.8f)*2):0;
             fatherKnot.localScale=Tying?new Vector3(.36f+.055f*tug,.36f-.034f*tug,.36f):Vector3.one*.216f;
         }
         if(motor.Road)
@@ -69,8 +69,18 @@ public sealed partial class FerryGame
             if(AnswerFamily)
             {
                 string voice=AnswerLines[verse].who;
-                head.ReunionPose(guide,t,voice==HeroName);
-                fatherFace.PoseChild(t,voice=="소하의 아버지",.68f,Quaternion.Euler((Tying?15:standing?2:-7)+1.4f*Mathf.Sin(t*2),meeting?0:-17,0));
+                float ease=Mathf.SmoothStep(0,1,pageTime/1.65f);
+                float breath=Mathf.Sin(Mathf.PI*ease);
+                float relief=meeting && verse>=DinnerReply?(verse==DinnerReply?ease:.92f):0;
+                float pause=meeting && verse==DinnerReply+1?.68f:.11f;
+                float speech=Mathf.SmoothStep(0,1,(pageTime-pause)*6)*Mathf.SmoothStep(1,0,(pageTime-3.2f)*2);
+                float dip=meeting && verse==answerFather.Length-1?-12*ease:meeting && (verse==DinnerReply || verse==2)?10*(1-ease):Tying?8:0;
+                head.ReunionPose(guide,t,voice==HeroName,relief,dip,Tying?.94f*breath:0,speech);
+                float sigh=meeting && (verse==DinnerReply+1 || verse==answerFather.Length-1)?breath:0;
+                float pitch=(Tying?15:standing?3:-7)+8*sigh+1.1f*Mathf.Sin(t*2);
+                fatherFace.SupperExpression(t,Quaternion.Euler(pitch,meeting?0:-17,-2*relief),
+                    0,-.016f,sigh,.72f-.47f*relief,9+30*relief,
+                    voice=="소하의 아버지"?speech*Mathf.Abs(Mathf.Sin(t*9.5f)):0);
             }
         }
         if(AnswerTalk && seoyulInk)
@@ -98,6 +108,7 @@ public sealed partial class FerryGame
     }
     void AnswerCamera()
     {
+        if(AnswerFlashback){SupperShot();return;}
         Vector3 at,offset;
         float fov=32;
         if(AnswerFamily)
@@ -120,6 +131,16 @@ public sealed partial class FerryGame
                     at+=new Vector3(0,.38f,.42f);
                     offset=new Vector3(.91f,.86f,1.08f);fov=38;
                 }
+            }
+            else if(answerScene==AnswerStep.Father && verse==answerFather.Length-1)
+            {
+                at+=new Vector3(0,1.435f,.462f);
+                offset=new Vector3(2.07f,.101f,.187f);
+            }
+            else if(answerScene==AnswerStep.Father && verse==3)
+            {
+                at+=new Vector3(0,1.28f,.93f);
+                offset=new Vector3(3.38f,.27f,.29f);
             }
             else if(AnswerLines[verse].who==HeroName)
             {
