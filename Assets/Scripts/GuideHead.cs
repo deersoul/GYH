@@ -202,6 +202,19 @@ sealed class GuideHead : MonoBehaviour
         material.SetVector("_Front",transform.forward);
         material.SetVector("_Up",transform.up);
     }
+    public void MotherPortrait(){material.SetFloat("_Seorin",1);}
+    public void MotherExpression(int line,float age)
+    {
+        bool tender=line<6 || line>=11 && line<=15;
+        float close=line==11?Mathf.SmoothStep(0,1,age/1.27f):line==12?1:line==13?1-Mathf.SmoothStep(0,1,age/1.57f):0;
+        skin.SetBlendShapeWeight(smile,tender?32+13*close:7);
+        skin.SetBlendShapeWeight(pain,line>=6 && line<=10?28:line>=19?14:5);
+        if(close>0)
+        {
+            skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(2*close-1)));
+            skin.SetBlendShapeWeight(blink,100*Mathf.Max(0,2*close-1));
+        }
+    }
     public void Spirit(float fade,float brightness=1)
     {
         material.SetFloat("_Spirit",fade);

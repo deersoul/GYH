@@ -152,6 +152,12 @@ Shader "GYH/InnkeeperSilk"
                     if(kind==3 || kind==5 || kind==9)hue=indigo+silk*float3(.22,.49,.52);
                     if(kind==4 || kind==8)hue=float3(1.37,.94,.52)+gloss;
                     float3 glow=float3(.12,.88,1.17)*(.52*rim+mist+.19*gloss);
+                    if(_Resident>6.5)
+                    {
+                        glow=lerp(float3(.95,.71,.37),float3(.25,.79,.85),mist)*(.52*rim+mist+.23*gloss);
+                        if(kind==3 || kind==5)hue=lerp(hue,float3(.77,.48,.2),.33);
+                        if(kind==1)hue*=.84+.16*cos(uv.x*63+sin(uv.y*6));
+                    }
                     return float4((hue*(light+.06)+glow*.79)*alpha,alpha);
                 }
                 float occlusion=.71+.29*smoothstep(.03,.66,i.p.y);

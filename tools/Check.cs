@@ -691,9 +691,56 @@ static class Check
         f.LightLantern(true);
         Require(q.AdvanceMoon(f,WolhaStep.Book),"open book");
         f=Encounter.MoonFight(q,0);
-        int veils=0;
+        // Leave the slip alone on a separate attempt. A missed chain must be
+        // followed by a perpendicular pass, and the seal must expire on its own.
+        var retry=Encounter.MoonFight(q,0);
+        retry.EndBossCut();
+        retry.Mobs[0].Hp=Encounter.InkHp/2+1;
+        for(int j=0;j<rate*6 && !retry.TornRegister;j++)
+        {
+            if(retry.Veiled)retry.LightLantern(true);
+            retry.Tick(1f/rate,0,0,false,false,true);
+        }
+        Require(retry.TornRegister && retry.BossFilm>0,"reach register cut on retry");
+        retry.EndBossCut();
+        retry.Tick(.05f,0,0,false,false,false,true,false);
+        Require(retry.LotusCasts==0 && !retry.NameVisible,"blocked skill and hidden slip");
+        V firstAxis=new V();
+        bool backstroke=false;
+        for(int j=0;j<rate*9 && !retry.Finished;j++)
+        {
+            if(!retry.Chains && retry.Mobs[0].Warning>0)
+                retry.Player.Position=Wolha.Court+(retry.Mobs[0].Strike-Wolha.Court)*-.72f;
+            if(retry.Chains && retry.Mobs[0].Warning>0)
+            {
+                if(!retry.ReturnStroke)firstAxis=retry.ChainAxis;
+                else if(!backstroke)
+                {
+                    Require(firstAxis.Length>.99f && Math.Abs(V.Dot(firstAxis,retry.ChainAxis))<.001f,"perpendicular brush");
+                    backstroke=true;
+                    retry.Player.Position=Wolha.Walk(retry.Mobs[0].Strike-firstAxis*2.4f,true);
+                }
+            }
+            retry.Tick(1f/rate,0,0,false,false,false);
+            if(retry.MemoryTime==0 && backstroke)break;
+        }
+        Require(backstroke && retry.StolenSkill==0 && retry.NamesSaved==0,"timed seal recovery "+rate+" hp="+retry.Health+" return="+backstroke+" waves="+retry.Waves+" seal="+retry.StolenSkill+" left="+retry.MemoryTime);
+        Require(f.BossFilm==Encounter.BrushIntro,"brush introduction");
+        int veils=0,cuts=0;
         for(int j=0;j<rate*65 && f.Alive>0 && !f.Finished;j++)
         {
+            if(f.BossFilm>0 && f.TornRegister)
+            {
+                Require(f.Mobs[0].Hp==Encounter.InkHp/2 && f.StolenSkill==1 && !f.LanternLit,"phase threshold");
+                int hp=f.Health;
+                f.Tick(.2f,1,1,false,true,true,true,true);
+                Require(f.Health==hp && f.MemoryTime==7,"freeze during broken register");
+                f.EndBossCut();cuts++;
+                f.LightLantern(true);
+                Require(f.NameVisible,"name slip");
+                f.Player.Position=f.NameSlip;f.Tick(1f/rate,0,0,false,false,false);
+                Require(f.StolenSkill==0 && f.NamesSaved==1,"recover sealed skill");
+            }
             if(f.Veiled)
             {
                 Require(f.Blackout>0,"name wiped");
@@ -707,7 +754,7 @@ static class Check
             f.Tick(1f/rate,roll?(f.Player.Position.x>0?-1:1):0,0,false,roll,j>rate*5,j>rate*5,j>rate*5);
         }
         q.Record(f);
-        Require(veils==2 && q.Moon==WolhaStep.Read,"brush boss at "+rate+" hp "+f.Health+" enemy "+f.Mobs[0].Hp);
+        Require(cuts==1 && f.StolenSkill==0 && veils==2 && q.Moon==WolhaStep.Read,"brush boss at "+rate+" hp "+f.Health+" enemy "+f.Mobs[0].Hp);
         f=Encounter.MoonFight(q,0);
         int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
         Require(q.AdvanceMoon(f,WolhaStep.Read) && !q.AdvanceMoon(f,WolhaStep.Read) && q.HasJadeRing &&
@@ -771,9 +818,39 @@ static class Check
         f.Player.Position=DreamGarden.Plum;
         Require(q.Nightmares==63 && q.AdvanceDream(f,DreamStep.Call),"boss unlocked");
         f=Encounter.GardenFight(q,0);
-        int veils=0;
+        Require(f.BossFilm>0 && !f.Nightmare,"dream title");
+        // Compare the same spot on the edge of the delayed strike with and without light.
+        for(int attempt=0;attempt<2;attempt++)
+        {
+            var test=Encounter.GardenFight(q,0);
+            test.EndBossCut();
+            test.Mobs[0].Hp=Encounter.LordHp/2+1;
+            for(int j=0;j<rate*7 && !test.Nightmare;j++)
+            {
+                if(test.Veiled)test.LightLantern(true);
+                test.Tick(dt,0,0,false,false,true);
+            }
+            Require(test.Nightmare && !test.LanternLit,"dream darkness");
+            test.EndBossCut();
+            for(int j=0;j<rate*5 && test.SleepEcho==0;j++)test.Tick(dt,0,0,false,false,false);
+            Require(test.SleepEcho>0,"shadow after missed dodge");
+            int health=test.Health;
+            test.Player.Position=test.SleepMark+new V(2.1f,0,0);
+            test.LightLantern(attempt==1);
+            for(int j=0;j<rate*2 && test.SleepEcho>0;j++)test.Tick(dt,0,0,false,false,false);
+            Require(test.SleepEcho==0 && (attempt==0?test.Health<health && test.Slow>0:test.Health==health),"lit shadow radius");
+        }
+        int veils=0,breaks=0;
+        bool cutting=false;
         for(int j=0;j<rate*75 && f.Alive>0 && !f.Finished;j++)
         {
+            if(f.Nightmare && f.BossFilm>0)
+            {
+                if(!cutting)breaks++;
+                cutting=true;
+                Require(!f.LanternLit && f.Mobs[0].Hp==Encounter.LordHp/2 && f.InkLeft==0 && f.SleepEcho==0,"nightmare pause");
+            }
+            else cutting=false;
             if(f.Veiled){veils++;f.LightLantern(true);}
             var m=f.Mobs[0];
             bool roll=m.Warning>0 && m.Warning<.22f;
@@ -784,7 +861,7 @@ static class Check
             f.Tick(dt,roll?(f.Player.Position.x>0?-1:1):step.x,step.z,false,roll,true,true,true);
         }
         q.Record(f);
-        Require(veils==2 && q.Dream==DreamStep.Mother,"dream victory at "+rate+" hp "+f.Health+" boss "+f.Mobs[0].Hp+" calls "+f.Calls+" veils "+veils+" step "+q.Dream+" potions "+q.Potions+" rolls "+f.Rolls);
+        Require(breaks==1 && veils==2 && q.Dream==DreamStep.Mother,"dream victory at "+rate+" hp "+f.Health+" boss "+f.Mobs[0].Hp+" calls "+f.Calls+" veils "+veils+" step "+q.Dream+" potions "+q.Potions+" rolls "+f.Rolls);
         f=Encounter.GardenFight(q,0);
         int xp=q.TotalXp,pots=q.Potions,coins=q.Coins;
         Require(q.AdvanceDream(f,DreamStep.Mother) && !q.AdvanceDream(f,DreamStep.Mother) &&

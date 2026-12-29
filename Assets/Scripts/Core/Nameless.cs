@@ -114,7 +114,7 @@ namespace GYH
         public bool SplitStrike {get;private set;}
         V echoAxis;
         public V EchoMark(int side){return Mobs[0].Strike+echoAxis*(side*3.49f);}
-        public bool ShowFragment {get{return StolenSkill!=0 && LanternLit && BossFilm<=0;}}
+        public bool ShowFragment {get{return Oblivion && StolenSkill!=0 && LanternLit && BossFilm<=0;}}
         void TakeMemory(Drowned m,int skill)
         {
             StolenSkill=skill;MemoryTime=12;RecallGlow=0;

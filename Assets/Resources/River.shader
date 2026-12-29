@@ -32,6 +32,8 @@ Shader "GYH/River"
             float3 _Hero, _Lantern, _Ghost, _Face;
             float4 _ShadeFocus;
             float _PastVillage;
+            float4 _MoonFront; // origin xz, radius, village active
+            float _MoonLayer; // signed per-renderer era
             float _Clock, _Tuck, _Sight, _Beacon, _ShrineDusk;
             float4 _Skiff; // xz centre, signed speed, reserved
             struct App { float4 vertex:POSITION; fixed4 color:COLOR; float3 uv:TEXCOORD0; float3 smoothN:TEXCOORD1; };
@@ -189,6 +191,16 @@ Shader "GYH/River"
             float3 night(float3 rgb,float3 pos,float dist)
             {
                 float3 result=rgb;
+                if(_MoonFront.w>.5 && pos.z< -423)
+                {
+                    float d=distance(pos.xz,_MoonFront.xy)-_MoonFront.z;
+                    float past=1-smoothstep(-1.7,1.7,d);
+                    float3 dusk=lerp(float3(.071,.144,.223),float3(.29,.186,.151),past);
+                    float veil=smoothstep(6,37,dist)*(.44+.38*exp(-abs(pos.y)*1.36));
+                    float3 tone=lerp(float3(.74,.92,1.1),float3(1.12,.992,.838),past);
+                    float edge=1-smoothstep(0,1.18,abs(d));
+                    return lerp(rgb*tone,dusk,veil)+float3(.4,.68,.65)*edge*edge*.42;
+                }
                 if(pos.z< -130)
                 {
                     if(_Skiff.y < -275)
@@ -228,6 +240,11 @@ Shader "GYH/River"
                 float3 p=i.world;
                 float3 view=normalize(_WorldSpaceCameraPos.xyz-p);
                 float dist=distance(_WorldSpaceCameraPos.xyz,p);
+                if(abs(_MoonLayer)>.1 && _MoonFront.z<85)
+                {
+                    float wave=_MoonFront.z-distance(p.xz,_MoonFront.xy)+.27*sin(p.x*3.8+p.z*2.75+p.y*3.4);
+                    clip(_MoonLayer*wave);
+                }
                 float3 n=normalize(cross(ddy(p),ddx(p)));
                 if(i.tint.a>.55 && i.tint.a<.9 && dot(i.smoothN,i.smoothN)>.05) n=normalize(i.smoothN);
                 if(dot(n,view)<0) n=-n;
@@ -461,16 +478,30 @@ Shader "GYH/River"
                     float ao=.53*exp(-dist2(q-_Hero.xz)*4)+.49*exp(-dist2(q-float2(-8.52,-21.1))*4);
                     ao=saturate(ao+smoothstep(70,76,-q.y)*.63*exp(-dist2(q-_Ghost.xz)*1.28));
                     sun+=_Sight*float3(.024,.43,.61)/(1+.52*dist2(q-_Lantern.xz));
-                    if(q.y< -442 && q.y> -493 && _Sight>.5)
+                    if(q.y< -442 && q.y> -493 && _MoonFront.w>.5)
                     {
                         float2 window=float2(abs(q.x)-7.3,frac((q.y+459)*.1+.5)*10-5);
                         float2 lamps=float2(frac(q.x*.5)*2-1,frac((q.y+459)/9+.5)*9-4.5);
-                        sun+=float3(1.36,.64,.22)*(1.54/(1+.31*dist2(window))+.87/(1+.43*dist2(lamps)));
+                        float wave=distance(q,_MoonFront.xy)-_MoonFront.z;
+                        float past=1-smoothstep(-1.4,1.4,wave);
+                        float2 altar=float2(abs(q.x)-(q.y< -474?7.65:4.7),frac((q.y+452)/4.82+.5)*4.82-2.41);
+                        sun+=lerp(float3(.04,.16,.24),float3(1.83,.78,.21),past)/(1+1.64*dist2(altar));
+                        sun+=past*float3(1.36,.64,.22)*(1.54/(1+.31*dist2(window))+.87/(1+.43*dist2(lamps)));
                     }
                     float3 col=base*sun*(1-ao);
                     col+=float3(.075,.107,.16)*damp*(1-ao)*(1.15-abs(view.y));
                     col+=gold*damp*.27*glint(p,_Lantern,view,.034*(grain-.5));
                     col*=.85+.22*noise(q*.29+grain*.14);
+                    if(_MoonFront.w>.5 && q.y< -442 && q.y> -493)
+                    {
+                        float wet=1-smoothstep(.24,.62,noise(q*.68)+grain*.16);
+                        float grit=noise(q*42);
+                        col*=.82+grit*.41;
+                        col+=wet*float3(.11,.18,.24)*sq(1-abs(view.y));
+                        col+=gold*wet*glint(p,_Lantern,view,(grit-.5)*.22);
+                        float d=abs(length(q-float2(0,-474))-5.82);
+                        col+=float3(.34,.17,.066)*(1-smoothstep(.017,.048,d))*(.44+.56*grit);
+                    }
                     if(q.y> -51 && q.y< -9)
                     {
                         float fleck=noise(q*36+grain*2.3);

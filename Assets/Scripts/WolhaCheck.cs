@@ -19,7 +19,13 @@ public sealed partial class FerryGame
         if(!motor.WolhaVillage || fight.LanternLit){NightError("moon pass");yield break;}
         motor.Yaw=motor.Facing=Mathf.PI;motor.Position=new V(0,0,-455);arrivalFade=noticeTime=0;
         RefreshHero();yield return end;CaptureScene("moon-present");CaptureChart(Region.WolhaTown,"wolha");
-        ToggleLantern();RefreshHero();yield return end;CaptureScene("moon-past");
+        ToggleLantern();
+        for(int j=0;j<54;j++)
+        {
+            Follow();
+            if(j==17){yield return end;CaptureScene("moon-cross");}
+        }
+        yield return end;CaptureScene("moon-past");
         if(!pastStreet.gameObject.activeInHierarchy || emptyStreet.gameObject.activeInHierarchy){NightError("moon time");yield break;}
         foreach(int id in new[]{2,0,1})
         {
@@ -28,6 +34,7 @@ public sealed partial class FerryGame
             if(quests.AdvanceMoon(fight,WolhaStep.Memories)){NightError("moon unlit");yield break;}
             Interact();Interact();
             if(!MoonTalk || clue!=id){NightError("moon clue "+id);yield break;}
+            for(int k=0;k<52;k++)Follow();
             yield return end;CaptureScene("moon-clue"+id);
             if(id==2)
             {
@@ -66,11 +73,27 @@ public sealed partial class FerryGame
         for(int j=0;j<900 && !fight.Finished;j++)fight.Tick(1f/30,0,0,false,false,false);
         if(!fight.Finished || quests.Moon!=WolhaStep.Duel){NightError("moon defeat");yield break;}
         SaveBook();StoreBook(key,quests);quests=LoadBook(key);EnterMoon(true);
-        bool poolSeen=false,slash=false;
+        bool poolSeen=false,slash=false,torn=false;
+        float gain=1;
+        MixBoss(ref gain,1);
+        if(!tideSong.clip || tideSong.clip.name!="InkRequiem" || gain!=0){NightError("moon music");yield break;}
+        fight.Tick(2.26f,0,0,false,false,false);RefreshHero();yield return end;CaptureScene("moon-intro");
         arrivalFade=noticeTime=0;
         for(int j=0;j<2100 && !fight.Finished && fight.Alive>0;j++)
         {
             var m=fight.Mobs[0];
+            if(fight.TornRegister && fight.BossFilm>0 && !torn)
+            {
+                torn=true;
+                if(m.Hp!=Encounter.InkHp/2 || fight.StolenSkill!=1){NightError("moon seal");yield break;}
+                fight.Tick(1.78f,0,0,false,false,false);
+                MixBoss(ref gain,1);
+                if(!tideDrums.isPlaying){NightError("moon crescendo");yield break;}
+                RefreshHero();yield return end;CaptureScene("moon-torn");
+                fight.EndBossCut();fight.LightLantern(true);
+                RefreshHero();yield return end;CaptureScene("moon-slip");
+                motor.Position=fight.NameSlip;
+            }
             if(fight.Veiled)
             {
                 RefreshHero();yield return end;CaptureScene("moon-shadows");
@@ -86,7 +109,7 @@ public sealed partial class FerryGame
             fight.Tick(1f/30,roll?(motor.Position.x>0?-1:1):0,0,false,roll,j>145,j>145,j>145);
         }
         SaveBook();
-        if(!poolSeen || !slash || fight.Calls!=2 || quests.Moon!=WolhaStep.Read)
+        if(!torn || fight.NamesSaved<1 || !poolSeen || !slash || fight.Calls!=2 || quests.Moon!=WolhaStep.Read)
         {NightError("moon fight "+fight.Health+" / "+fight.Mobs[0].Hp+" calls "+fight.Calls);yield break;}
         MoonBattleEnd();arrivalFade=noticeTime=0;
         int xp=quests.TotalXp,coins=quests.Coins,pots=quests.Potions;
@@ -98,6 +121,13 @@ public sealed partial class FerryGame
         for(int i=0;i<8 && MoonTalk;i++)
         {
             pageTime=2;Follow();yield return end;
+            if(i==5)
+            {
+                MixLullaby(ref gain);
+                if(!traveler.activeSelf || !head.gameObject.activeSelf || !lullaby || !lullaby.isPlaying){NightError("moon lullaby");yield break;}
+                CaptureScene("moon-song");
+            }
+            if(i==6)CaptureScene("moon-voice");
             if(i==2 || i==4)CaptureScene(i==2?"moon-register":"moon-mother");
             MoonInput(false,true);
         }

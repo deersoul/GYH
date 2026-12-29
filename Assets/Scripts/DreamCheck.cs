@@ -202,7 +202,7 @@ public sealed partial class FerryGame
     }
     void FinishDreamLines()
     {
-        for(int j=0;j<20 && DreamTalk;j++)DreamInput(false,true);
+        for(int j=0;j<32 && DreamTalk;j++)DreamInput(false,true);
     }
     System.Collections.IEnumerator CheckDream(WaitForEndOfFrame end,string key)
     {
@@ -221,7 +221,9 @@ public sealed partial class FerryGame
             Interact();Interact();
             if(!DreamTalk || !Recalling){NightError("dream clue "+i);yield break;}
             if(i==0){DreamInput(true,false);Interact();}
-            yield return end;CaptureScene("dream-memory"+i);FinishDreamLines();
+            yield return end;CaptureScene("dream-memory"+i);
+            while(verse+1<DreamLines.Length)DreamInput(false,true);
+            RefreshHero();yield return end;CaptureScene("dream-token"+i);FinishDreamLines();
             if(i==1){StoreBook(key,quests);quests=LoadBook(key);EnterGarden(true);}
         }
         if(quests.Dream!=DreamStep.Hunt || fight.Alive!=6){NightError("dream hunt");yield break;}
@@ -246,16 +248,25 @@ public sealed partial class FerryGame
         }
         if(quests.Dream!=DreamStep.Call){NightError("dream count");yield break;}
         DreamBattleEnd();motor.Position=DreamGarden.Plum+new V(0,0,1.78f);fight.LightLantern(true);RefreshHero();
-        Interact();DreamInput(false,true);yield return end;CaptureScene("dream-lord");FinishDreamLines();
+        Interact();DreamInput(false,true);DreamInput(false,true);RefreshHero();yield return end;CaptureScene("dream-lord");FinishDreamLines();
         if(!fight.DreamLord){NightError("dream duel");yield break;}
         for(int j=0;j<1100 && !fight.Finished;j++)fight.Tick(1f/30,0,0,false,false,false);
         if(!fight.Finished){NightError("dream loss");yield break;}
         SaveBook();StoreBook(key,quests);quests=LoadBook(key);EnterGarden(true);
-        bool fog=false,fury=false;
+        bool fog=false,fury=false,opening=false,broken=false;
         arrivalFade=noticeTime=0;
         for(int j=0;j<2300 && !fight.Finished && fight.Alive>0;j++)
         {
             var m=fight.Mobs[0];
+            if(fight.BossFilm>0 && fight.FilmAge>1.93f && (fight.Nightmare?!broken:!opening))
+            {
+                if(fight.Nightmare)broken=true;else opening=true;
+                float field=1;MixBoss(ref field,1);
+                if(!tideSong.clip || tideSong.clip.name!="PlumNightmare" || field!=0 ||
+                    broken && (tideDrums.volume<=0 || tideSong.volume>0))
+                {NightError("dream music");yield break;}
+                RefreshHero();Follow();yield return end;CaptureScene(broken?"dream-break":"dream-intro");
+            }
             if(fight.Veiled){RefreshHero();yield return end;CaptureScene("dream-voices");fight.LightLantern(true);}
             if(fight.InkLeft>0 && !fog){fog=true;RefreshHero();yield return end;CaptureScene("dream-fog");}
             if(fight.DreamFury)fury=true;
@@ -264,16 +275,16 @@ public sealed partial class FerryGame
             fight.Tick(1f/30,roll?(motor.Position.x>0?-1:1):0,0,false,roll,j>105,j>105,j>105);
         }
         SaveBook();
-        if(!fog || !fury || fight.Calls!=2 || quests.Dream!=DreamStep.Mother)
+        if(!opening || !broken || !fog || !fury || fight.Calls!=2 || quests.Dream!=DreamStep.Mother)
         {NightError("dream duel "+fight.Health+" / "+fight.Mobs[0].Hp+" calls "+fight.Calls);yield break;}
         DreamBattleEnd();arrivalFade=noticeTime=0;
         int xp=quests.TotalXp,coins=quests.Coins,pots=quests.Potions;
         Interact();DreamInput(true,false);Interact();
         if(!Meeting || quests.SilverPin){NightError("dream reunion");yield break;}
-        for(int i=0;i<18 && DreamTalk;i++)
+        for(int i=0;i<32 && DreamTalk;i++)
         {
-            pageTime=2;Follow();yield return end;
-            if(i==0 || i==5 || i==8 || i==10 || i==14)CaptureScene("dream-mother"+i);
+            pageTime=2;RefreshHero();Follow();yield return end;
+            if(i==0 || i==5 || i==8 || i==9 || i==12 || i==13 || i==15 || i==16 || i==20)CaptureScene("dream-mother"+i);
             DreamInput(false,true);
         }
         if(page!=Page.Play || !quests.SilverPin || quests.HasSeolhwa || CanReplayFinale || !AtSnow)

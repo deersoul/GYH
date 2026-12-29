@@ -15,7 +15,7 @@ public sealed partial class FerryGame
     }
     void MixBoss(ref float field,float dt)
     {
-        bool battle=!fight.Finished && (fight.Sentencer && fight.Alive>0 || fight.Oblivion && fight.Pursuers>0 || fight.Gatekeeper || fight.General || fight.Trial || fight.Surge || fight.EchoFight || ((fight.KeeperDuel || fight.Tiger) && fight.Spirit>0));
+        bool battle=!fight.Finished && (fight.DreamLord && fight.Alive>0 || fight.InkJudge && fight.Alive>0 || fight.Sentencer && fight.Alive>0 || fight.Oblivion && fight.Pursuers>0 || fight.Gatekeeper || fight.General || fight.Trial || fight.Surge || fight.EchoFight || ((fight.KeeperDuel || fight.Tiger) && fight.Spirit>0));
         if(battle && !tideSong)
         {
             tideSong=TideTrack();
@@ -27,14 +27,42 @@ public sealed partial class FerryGame
             musicDuel=fight;
             tideSong.Stop();tideDrums.Stop();
             tideSong.volume=tideDrums.volume=0;
-            tideSong.clip=Resources.Load<AudioClip>(fight.Sentencer?"UnbrokenSentence":fight.Oblivion?"LostFaces":fight.Gatekeeper?"GateVow":fight.General?"TigerEcho":fight.Trial?"WardenInk":fight.Surge?"RiverGrief":fight.EchoFight?"EchoDoor":fight.Tiger?"TigerEcho":"KeeperTide");
-            tideDrums.clip=fight.Sentencer?tideSong.clip:Resources.Load<AudioClip>(fight.Oblivion?"BrokenFaces":fight.Gatekeeper?"GateWrath":fight.General?"TigerFury":fight.Trial?"WardenNight":fight.Surge?"RiverStorm":fight.EchoFight?"EchoNight":fight.Tiger?"TigerFury":"KeeperDrums");
+            tideSong.clip=Resources.Load<AudioClip>(fight.DreamLord?"PlumNightmare":fight.InkJudge?"InkRequiem":fight.Sentencer?"UnbrokenSentence":fight.Oblivion?"LostFaces":fight.Gatekeeper?"GateVow":fight.General?"TigerEcho":fight.Trial?"WardenInk":fight.Surge?"RiverGrief":fight.EchoFight?"EchoDoor":fight.Tiger?"TigerEcho":"KeeperTide");
+            tideDrums.clip=fight.DreamLord || fight.InkJudge || fight.Sentencer?tideSong.clip:Resources.Load<AudioClip>(fight.Oblivion?"BrokenFaces":fight.Gatekeeper?"GateWrath":fight.General?"TigerFury":fight.Trial?"WardenNight":fight.Surge?"RiverStorm":fight.EchoFight?"EchoNight":fight.Tiger?"TigerFury":"KeeperDrums");
             double downbeat=AudioSettings.dspTime+.075;
             tideSong.PlayScheduled(downbeat);
-            if(!fight.Sentencer && !fight.Gatekeeper && !fight.Oblivion)tideDrums.PlayScheduled(downbeat);
+            if(!fight.DreamLord && !fight.InkJudge && !fight.Sentencer && !fight.Gatekeeper && !fight.Oblivion)tideDrums.PlayScheduled(downbeat);
         }
         tideSong.mute=tideDrums.mute=score.mute;
         if(battle)field=0;
+        if(battle && fight.DreamLord)
+        {
+            bool swell=fight.Nightmare && (fight.BossFilm<=0 || fight.FilmAge>.73f);
+            if(swell && !tideDrums.isPlaying && tideDrums.clip)
+            {
+                tideDrums.time=25.12f;
+                tideDrums.Play();
+            }
+            float gain=fight.Veiled?.29f:.56f;
+            // Let the held note decay before the opening drumbeat returns.
+            tideSong.volume=Mathf.MoveTowards(tideSong.volume,fight.Nightmare?0:gain*Mathf.Clamp01(56-tideSong.time),dt*.82f);
+            tideDrums.volume=Mathf.MoveTowards(tideDrums.volume,swell?gain*Mathf.Clamp01(56-tideDrums.time):0,dt*1.12f);
+            return;
+        }
+        if(battle && fight.InkJudge)
+        {
+            bool turn=fight.TornRegister && (fight.BossFilm<=0 || fight.FilmAge>=.75f);
+            if(turn && !tideDrums.isPlaying && tideDrums.clip)
+            {
+                // Start at the final drum phrase, which loops into the opening theme.
+                tideDrums.time=43.92f;
+                tideDrums.Play();
+            }
+            float level=fight.Veiled?.31f:.56f;
+            tideSong.volume=Mathf.MoveTowards(tideSong.volume,fight.TornRegister?0:level,dt*.91f);
+            tideDrums.volume=Mathf.MoveTowards(tideDrums.volume,turn?level:0,dt*1.54f);
+            return;
+        }
         if(battle && fight.Sentencer)
         {
             bool climax=fight.Wrath && (fight.BossFilm<=0 || fight.FilmAge>=1.02f);
@@ -112,6 +140,25 @@ public sealed partial class FerryGame
         Color dark=new Color(.007f,.025f,.052f,.88f*inOut);
         s.Box(new Rect(-2000,-1000,5300,1060),dark);
         s.Box(new Rect(-2000,660,5300,1100),dark);
+        if(fight.DreamLord && fight.Nightmare)
+        {
+            float a=inOut*Ease(.52f,1.12f,t);
+            s.Box(new Rect(-1900,60,5200,600),new Color(.53f,.13f,.44f,.36f*Mathf.Clamp01(1-Mathf.Abs(t-1)*2.5f)));
+            s.Image(Texture2D.whiteTexture,new Rect(-1600,398,4480,262),new Color(.06f,.01f,.08f,0),new Color(.033f,.006f,.04f,a));
+            s.Text(640,538,38,"깨어나지 못하는 꿈",new Color(1,.77f,.79f,a),true,true);
+            s.Text(640,604,24,"여기 남으면, 매일 밤 엄마를 볼 수 있을 텐데.",new Color(1,.94f,.84f,a),true,true);
+            return;
+        }
+        if(fight.InkJudge && fight.TornRegister)
+        {
+            float flash=Mathf.Clamp01(1-Mathf.Abs(t-1.06f)*3.3f);
+            s.Box(new Rect(-1700,60,4600,600),new Color(.86f,.135f,.071f,flash*.32f));
+            float a=inOut*Ease(.64f,1.21f,t);
+            s.Image(Texture2D.whiteTexture,new Rect(-1600,420,4480,240),new Color(.045f,.012f,.03f,0),new Color(.043f,.009f,.021f,a));
+            s.Text(640,543,37,"찢어진 호적",new Color(1,.71f,.42f,a),true,true);
+            s.Text(640,607,24,"이번엔 네가 배운 술법까지 지워 주마.",new Color(1,.91f,.82f,a),true,true);
+            return;
+        }
         if(fight.Sentencer && fight.Wrath)
         {
             float burst=Mathf.Clamp01(1-Mathf.Abs(t-1.04f)*4);
@@ -175,14 +222,14 @@ public sealed partial class FerryGame
         for(int i=0;i<52;i++)
             s.Box(new Rect(374+i*6,60,6,600),new Color(.008f,.027f,.052f,.74f*inOut*(1-i/52f)));
         Color gold=new Color(1,.77f,.44f,inOut);
-        s.Text(213,229,22,fight.Sentencer?"끝 나 지  않 은  형 벌":fight.Oblivion?"이 름  없 는  마 을":fight.Gatekeeper?"금 지 된   문":fight.General?"사 라 진   역 참":fight.Trial?"죽 은   자 의   명 부":fight.Surge?"마 지 막   배 웅":fight.EchoFight?"산 속   사 당":fight.Tiger?"솔 재   숲":"일 곱 번 째   매 듭",gold,true,true);
+        s.Text(213,229,22,fight.DreamLord?"어 머 니 의   자 장 가":fight.InkJudge?"일 흔  번 째  이 름":fight.Sentencer?"끝 나 지  않 은  형 벌":fight.Oblivion?"이 름  없 는  마 을":fight.Gatekeeper?"금 지 된   문":fight.General?"사 라 진   역 참":fight.Trial?"죽 은   자 의   명 부":fight.Surge?"마 지 막   배 웅":fight.EchoFight?"산 속   사 당":fight.Tiger?"솔 재   숲":"일 곱 번 째   매 듭",gold,true,true);
         s.Box(new Rect(107,257,212,1),gold);
-        var paths=fight.Sentencer?sentenceStrokes:fight.Oblivion?forgetBrush:fight.Gatekeeper?gateBrush:fight.General?generalBrush:fight.Trial?wardenBrush:fight.Surge?riverBrush:fight.EchoFight?echoBrush:fight.Tiger?tigerInk:keeperInk;
+        var paths=fight.DreamLord?dreamBrush:fight.InkJudge?registerBrush:fight.Sentencer?sentenceStrokes:fight.Oblivion?forgetBrush:fight.Gatekeeper?gateBrush:fight.General?generalBrush:fight.Trial?wardenBrush:fight.Surge?riverBrush:fight.EchoFight?echoBrush:fight.Tiger?tigerInk:keeperInk;
         s.StartBrush();
         for(int pass=0;pass<2;pass++)
         for(int i=0;i<paths.Length;i++)
         {
-            float visible=Mathf.Clamp01((t-.24f)*(fight.Sentencer?17:fight.Oblivion?13:fight.Gatekeeper?19:fight.General || fight.Trial || fight.Surge || fight.Tiger || fight.EchoFight?(fight.General?23:17):10)-i);
+            float visible=Mathf.Clamp01((t-.24f)*(fight.DreamLord?12:fight.InkJudge?14:fight.Sentencer?17:fight.Oblivion?13:fight.Gatekeeper?19:fight.General || fight.Trial || fight.Surge || fight.Tiger || fight.EchoFight?(fight.General?23:17):10)-i);
             if(visible==0)break;
             float[] path=paths[i];
             Vector2 a=Vector2.zero,b=Vector2.zero;
@@ -206,7 +253,7 @@ public sealed partial class FerryGame
         {
             float seal=fade*Mathf.Clamp01((t-1.38f)*8);
             s.Round(new Rect(fight.Sentencer?548:536,361,42,45),4,new Color(.64f,.077f,.038f,seal));
-            s.Text(fight.Sentencer?569:557,382,24,fight.Sentencer?"형":fight.Oblivion?"망":fight.Gatekeeper?"문":fight.General?"장":fight.Trial?"명":fight.Surge?"수":fight.EchoFight?"귀":fight.Tiger?"산":"령",new Color(1,.9f,.68f,seal),true,true);
+            s.Text(fight.Sentencer?569:557,382,24,fight.DreamLord?"몽":fight.InkJudge?"록":fight.Sentencer?"형":fight.Oblivion?"망":fight.Gatekeeper?"문":fight.General?"장":fight.Trial?"명":fight.Surge?"수":fight.EchoFight?"귀":fight.Tiger?"산":"령",new Color(1,.9f,.68f,seal),true,true);
         }
     }
 }

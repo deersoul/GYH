@@ -104,6 +104,55 @@ namespace GYH
         public float InkLeft,Blackout;
         public V InkCenter;
         float inkTick;
+        public const float RegisterCut=3.75f,BrushIntro=3.15f;
+        public bool TornRegister {get;private set;}
+        public bool ReturnStroke {get;private set;}
+        public V NameSlip {get;private set;}
+        public bool NameVisible {get{return InkJudge && StolenSkill!=0 && LanternLit && BossFilm<=0;}}
+        public int NamesSaved {get;private set;}
+        void BlotName(int skill)
+        {
+            StolenSkill=skill;MemoryTime=7;
+            // Put the scrap inside the arena, a short step across the line of fire.
+            V d=Player.Position-Wolha.Court;
+            V side=d.Length<.2f?new V(1,0,0):new V(-d.z,0,d.x).Unit;
+            NameSlip=Wolha.Walk(Wolha.Court+d*.71f+side*(skill==1?2.33f:-2.33f),true);
+        }
+        void CrossInkThreshold(Drowned m)
+        {
+            if(!TornRegister && m.Hp<=InkHp/2)
+            {
+                m.Hp=InkHp/2;
+                TornRegister=true;BossFilm=RegisterCut;
+                m.Position=Wolha.Court-new V(0,0,1.6f);
+                m.Warning=m.Splash=m.Flash=InkLeft=Blackout=Mirage=0;
+                m.Ready=.93f;Chains=false;
+                LightLantern(false);BlotName(1);
+            }
+            if(m.Hp==0)
+            {
+                StolenSkill=0;MemoryTime=InkLeft=Mirage=Blackout=0;
+                ReturnStroke=false;
+            }
+        }
+        void RecoverName(float dt)
+        {
+            MemoryTime=Cool(MemoryTime,dt);
+            if(NameVisible && (Player.Position-NameSlip).Length<1.31f)
+            {
+                if(StolenSkill==1)lotusLeft=0;else brandLeft=0;
+                NamesSaved++;MemoryTime=0;
+            }
+            if(MemoryTime==0)StolenSkill=0;
+        }
+        void SweepBrush(Drowned m)
+        {
+            V axis=ChainAxis;
+            // Sweep across the first stroke through the original aim point.
+            V side=new V(-axis.z,0,axis.x);
+            ChainOrigin=m.Strike-side*6.3f;ChainAxis=side;
+            ReturnStroke=true;m.Warning=.97f;
+        }
         public static Encounter MoonFight(FerryQuests q,int hp)
         {
             if(!q.WolhaOpen || q.Moon<WolhaStep.Memories || !q.InWolha)throw new InvalidOperationException("Wolha is sealed");
@@ -116,6 +165,7 @@ namespace GYH
             f.Alive=f.Pursuers=0;
             if(boss)
             {
+                f.BossFilm=BrushIntro;
                 f.Wake(0,Wolha.Court-new V(0,0,2),InkHp);
                 f.Mobs[0].Temperament=Temper.Chase;f.Pursuers=1;
             }
@@ -134,6 +184,8 @@ namespace GYH
             Drowned m=Mobs[0];
             if(m.Hp==0)return;
             m.Flash=Cool(m.Flash,dt);m.Splash=Cool(m.Splash,dt);
+            if(InkJudge && StolenSkill!=0)RecoverName(dt);
+            if(SleepEcho>0){TickSleepEcho(dt);if(Finished)return;}
             Slow=Cool(Slow,dt);
             Blackout=Cool(Blackout,dt);InkLeft=Cool(InkLeft,dt);inkTick=Cool(inkTick,dt);
             if(InkLeft>0 && inkTick<=0 && (Player.Position-InkCenter).Length<InkRadius)
@@ -154,7 +206,23 @@ namespace GYH
             {
                 m.Warning=Cool(m.Warning,dt);
                 if(m.Warning>0)return;
-                if(Chains){if(InChains(Player.Position))ReceiveStrike(DreamLord?76:63);}
+                if(Chains)
+                {
+                    int dodges=PerfectDodges;
+                    bool hit=InChains(Player.Position);
+                    if(hit)ReceiveStrike(DreamLord?76:ReturnStroke?49:63);
+                    if(Finished)return;
+                    if(Nightmare && PerfectDodges==dodges)
+                    {
+                        SleepMark=Player.Position;SleepEcho=EchoDelay;
+                    }
+                    if(TornRegister && !ReturnStroke && PerfectDodges==dodges)
+                    {
+                        SweepBrush(m);return;
+                    }
+                    if(ReturnStroke && hit && !Player.Evading && StolenSkill==0)BlotName(2);
+                    ReturnStroke=false;
+                }
                 else
                 {
                     InkCenter=m.Strike;InkLeft=DreamLord?6:4.8f;inkTick=.76f;
@@ -166,6 +234,8 @@ namespace GYH
             if(Calls<2 && m.Hp<=(DreamLord?LordHp:InkHp)*(Calls==0?.7f:DreamLord?.30f:.32f))
             {
                 Calls++;Mirage=4.2f;Blackout=3.4f;LightLantern(false);
+                SleepEcho=0;
+                if(TornRegister)BlotName(2);
                 m.Position=(DreamLord?DreamGarden.Court:Wolha.Court)+new V(Calls==1?-3.7f:3.7f,0,-1);
                 return;
             }

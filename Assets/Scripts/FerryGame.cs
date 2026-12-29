@@ -1735,7 +1735,7 @@ public sealed partial class FerryGame : MonoBehaviour
         cam.fieldOfView=portrait?25:fight.Nets || fight.Surge?53:47;
         if(fight.Tiger && !tiger)tiger=TigerView.Create(transform);
         if(tiger)tiger.Sync(fight);
-        if(fight.Sentencer || (fight.Oblivion && fight.Alive>0) || fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial || fight.General || fight.Gatekeeper)
+        if(fight.DreamLord || fight.InkJudge || fight.Sentencer || (fight.Oblivion && fight.Alive>0) || fight.KeeperDuel || fight.Tiger || fight.EchoFight || fight.Surge || fight.Trial || fight.General || fight.Gatekeeper)
         {
             bool visible=fight.BossFilm<=0;
             if(traveler.activeSelf!=visible)traveler.SetActive(visible);
@@ -1755,7 +1755,7 @@ public sealed partial class FerryGame : MonoBehaviour
             feedback.AfterStorm(fight,riverCalm);
             return;
         }
-        if(fight.BossFilm>0){if(fight.Sentencer)SentenceShot();else if(fight.Oblivion)ShadeShot();else if(fight.Gatekeeper)GateShot();else if(fight.General)GeneralShot();else if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
+        if(fight.BossFilm>0){if(fight.DreamLord)NightmareShot();else if(fight.InkJudge)RegisterShot();else if(fight.Sentencer)SentenceShot();else if(fight.Oblivion)ShadeShot();else if(fight.Gatekeeper)GateShot();else if(fight.General)GeneralShot();else if(fight.Trial)WardenShot();else if(fight.Surge)RiverShot();else if(fight.EchoFight)EchoShot();else if(fight.Tiger)TigerShot();else KeeperShot();return;}
         if(fight.Forgery && !fight.Finished){EdictCamera();return;}
         if(SnowTalk){SnowCamera();return;}
         if(DreamTalk){DreamCamera();return;}

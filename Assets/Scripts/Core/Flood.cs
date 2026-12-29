@@ -87,7 +87,7 @@ namespace GYH
         public bool Nets {get;private set;}
         public const int CrabHp=102,CrabXp=45;
         public float StrikeRadius {get {return ReleaseGuards?(ChainFan?1.87f:1.58f):DreamLord || InkJudge?InkRadius:Sentencer?2.75f:Oblivion?(SplitStrike?1.69f:2.38f):Trial?2.56f:EchoFight?1.91f:Nets?2.08f:Drowned.Reach;}}
-        public float WindupTime {get {return ReleaseGuards?(ChainFan?1.05f:ChainBeat==2?.68f:.92f):DreamLord?(DreamFury?.87f:1.12f):InkJudge?(Mobs[0].Hp>InkHp/2?1.21f:1.01f):Sentencer?(Wrath?.92f:1.16f):Oblivion?(Unmasked?(SplitStrike?1.15f:.89f):1.12f):Trial?(LastInk?.89f:1.18f):EchoFight?ChargeTime:Nets?1.16f:Drowned.Windup;}}
+        public float WindupTime {get {return ReleaseGuards?(ChainFan?1.05f:ChainBeat==2?.68f:.92f):DreamLord?(DreamFury?.87f:1.12f):InkJudge?(ReturnStroke?.97f:TornRegister?1.01f:1.21f):Sentencer?(Wrath?.92f:1.16f):Oblivion?(Unmasked?(SplitStrike?1.15f:.89f):1.12f):Trial?(LastInk?.89f:1.18f):EchoFight?ChargeTime:Nets?1.16f:Drowned.Windup;}}
         public static readonly V NetStart=new V(.54f,0,50.83f);
 
         public static Encounter NetCrabs(int xp,int health,int defeated)

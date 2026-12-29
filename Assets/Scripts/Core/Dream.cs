@@ -89,6 +89,33 @@ namespace GYH
     {
         public const int LordHp=2590,DreamHp=385;
         public bool DreamLord {get;private set;}
+        public const float DreamIntro=3.23f, NightmareCut=4.12f, EchoDelay=1.48f;
+        public bool Nightmare {get;private set;}
+        public float SleepEcho {get;private set;}
+        public V SleepMark {get;private set;}
+        public float SleepRadius {get{return LanternLit?1.74f:2.68f;}}
+        void BreakDream(Drowned m)
+        {
+            if(!Nightmare && m.Hp<=LordHp/2)
+            {
+                m.Hp=LordHp/2;
+                Nightmare=true;BossFilm=NightmareCut;
+                m.Position=DreamGarden.Court-new V(0,0,1.83f);
+                m.Warning=m.Splash=m.Flash=Slow=InkLeft=Mirage=Blackout=0;
+                m.Ready=.85f;
+                // First stroke after the cut always casts a shadow.
+                Chains=false;Waves|=1;
+                LightLantern(false);
+            }
+            if(m.Hp==0)SleepEcho=Slow=InkLeft=Mirage=Blackout=0;
+        }
+        void TickSleepEcho(float dt)
+        {
+            SleepEcho=Cool(SleepEcho,dt);
+            if(SleepEcho>0 || (Player.Position-SleepMark).Length>SleepRadius)return;
+            if(!Player.Evading)Slow=1.37f;
+            ReceiveStrike(47);
+        }
         public bool DreamFury {get{return DreamLord && Mobs[0].Hp<=LordHp*3/10;}}
         public static Encounter GardenFight(FerryQuests q,int hp)
         {
@@ -103,6 +130,7 @@ namespace GYH
             f.Alive=f.Pursuers=0;
             if(boss)
             {
+                f.BossFilm=DreamIntro;
                 f.Wake(0,DreamGarden.Court-new V(0,0,2),LordHp);
                 f.Mobs[0].Temperament=Temper.Chase;f.Pursuers=1;
             }

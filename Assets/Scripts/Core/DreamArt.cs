@@ -11,6 +11,17 @@ namespace GYH
                 material=Fabric.Wood;
                 Tube(post,post+Up*3.62f,.23f,.18f,0x6c2d24,14);
                 Box(post+Right*(s*4)+Up*1.13f,7.95f,2.26f,.5f,0xb29871);
+                for(int j=0;j<7;j++)
+                {
+                    V beam=post+Right*(s*(.55f+j*1.09f));
+                    material=Fabric.Granite;
+                    for(int k=0;k<3;k++)Box(beam+Up*(.14f+k*.27f)+North*.245f,1.076f,.26f,.12f,Tint(0x726159,Rand(.73f,1.24f)));
+                    material=Fabric.Wood;
+                    Box(beam+Up*1.53f+North*.249f,.073f,1.52f,.082f,0x552c28);
+                }
+                Box(post+Up*3.02f,1.11f,.18f,.86f,0x224245);
+                Box(post+Up*3.17f,1.68f,.13f,1.06f,0x7a342a);
+                for(int k=0;k<3;k++)Tube(post+Up*(2.88f+k*.085f),post+Up*(2.91f+k*.085f),.225f,.225f,k==1?0xa24532:0xdbad66,18);
                 Lamp(post+Up*2.55f+North*.51f,.82f);
                 GiwaRoof(post+Right*(s*4)+Up*2.24f,4.1f,.67f,.32f,.12f,28,false);
             }
@@ -49,12 +60,35 @@ namespace GYH
                     V b=new V(s*Rand(5.6f,12),0,Rand(-574,-562));
                     PineTree(b,Rand(5,12));
                 }
-                for(int i=0;i<115;i++)Grass(new V(s*Rand(7.35f,9.32f),0,Rand(-562,-543)),i);
+                for(int i=0;i<115;i++)
+                {
+                    V tuft=new V(s*Rand(7.35f,9.32f),0,Rand(-562,-543));
+                    if(s<0 || tuft.z> -557.84f)Grass(tuft,i);
+                }
+            }
+            // Worn stepping stones from the lane into the courtyard.
+            for(int j=0;j<43;j++)
+            {
+                float z=-509-j*1.22f;
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V p=new V(s*.625f+.59f*Sin(j*.37f),.006f,z+Rand(-.089f,.089f));
+                    material=Fabric.Granite;
+                    Box(p,1.21f,.031f,Rand(.98f,1.12f),Tint(0x938787,Rand(.64f,.95f)),Rand(-.036f,.036f));
+                    for(int k=0;k<3;k++)
+                        Oval(p+Right*(s*Rand(.64f,1.14f))+North*Rand(-.54f,.54f),Rand(.07f,.23f),.047f,.12f,0x54554b,7,3);
+                    if(j%4==1 && j<26)Grass(p+Right*(s*1.13f),j);
+                }
             }
             // Open room, paper lattice and the low family sleeping mat.
             V room=new V(6.29f,0,-561.31f);
             material=Fabric.Paper;
             Box(room+Up*1.54f,5.31f,3,.24f,0xebb776);
+            for(int j=-2;j<=2;j++)
+            {
+                V sill=room+North*.129f+Right*(j*1.04f-.52f)+Up*.24f;
+                Patch(sill,sill+Right*1.04f,sill+Right*1.04f+Up*2.54f,sill+Up*2.54f,0xffbe79,Fabric.Paper);
+            }
             material=Fabric.Wood;
             for(int i=-10;i<=10;i++)Box(room+Right*(i*.26f)+Up*1.59f+North*.16f,.042f,3,.06f,0x62382b);
             for(int j=0;j<14;j++)Box(room+Up*(.27f+j*.2f)+North*.16f,5.3f,.037f,.06f,0x6d3925);
@@ -63,6 +97,25 @@ namespace GYH
             material=Fabric.Silk;
             Box(room+North*1.67f+Up*.07f,2.86f,.073f,1.92f,0x6a3448);
             Lamp(room+North*.52f-Right*1.86f+Up*.47f,.73f);
+            material=Fabric.Wood;
+            for(int side=-1;side<=1;side+=2)
+            {
+                V post=room+Right*(side*2.48f)+North*1.93f;
+                Tube(post,post+Up*3.12f,.119f,.105f,0x712e21,18);
+                Box(post+Up*2.79f,.49f,.21f,.58f,0x20504c);
+                Box(post+Up*2.94f,.71f,.09f,.69f,0xb77e44);
+                Box(room+Right*(side*.95f)+Up*1.55f+North*.24f,.117f,3,.09f,0x4b221d);
+                for(int j=0;j<5;j++)
+                    Box(room+North*(.42f+j*.57f)+Up*.051f+Right*(side*1.99f),1.22f,.031f,.544f,Tint(0x784931,Rand(.87f,1.13f)));
+                Box(room+North*1.67f+Right*(side*1.34f)+Up*.109f,.043f,.009f,1.88f,0xe4ae69);
+                V cord=post-Right*(side*.52f)+Up*3;
+                Tube(cord,cord-Up*.49f,.015f,.015f,0x612823);
+                Lamp(cord-Up*.72f,.61f);
+                material=Fabric.Wood;
+            }
+            Box(room+Up*2.98f+North*1.93f,5.92f,.18f,.25f,0x4c3026);
+            Box(room+Up*2.86f+North*1.93f,5.81f,.064f,.23f,0xcca05c);
+            for(int i=-10;i<=10;i++)Tube(room+Right*(i*.257f)+Up*3,room+Right*(i*.257f)+Up*3+North*2.19f,.059f,.059f,0x774537,9);
             V pond=new V(-10.31f,.093f,-552);
             material=Fabric.Granite;
             for(int j=0;j<38;j++)
@@ -111,6 +164,19 @@ namespace GYH
                     }
                 }
             }
+            // Festival ribbons and lamps hang directly from the flowering branches.
+            for(int j=0;j<7;j++)
+            {
+                V anchor=tree+Right*.36f+Up*1.9f;
+                V to=anchor+Right*((j-3)*1.46f)+Up*(1.54f+.31f*Cos(j*3))+North*(.51f*Sin(4*j));
+                material=Fabric.Wood;
+                Tube(anchor,to,.087f,.023f,0x44232b,8);
+                V knot=to-Up*(.31f+.26f*Sin(5*j));
+                Tube(to,knot,.009f,.009f,0xc08850,6);
+                Lamp(knot-Up*.2f,.49f);
+                material=Fabric.Ribbon;
+                Tube(knot-Up*.47f,knot-Up*.72f,.014f,.028f,0xc03c36,8);
+            }
             for(int i=0;i<270;i++)
             {
                 V p=DreamGarden.Plum+North*2.92f+Ring(i*2.4f)*Rand(.4f,7.2f)+Up*.027f;
@@ -121,14 +187,48 @@ namespace GYH
     }
     public sealed class DreamArt:Shapes
     {
-        public enum Part { Shoes, Comb, Pillow, Pin, Crown, Fog, Ring, Petals }
+        public enum Part { Shoes, Comb, Pillow, Pin, Crown, Fog, Ring, Petals, Moth }
         void Blossom(V p,float r)
         {
             for(int j=0;j<5;j++)Oval(p+(Right*Sin(j*Pi*.4f)+Up*Cos(j*Pi*.4f))*r,r*.8f,r*.79f,r*.33f,0xffdcdb,8,4);
             Oval(p+North*(r*.36f),r*.47f,r*.47f,r*.33f,0xffb350);
         }
+        static V Mask(float a,float h)
+        {
+            float width=(float)Math.Sqrt(Math.Max(0,1-h*h));
+            float x=Sin(a)*width*(.109f+.018f*h);
+            float y=h*.175f;
+            float z=Cos(a)*width*.1f;
+            if(z>0)
+            {
+                float dx=Math.Abs(x)-.046f,dy=y-.023f;
+                z-=.017f*(float)Math.Exp(-1100*dx*dx-1500*dy*dy);
+                z+=.026f*(float)Math.Exp(-3800*x*x-244*(y+.022f)*(y+.022f));
+            }
+            return new V(x,y,z);
+        }
         public DreamArt(Part part)
         {
+            if(part==Part.Moth)
+            {
+                material=Fabric.Spirit;
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V a=Right*(s*.119f)+Up*.061f;
+                    V last=new V();
+                    for(int k=1;k<=16;k++)
+                    {
+                        float u=k*Pi/8;
+                        V next=a*((.5f-.5f*Cos(2*u))*(k<=8?1:.71f))+North*(.079f*Sin(u));
+                        Tri(new V(),next,last,k%3==0?0xffdaad:0xfa8da4);
+                        Tube(last,next,.004f,.003f,0xffddb2,4);
+                        last=next;
+                        if(k==8)last=new V();
+                    }
+                    Tube(North*.064f,North*(-.067f),.011f,.002f,0xffefb2,6);
+                }
+                return;
+            }
             if(part==Part.Crown)
             {
                 for(int s=-1;s<=1;s+=2)
@@ -148,19 +248,33 @@ namespace GYH
                     for(int j=0;j<2;j++)
                     {
                         V face=new V(s*(.34f+j*.255f),1.49f-j*.184f,.127f-j*.19f);
-                        material=Fabric.Ivory;
-                        Oval(face,.113f,.189f,.099f,0xa59789,22,12);
+                        // Taper the funeral masks below the cheek and recess both eye sockets.
+                        for(int k=0;k<18;k++)
+                        for(int r=0;r<28;r++)
+                        {
+                            float v=(k-9)/9f,w=(k-8)/9f;
+                            float u=r*Pi/14;
+                            material=Fabric.Ivory;
+                            Quad(face+Mask(u,v),face+Mask(u+Pi/14,v),face+Mask(u+Pi/14,w),face+Mask(u,w),
+                                Tint(0xddcabb,.8f+.13f*v+.09f*Cos(u)));
+                        }
                         material=Fabric.Plain;
-                        Oval(face-Up*.069f+North*.093f,.018f,.049f,.009f,0x260d22);
                         for(int eye=-1;eye<=1;eye+=2)
                         {
-                            V p=face+Right*(eye*.048f)+Up*.031f+North*.094f;
-                            Tube(p-Right*(eye*.028f),p+Right*(eye*.037f)+Up*.023f,.012f,.002f,0x270f20);
-                            Tube(p+Up*.036f-Right*(eye*.028f),p+Right*(eye*.034f)+Up*.062f,.006f,.001f,0x4c2a2f);
-                            Oval(p,.017f,.007f,.008f,0xc81e24);
-                            Tube(face+Up*.041f+North*.091f,face-Up*.022f+North*.109f,.004f,.013f,0xaa9987);
-                            Tube(p,p-Up*.069f,.008f,.002f,0x9a203b,5);
+                            V start=face+Right*(eye*.016f)+Up*.016f+North*.093f;
+                            V mid=start+Right*(eye*.029f)+Up*.004f-North*.002f;
+                            V end=mid+Right*(eye*.038f)+Up*.017f-North*.018f;
+                            Tube(start,mid,.002f,.009f,0x190c1c,9);
+                            Tube(mid,end,.009f,.001f,0x190c1c,9);
+                            Tube(mid,mid-Up*.062f,.004f,.001f,0x83243e,5);
+                            Tube(mid-Up*.057f,mid-Up*.092f-North*.012f,.002f,.0005f,0x642038,5);
+                            material=Fabric.Spirit;
+                            Oval(mid+North*.009f,.004f,.007f,.003f,0xff6046,8,5);
+                            material=Fabric.Plain;
+                            Tube(start+Up*.046f,end+Up*.03f,.004f,.001f,0x624349,7);
                         }
+                        Oval(face-Up*.078f+North*.092f,.021f,.005f,.005f,0x571531,16,6);
+                        Tube(face+Up*.061f+North*.098f,face+Up*.123f+North*.078f,.009f,.001f,0x9f2534,8);
                         material=Fabric.Ribbon;
                         for(int k=0;k<4;k++)
                         {
@@ -212,6 +326,8 @@ namespace GYH
                 material=Fabric.Metal;
                 Tube(new V(-.19f,.042f,-.085f),new V(.195f,.081f,-.085f),.005f,.009f,0xd8e7ed);
                 Blossom(new V(.17f,.079f,-.079f),.023f);
+                Blossom(new V(.146f,.104f,-.063f),.014f);
+                Blossom(new V(.191f,.112f,-.071f),.012f);
                 for(int i=0;i<7;i++)Oval(new V(.185f,.063f-i*.015f,-.075f),.007f,.009f,.007f,0x95ded9);
                 return;
             }
@@ -220,10 +336,14 @@ namespace GYH
             {
                 for(int s=-1;s<=1;s+=2)
                 {
-                    V p=new V(s*.118f,.065f,.02f);
-                    Oval(p,.092f,.066f,.194f,0xa92238,16,7);
+                    V p=new V(s*.118f,.084f,.02f);
+                    Oval(p-Up*.036f,.094f,.042f,.199f,0x421c28,24,8);
+                    Oval(p-Up*.023f,.094f,.047f,.197f,0xd59951,24,8);
+                    Oval(p,.092f,.066f,.194f,0xa92238,28,10);
                     Oval(p+Up*.044f-North*.038f,.065f,.028f,.133f,0x3e1d25,16,6);
-                    Blossom(p+Up*.044f+North*.155f-Right*(s*.041f),.026f);
+                    Blossom(p+Up*.046f+North*.155f-Right*(s*.041f),.026f);
+                    Tube(p+Up*.042f+North*.157f-Right*(s*.043f),p+Up*.054f+North*.083f-Right*(s*.052f),.005f,.003f,0xdca355);
+                    Oval(p+Up*.049f+North*.116f-Right*(s*.065f),.013f,.005f,.017f,0x66b198);
                 }
             }
             if(part==Part.Comb)
@@ -236,10 +356,16 @@ namespace GYH
             }
             if(part==Part.Pillow)
             {
-                V p=Up*.224f;
+                V p=Up*.259f;
                 Tube(p-Right*.38f,p+Right*.38f,.15f,.15f,0x38938d,24);
                 for(int s=-1;s<=1;s+=2)
                     Tube(p+Right*(s*.317f),p+Right*(s*.398f),.152f,.153f,0xeeb071,24);
+                for(int s=-1;s<=1;s+=2)
+                for(int j=0;j<3;j++)
+                {
+                    V edge=p+Right*(s*(.252f+j*.022f));
+                    Tube(edge,edge+Right*(s*.009f),.153f,.153f,0xf6ce82,28);
+                }
                 for(int i=-2;i<=2;i++)Blossom(p+Right*(i*.113f)+North*.148f,.024f);
             }
         }

@@ -27,15 +27,18 @@ public sealed partial class FerryGame
               new Speech(HeroName,"이 목소리… 어디서 들어 봤는데. 당산나무 밑을 찾아봐야겠어.")}};
     static readonly Speech[] moonBook={
         new Speech(HeroName,"나무뿌리 사이에 책이 있어. 월하마을 호적대장… 찾았다!"),
-        new Speech("기록살귀","그 책은 두고 가라. 네 이름까지 다시 써 넣기 전에."),
-        new Speech(HeroName,"당신이었어? 그날 사람들 이름을 적고 다닌 게.")};
+        new Speech("기록살귀","거기서 손 떼라. 그 마을에 살던 사람은 한 명도 없다."),
+        new Speech(HeroName,"거짓말. 우물가에서 봤어요. 이 책을 숨긴 분도, 그네 옆에 서 있던 아이도."),
+        new Speech("기록살귀","그렇다면 네 이름부터 다시 지워야겠구나."),
+        new Speech(HeroName,"이번엔 안 돼요. 한 사람도 빠짐없이, 제가 다 기억할 거예요.")};
     static readonly Speech[] moonEnd={
-        new Speech(HeroName,"책 사이에 옥가락지가 끼어 있어. 안쪽에 이름이 새겨져 있네.","등불로 비추니까 명부에서 지워진 이름들도 읽을 수 있어."),
-        new Speech(HeroName,"예순아홉 명. 그리고 일흔 번째가 나야.","그런데 내 이름 바로 위에… 이 이름은…"),
-        new Speech(HeroName,"한서린… 옥가락지에 새겨진 이름이야. 아버지가 내 물건에 적어 주시던…","어머니 이름이라고 하셨어. 어머니도 여기 계셨던 거야?"),
-        new Speech("낯익은 목소리","소하야."),
-        new Speech("낯익은 목소리","우리 딸… 이렇게나 많이 컸구나."),
-        new Speech(HeroName,"……어머니?")};
+        new Speech(HeroName,"명부에서 지워진 이름들이 여기 다 있어. 맨 끝은… 윤소하.","내가 일흔 번째였어. 그런데 바로 위에 한 줄이 안 보여."),
+        new Speech(HeroName,"잠깐, 두 장이 붙어 있었잖아. 사이에 옥가락지가…","안쪽에 새긴 이름이랑 글씨가 똑같아. 한서린."),
+        new Speech(HeroName,"아버지가 가르쳐 주신 이름이야. 한서린… 우리 어머니.","내 이름 바로 옆에, 이렇게 가까이 계셨구나."),
+        new Speech(HeroName,"방금 그 소리… 우물가에서 들은 목소리야.","가락지를 쥐니까 더 또렷하게 들려."),
+        new Speech("낯익은 목소리","달아 달아 문을 열어, 우리 아기 집에 가게…"),
+        new Speech(HeroName,"먼 길 돌아 지친 발을…","나 이 노래 알아. 무서워서 잠이 안 올 때마다 불러 주셨잖아."),
+        new Speech(HeroName,"…어머니?","저기 북쪽 담 너머에서 들려. 서율한테도 들렸을까?")};
     Speech[] MoonLines=>moonScene==WolhaStep.Offer?moonStart:moonScene==WolhaStep.Scribe?moonList:
         moonScene==WolhaStep.Memories?moonPast[clue]:moonScene==WolhaStep.Book?moonBook:moonEnd;
     string MoonGoal()
@@ -132,11 +135,12 @@ public sealed partial class FerryGame
     }
     void DrawMoonField(StoryCanvas s)
     {
-        string tip=fight.Veiled?"망각의 영역   "+fight.Mirage.ToString("0.0")+"초":fight.Blackout>0?"이름 지우기":null;
+        if(fight.NameVisible)Mark(s,fight.NameSlip,1.54f,"이름 조각",amber);
+        string tip=fight.Veiled?"망각의 영역   "+fight.Mirage.ToString("0.0")+"초":fight.StolenSkill!=0?(fight.StolenSkill==1?"금련진":"홍염부")+" 봉인   "+fight.MemoryTime.ToString("0.0")+"초":fight.ReturnStroke?"되긋기":null;
         if(EnemyBanner(s,tip))return;
         bool lit=fight.LanternLit;
         s.Round(new Rect(438,22,404,47),14,inkBlue);
-        s.Text(640,46,20,lit?"월하마을   ·   열두 해 전":"월하마을   ·   현재",lit?amber:paper,true,true);
+        s.Text(640,46,20,moonBlend>0 && moonBlend<1?"월하마을   ·   기억의 경계":lit?"월하마을   ·   열두 해 전":"월하마을   ·   현재",lit?amber:paper,true,true);
         if(quests.HasJadeRing)
         {
             bool offer=quests.Dream==DreamStep.Offer;
@@ -161,15 +165,15 @@ public sealed partial class FerryGame
     {
         var line=MoonLines[verse];
         bool last=verse==MoonLines.Length-1,reading=moonScene==WolhaStep.Read;
-        if(reading && verse>=3)
-            s.Box(new Rect(-1500,-900,4280,2520),new Color(.008f,.019f,.041f,verse==3?Mathf.SmoothStep(.92f,.39f,pageTime/2):.37f));
+        if(reading && verse==3)
+            s.Box(new Rect(-1500,-900,4280,2520),new Color(.008f,.019f,.041f,Mathf.SmoothStep(.81f,0,pageTime/1.68f)));
         s.Round(new Rect(356,21,568,46),14,inkBlue);
         s.Text(640,44,21,"제4장   ·   일흔 번째 이름      "+(verse+1)+" / "+MoonLines.Length,amber,true,true);
         if(reading && verse<=2)DrawMoonRegister(s);
         s.Round(new Rect(87,438,1106,230),22,inkBlue);
         s.Text(126,474,23,line.who,amber,false,true);
         s.Text(126,514,23,line.a,paper);s.Text(126,550,23,line.b,paper);
-        if(last && reading)s.Text(306,614,18,"희귀 장신구   ·   월하의 옥가락지",jade,false,true);
+        if(last && reading)s.Text(306,614,18,"월하의 옥가락지   ·   다음 이야기  어머니의 자장가",jade,false,true);
         if(last && moonScene==WolhaStep.Offer)s.Text(293,614,18,MoonReward,jade);
         string action=!last?"다음":reading?"보상 받기":moonScene==WolhaStep.Book?"전투 시작":moonScene==WolhaStep.Offer?"의뢰 수락":moonScene==WolhaStep.Scribe?"명부 받기":"기억 확인";
         Button(s,sendClose,(Application.isMobilePlatform?"":"Esc   ")+"닫기",paper);

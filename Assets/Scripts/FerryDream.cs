@@ -13,8 +13,8 @@ public sealed partial class FerryGame
     const string Seorin="한서린";
     static readonly Speech[][] dreamLines={
         new[]{
-            new Speech("낯익은 목소리","달아 달아 문을 열어, 우리 아기 집에 가게…"),
-            new Speech(HeroName,"먼 길 돌아 지친 발을, 엄마 품에 쉬어 가게…","이상해. 안 들리는 뒷부분까지 내가 다 알아."),
+            new Speech(HeroName,"서율, 방금 그 자장가 들었어요? 어머니가 불러 주시던 노래예요."),
+            new Speech(HeroName,"먼 길 돌아 지친 발을, 엄마 품에 쉬어 가게…","여기까지 부르시면 꼭 제 발을 양손으로 감싸 주셨어요."),
             new Speech("서율","잠깐, 소하야. 여기선 네 기억을 훔쳐서 흉내 내는 귀신도 있어."),
             new Speech(HeroName,"사당에서도 그런 귀신을 만났어. 그런데 이 가락지 좀 봐.","저쪽으로 갈수록 따뜻해져. 나, 저 길을 알아."),
             new Speech("서율","북쪽 돌담길 끝에 집이 한 채 있어. 같이 가자.","등불을 비춰 보면 누가 널 불렀는지 알 수 있을 거야.")},
@@ -35,26 +35,33 @@ public sealed partial class FerryGame
             new Speech(HeroName,"……약속했잖아요.")},
         null,
         new[]{
-            new Speech("어머니의 목소리","소하야, 피곤하지? 이리 와서 눈 좀 붙이렴."),
-            new Speech(HeroName,"우리 어머니는 제가 잠들 때까지 노래를 불러 주셨어요.","한 번도 눈을 감으라고 하신 적 없어요."),
-            new Speech("식몽귀","그럼 네가 기억하는 그 목소리도 마저 먹어야겠구나.")},
+            new Speech("어머니의 목소리","우리 소하, 발이 시리겠네. 이리 와. 엄마가 꽃신 신겨 줄게."),
+            new Speech("어머니의 목소리","자, 꽃이 바깥으로 보이게. 이제 눈 감고 엄마랑 여기서 살자."),
+            new Speech(HeroName,"…틀렸어. 두 송이가 서로 마주 봐야 해.","내가 자꾸 거꾸로 신으니까, 어머니가 일부러 그렇게 수놓으셨어."),
+            new Speech("식몽귀","그런 것까지 기억하니? 그럼 네가 제일 아끼는 꿈부터 먹어야겠구나.")},
         null,
         new[]{
-            new Speech(Seorin,"달아 달아 문을 열어…"),
-            new Speech(HeroName,"……정말 우리 어머니 맞아요?"),
-            new Speech(Seorin,"그래, 소하야. 이리 와. 얼굴 좀 보자."),
-            new Speech(HeroName,"왜 이제야 오셨어요? 얼굴도 기억이 안 날 만큼 오래 기다렸는데…"),
-            new Speech(Seorin,"미안해. 엄마가 많이 늦었지."),
-            new Speech(HeroName,"저 이제 혼자서도 밥 잘 먹고요. 머리도 혼자 묶을 줄 알아요.","그리고요, 아버지도 제가 구했어요."),
-            new Speech(Seorin,"그래… 우리 딸, 정말 장하다."),
-            new Speech(HeroName,"엄마… 잠깐만요. 한 번만 안아 볼게요."),
-            new Speech(HeroName,"……왜 손이 그냥 지나가요?"),
-            new Speech(Seorin,"엄마가 여기 남겨 놓은 건 기억뿐이거든.","그래도 네가 불러 준 노래, 엄마한테 다 들렸어."),
-            new Speech("서율","잠깐. 그 비녀에 새긴 문양은… 기록관님?"),
-            new Speech(Seorin,"오랜만이구나, 서율아."),
-            new Speech("서율","소하야. 열두 해 전 저승에서 명부 한 권을 들고 사라진 기록관이 있어.","그 사람이 한서린… 네 어머니야."),
+            new Speech(Seorin,"먼 길 돌아 지친 발을…"),
+            new Speech(HeroName,"…엄마 품에 쉬어 가게."),
+            new Speech(Seorin,"그래. 엄마가 여기까지 부르면 넌 꼭 자는 척을 했지.","발을 놓으면 금세 꼼지락거려서 다 알았는데."),
+            new Speech(HeroName,"알고 계셨어요? 그럼 왜 매번 처음부터 다시 불러 주셨어요?"),
+            new Speech(Seorin,"그야… 엄마도 네 발을 조금 더 쥐고 싶었으니까."),
+            new Speech(HeroName,"…엄마."),
+            new Speech(HeroName,"저, 아버지 모셔 왔어요. 혼자서 머리도 잘 묶고요.","엄마 만나면 잘 컸다고, 걱정하지 마시라고 하려고 했는데…"),
+            new Speech(Seorin,"우리 딸, 이만큼 컸네. 엄마가 못 본 생일이 몇 번이니.","한 번도 옆에 못 있어 줘서 미안해."),
+            new Speech(HeroName,"나 사실은… 엄마가 너무 보고 싶었어.","오늘은 그냥 나 좀 안아 줘."),
+            new Speech(HeroName,"…엄마? 왜 손이 그냥 지나가요?"),
+            new Speech(Seorin,"여기 있는 건 엄마가 이 집에 남긴 기억이야.","이렇게 얼굴을 보고도 우리 딸 한 번을 못 안아 주네."),
+            new Speech(HeroName,"그럼 잠깐만 눈 감아 봐요. 나 어릴 때 베개에 누워서 약속했잖아요.","엄마가 잠이 안 오면 내가 불러 주기로."),
+            new Speech(HeroName,"먼 길 돌아 지친 발을, 내 품에 쉬어 가게…"),
+            new Speech(Seorin,"…참 좋다. 우리 소하가 불러 주니까.","엄마, 이제야 좀 잠이 올 것 같아."),
+            new Speech(HeroName,"엄마, 가락지가 따뜻해졌어요. 꼭 그때 엄마 손 같아."),
+            new Speech(Seorin,"소하야. 이 은비녀도 네가 가져가렴.","네가 따다 준 매화가 시드는 게 아까워서, 그 꽃을 본떠 만들었어."),
+            new Speech("서율","그 비녀 안쪽에 새겨진 건 저승 기록관의 인장인데… 기록관님?"),
+            new Speech(Seorin,"오랜만이구나, 서율아. 내 딸 곁을 지켜 줬구나."),
+            new Speech("서율","소하야. 열두 해 전 명부 한 권을 들고 사라진 기록관이 있어.","그분이 한서린… 네 어머니야."),
             new Speech(HeroName,"그럼 그날 아버지보다 먼저 명부를 보신 거예요?"),
-            new Speech(Seorin,"소하야, 잘 들으렴. 그날 밤 예순아홉 사람의 이름을 명부에서 지운 건…"),
+            new Speech(Seorin,"그래. 네가 그날 일을 아버지 탓으로만 기억할까 봐 꼭 말해 주고 싶었어.","소하야, 그날 밤 예순아홉 사람의 이름을 명부에서 지운 건…"),
             new Speech(Seorin,"바로 나란다.")}
     };
     Speech[] DreamLines=>dreamLines[(int)dreamScene];
@@ -62,7 +69,8 @@ public sealed partial class FerryGame
     bool Meeting=>DreamTalk && dreamScene==DreamStep.Mother;
     void MixLullaby(ref float target)
     {
-        bool song=SnowTalk || page==Page.Finale || DreamTalk && dreamScene!=DreamStep.Call || motor.Garden && (replaySong || quests.Dream==DreamStep.Mother);
+        bool call=MoonTalk && moonScene==WolhaStep.Read && verse>=3;
+        bool song=call || motor.WolhaVillage && quests.HasJadeRing && quests.Dream==DreamStep.Offer || SnowTalk || page==Page.Finale || DreamTalk && dreamScene!=DreamStep.Call || motor.Garden && (replaySong || quests.Dream==DreamStep.Mother);
         if(song && !lullaby)
         {
             lullaby=gameObject.AddComponent<AudioSource>();
@@ -73,8 +81,8 @@ public sealed partial class FerryGame
         if(song || lullaby.volume>.03f)target=0;
         lullaby.mute=score.mute;
         if(song && !lullaby.isPlaying)lullaby.Play();
-        bool silence=Meeting && (verse==8 || verse==15);
-        lullaby.volume=Mathf.MoveTowards(lullaby.volume,song && !silence?.48f:0,Time.unscaledDeltaTime*(silence?1.1f:.39f));
+        bool silence=Meeting && (verse==9 || verse==DreamLines.Length-1);
+        lullaby.volume=Mathf.MoveTowards(lullaby.volume,song && !silence?(call && verse==3?.19f:.48f):0,Time.unscaledDeltaTime*(silence?1.1f:.39f));
         if(!song && lullaby.volume==0 && lullaby.isPlaying)lullaby.Stop();
     }
     string DreamGoal()
@@ -195,7 +203,7 @@ public sealed partial class FerryGame
     }
     void DrawDreamField(StoryCanvas s)
     {
-        if(EnemyBanner(s,fight.Veiled?"거짓 목소리   "+fight.Mirage.ToString("0.0")+"초":fight.Slow>0?"악몽의 안개":fight.DreamFury?"광폭화":null))return;
+        if(EnemyBanner(s,fight.Veiled?"거짓 목소리   "+fight.Mirage.ToString("0.0")+"초":fight.Slow>0?"악몽의 안개":fight.SleepEcho>0?"악몽의 잔상":fight.DreamFury?"광폭화":fight.Nightmare?"깨어나지 못하는 꿈":null))return;
         bool lit=fight.LanternLit;
         s.Round(new Rect(438,22,404,47),14,inkBlue);
         s.Text(640,46,20,motor.Position.z> -540?"월하마을   ·   북쪽 돌담길":"월하마을   ·   소하의 옛집",lit?amber:paper,true,true);
@@ -218,7 +226,7 @@ public sealed partial class FerryGame
         var line=DreamLines[verse];
         bool last=verse==DreamLines.Length-1;
         if(Meeting && last)s.Box(new Rect(-1500,-900,4280,2520),new Color(.008f,.019f,.041f,Mathf.SmoothStep(0,1,pageTime/1.68f)));
-        if(Recalling)MemoryHeading(s,"월하마을 옛집  ·  "+DreamGarden.Objects[(int)dreamScene-1]);
+        if(Recalling)MemoryHeading(s,"옛집  ·  "+DreamGarden.Objects[(int)dreamScene-1]);
         else
         {
             s.Round(new Rect(356,21,568,46),14,inkBlue);

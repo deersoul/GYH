@@ -269,6 +269,17 @@ sealed partial class CombatFeedback : MonoBehaviour
                 Scatter(origin+up*.85f,m.DeathAge,.6f,pool,21,.91f);
                 continue;
             }
+            if(f.SleepEcho>0)
+            {
+                float progress=1-f.SleepEcho/Encounter.EchoDelay;
+                Vector3 echo=P(f.SleepMark)+up*.111f;
+                FloorRing(echo,f.SleepRadius,0,fire,.96f);
+                FloorRing(echo,f.SleepRadius*progress,0,gold,.87f);
+                for(int k=0;k<12;k++){
+                    float a=k*Mathf.PI/6+progress;
+                    Glow(echo+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*(f.SleepRadius*.83f)+up*.46f*(1-progress),.127f,fire,.94f);
+                }
+            }
             bool commander=f.General && i==0;
             if(i!=0 || !f.MobBoss || f.BannerTarget!=0)
             {
@@ -839,6 +850,22 @@ sealed partial class CombatFeedback : MonoBehaviour
         if(f.General && !f.Finished)GeneralEffects(f);
         if(f.Oblivion && f.Alive>0 && !f.Finished)RecallEffects(f);
         if(f.Gatekeeper && !f.Finished)TempleBattle(f);
+        if(f.Player.WolhaVillage)
+        {
+            Vector3 home=P(f.Player.Position);
+            for(int k=0;k<46;k++)
+            {
+                float time=f.Time+f.FilmAge;
+                Vector3 p=home+Ring(k*2.4f+time*.034f)*(3+k%13)+Vector3.up*(1.43f+1.19f*Mathf.Sin(k+time*.6f));
+                Glow(p,.075f,f.LanternLit?gold:pool,.48f+.34f*Mathf.Cos(k*3+time));
+            }
+            if(f.NameVisible)
+            {
+                Vector3 mark=P(f.NameSlip)+Vector3.up*.073f;
+                FloorRing(mark,1.31f/.84f,0,gold,.91f);
+                for(int k=0;k<16;k++)Glow(mark+Ring(k*.393f+f.Time)*.28f+Vector3.up*Mathf.Repeat(k*.61f+f.Time,1.5f),.16f,gold,.77f);
+            }
+        }
         if(f.OnWake)
         {
             Vector3 bow=P(f.Player.WakeCentre);

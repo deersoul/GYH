@@ -162,6 +162,8 @@ namespace GYH
                 int before=m.Hp;
                 if(ReleaseGuards && ChainStun>0)amount+=amount/2;
                 m.Hp=Math.Max(0,before-amount);
+                if(InkJudge)CrossInkThreshold(m);
+                if(DreamLord)BreakDream(m);
                 if(Sentencer && before>SentencerHp/2 && Wrath)BreakSentence(m);
                 if(Oblivion)Fracture(m);
                 if(General && id==0)CrossGeneralThreshold(m);

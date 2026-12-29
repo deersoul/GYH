@@ -4,9 +4,109 @@ namespace GYH
 {
     public sealed partial class Ferry
     {
+        // Background wall and ridge stay fixed as the festival returns.
+        void MoonLane()
+        {
+            for(int j=-13;j<=13;j++)
+            {
+                V p=new V(j*1.09f,0,-486+.8f*Cos(j*.43f));
+                material=Fabric.Granite;
+                for(int k=0;k<5;k++)
+                    Box(p+Right*(k%2*.43f)+Up*(.177f+k*.34f),1.078f,.337f,.73f,Tint(0x68616a,Rand(.67f,1.24f)));
+                Box(p+Up*1.79f,1.11f,.16f,1,0x283346);
+                for(int k=0;k<4;k++)
+                {
+                    V tile=p+Right*(k*.273f-.42f)+Up*1.91f;
+                    Tube(tile-North*.52f,tile+North*.52f,.1f,.11f,0x364254,7);
+                }
+                if(j%3==0)PineTree(p-North*Rand(2,6),Rand(8,15));
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                Willow(new V(s*9.65f,0,-481),-s);
+                Willow(new V(s*9.04f,0,-462),-s);
+                for(int k=0;k<35;k++)
+                {
+                    float z=-450-k;
+                    V p=new V(s*(z< -469?9.44f:7.63f),0,z);
+                    if((p-Wolha.Clues[0]).Length<2 || (p-Wolha.Clues[1]).Length<2 || (p-Wolha.Clues[2]).Length<2)continue;
+                    material=Fabric.Granite;
+                    int rows=k%10>=7?3:1;
+                    for(int row=0;row<rows;row++)
+                        Box(p+Up*(.12f+.233f*row)+North*(row%2*.29f),.47f,.226f,.97f,Tint(0x6e6761,Rand(.58f,1.27f)),.042f*Sin(k));
+                    if(rows==3)Box(p+Up*.752f,.62f,.11f,1,0x364256);
+                    Grass(p-Right*(s*.51f),k);
+                }
+            }
+            // Rough granite flags, sunk into the earth with grassy margins.
+            for(int i=0;i<42;i++)
+            {
+                float z=-449-i*.58f;
+                for(int s=-2;s<=2;s++)
+                {
+                    if(Math.Abs(s)==2 && (i+3*s)%5!=0 || Rand(0,1)<.085f)continue;
+                    V p=new V(s*.927f+.41f*Sin(i*.19f)+Rand(-.098f,.098f),.009f,z+.047f*Sin(s+i*7));
+                    material=Fabric.Granite;
+                    float r=Rand(.366f,.51f);
+                    int hue=Tint(i%4==1?0x716967:0x5c6066,Rand(.78f,1.18f));
+                    for(int j=0;j<8;j++)
+                    {
+                        float phi=.36f+.27f*Sin(s*9+i*2);
+                        V a=Ring(j*Pi/4+phi),b=Ring((j+1)*Pi/4+phi);
+                        float seed=i*7+s*4;
+                        V u=p+new V(a.x*r,0,a.z*.283f)*(.98f+.15f*Cos(seed+3*j*Pi/4));
+                        V v=p+new V(b.x*r,0,b.z*.283f)*(.98f+.15f*Cos(seed+3*(j+1)*Pi/4));
+                        Tri(p+Up*.014f,u,v,hue);
+                        Quad(u,v,v-Up*.061f,u-Up*.061f,0x343638);
+                    }
+                }
+                for(int j=0;j<9;j++)
+                {
+                    V p=new V((j%2==0?-1:1)*Rand(1.57f,5.96f),.033f,z+Rand(-.4f,.4f));
+                    V a=Ring(i+j)*Rand(.052f,.118f),b=Ring(i+j+1.5f)*.036f;
+                    material=Fabric.Plain;
+                    Quad(p-a,p+b,p+a+Up*.02f,p-b,j%3==0?0xbb5435:0x936031);
+                }
+            }
+        }
+        void MoonVotives(bool past)
+        {
+            for(int s=-1;s<=1;s+=2)
+            for(int i=0;i<7;i++)
+            {
+                V p=new V(s*(i>=5?7.65f:4.7f+.32f*Sin(i)),0,-452-i*4.82f);
+                if((p-Wolha.Clues[1]).Length<2 || (p-Wolha.Clues[2]).Length<2)continue;
+                material=Fabric.Granite;
+                Box(p+Up*.125f,.71f,.25f,.7f,0x494756);
+                Tube(p+Up*.21f,p+Up*.71f,.235f,.17f,0x64636a,8);
+                Box(p+Up*.751f,.55f,.113f,.55f,0x827974);
+                if(!past && i%3!=0)
+                {
+                    Box(p+Right*(.52f*s)+Up*.102f,.65f,.192f,.57f,0x323744,.39f);
+                    Grass(p-North*.36f,i);
+                    continue;
+                }
+                for(int n=0;n<4;n++)
+                {
+                    V x=p+Ring(n*Pi/2+Pi/4)*.282f;
+                    Tube(x+Up*.77f,x+Up*1.32f,.041f,.043f,0x676471,6);
+                    V y=p+Ring(n*Pi/2+Pi/4)*.54f+Up*1.32f;
+                    V w=p+Ring((n+1)*Pi/2+Pi/4)*.54f+Up*1.32f;
+                    Tri(y,w,p+Up*1.61f,0x384156);
+                }
+                Oval(p+Up*1.63f,.088f,.14f,.088f,0x676577,8,4);
+                if(past)Lamp(p+Up*1.057f,.4f);
+                else
+                {
+                    material=Fabric.Flame;
+                    Oval(p+Up*1.02f,.071f,.148f,.071f,0x4ec7cf,8,5);
+                }
+            }
+        }
         // The street, tree and well are shared. Only the occupied and ruined facades swap.
         void WolhaScenery(int layer)
         {
+            if(layer==5){MoonLane();return;}
             if(layer==4)
             {
                 for(int row=0;row<3;row++)
@@ -32,7 +132,7 @@ namespace GYH
                 for(int i=0;i<52;i++)
                 {
                     V a=center+Ring(i*Pi/26)*52,b=center+Ring((i+1)*Pi/26)*52;
-                    Patch(a-Up*4,b-Up*4,b+Up*32,a+Up*32,0x213753,Fabric.Shore,i/18f,0,(i+1)/18f,1);
+                    Patch(a-Up*4,b-Up*4,b+Up*32,a+Up*32,0x213753,Fabric.Shore,i/18f,.49f,(i+1)/18f,.99f);
                     if(Math.Abs(a.x)<13)continue;
                     material=Fabric.Granite;
                     Oval(center+Ring(i*Pi/26)*32,6,Rand(4,11),7,0x2e3d54,8,4);
@@ -145,6 +245,7 @@ namespace GYH
                 Tube(pole+Up*2.76f,pole+Up*2.76f-Right*s*.85f,.056f,.046f,Timber);
                 if(past)Lamp(pole+Up*2.31f-Right*s*.67f,.67f);
             }
+            MoonVotives(past);
             if(past)
             {
                 for(int i=0;i<6;i++)
@@ -176,7 +277,7 @@ namespace GYH
 
     public sealed class WolhaArt:Shapes
     {
-        public enum Piece { Swing,Book,Faceless,Judge,Pool,Brush,Gate }
+        public enum Piece { Swing,Book,Faceless,Judge,Pool,Brush,Gate,Leaflet,Jade }
         public WolhaArt(Piece part)
         {
             switch(part)
@@ -185,6 +286,41 @@ namespace GYH
                     material=Fabric.Wood;
                     Box(Up*(-2.42f),1.22f,.085f,.48f,0x9a6239);
                     for(int s=-1;s<=1;s+=2)Tube(Right*(s*.51f),Right*(s*.51f)-Up*2.5f,.027f,.027f,0xcca679);
+                    break;
+                case Piece.Jade:
+                    // Continuous rounded jade band with twin gold wires and plum blossom.
+                    for(int i=0;i<80;i++)
+                    {
+                        V a=Ring(i*Pi/40),b=Ring((i+1)*Pi/40);
+                        for(int k=0;k<16;k++)
+                        {
+                            float x=k*Pi/8,y=(k+1)*Pi/8;
+                            V l=a*(.19f+.036f*Cos(x))+Up*(.036f*Sin(x));
+                            V r=b*(.19f+.036f*Cos(x))+Up*(.036f*Sin(x));
+                            V e=a*(.19f+.036f*Cos(y))+Up*(.036f*Sin(y));
+                            V f=b*(.19f+.036f*Cos(y))+Up*(.036f*Sin(y));
+                            bool gold=k==2 || k==5;
+                            material=gold?Fabric.Metal:Fabric.Jade;
+                            Quad(l,r,f,e,gold?0xe2ac55:Tint(0x5bc9a8,.94f+.11f*Sin(i*.37f+k*.6f)));
+                        }
+                    }
+                    material=Fabric.Metal;
+                    V flower=North*.19f+Up*.043f;
+                    for(int j=0;j<5;j++)Oval(flower+Ring(j*Pi*.4f)*.021f,.016f,.008f,.016f,0xe8b061,10,5);
+                    material=Fabric.Flame;
+                    Oval(flower+Up*.009f,.011f,.011f,.011f,0xffab51,10,5);
+                    break;
+                case Piece.Leaflet:
+                    material=Fabric.Plain;
+                    Box(new V(),.235f,.438f,.012f,0xffda99);
+                    for(int i=0;i<3;i++)for(int j=0;j<5;j++)
+                    {
+                        V pen=new V((i-1)*.055f,.139f-j*.046f,.009f);
+                        Box(pen,.034f,.006f,.006f,0x392131);
+                        Box(pen+Up*.012f,.022f,.005f,.006f,0x392131);
+                        Box(pen+Right*(.01f*Sin(i+j)),.006f,.033f,.007f,0x392131);
+                    }
+                    Box(new V(.047f,-.139f,.009f),.071f,.072f,.01f,0xaf231a);
                     break;
                 case Piece.Book:
                     material=Fabric.Silk;
